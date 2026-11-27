@@ -45,6 +45,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.28.0 | 65abe6f | Botón «Actualizar precios» y antigüedad de los datos (requiere el programa local) | no | no |
 | 0.28.1 | 3a5b9eb | Mi lista: nombres alineados a la izquierda | no | no |
 | 0.28.2 | d59e163 | Rotación con 4 horas observadas (requiere el programa local) | no | no |
+| 0.29.0 | 2910b57 | Gangas: tus ventas y devoluciones y unidades en venta al abrir un objeto | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
