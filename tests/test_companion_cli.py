@@ -60,6 +60,9 @@ class CliTests(unittest.TestCase):
         self.home = Path(temporary.name) / "data"
         self.home.mkdir()
         self.game = Path(temporary.name) / "game"
+        toc = self.game / "Interface" / "AddOns" / "GoldPilot"
+        toc.mkdir(parents=True)
+        (toc / "GoldPilot.toc").write_text("## Interface: 120000\n", encoding="utf-8")
         environment = patch.dict(os.environ, {"GOLDPILOT_HOME": str(self.home)})
         environment.start()
         self.addCleanup(environment.stop)
@@ -156,6 +159,30 @@ class CliTests(unittest.TestCase):
         with gzip.open(self.home / "ultima-2-objetos.json.gz", "rt", encoding="utf-8") as source:
             self.assertEqual(json.load(source)["listings"]["1"][1], 4)
         self.assert_no_secrets()
+
+    def test_once_generates_market_once_and_regenerates_missing_file(self):
+        self.configure({"Alliance": 2})
+        api = FakeApi()
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        addon = self.game / "Interface" / "AddOns" / "GoldPilot_Market"
+        market_file = addon / "Market.lua"
+        self.assertTrue(market_file.is_file())
+        original = market_file.read_bytes()
+        api.unchanged = True
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(market_file.read_bytes(), original)
+        market_file.unlink()
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertTrue(market_file.is_file())
+
+    def test_market_write_failure_keeps_snapshot_and_fails_once(self):
+        self.configure({"Alliance": 2})
+        (self.game / "Interface" / "AddOns" / "GoldPilot" / "GoldPilot.toc").unlink()
+        (self.game / "Interface" / "AddOns" / "GoldPilot").rmdir()
+        result = self.run_cli("once", api=FakeApi())
+        self.assertEqual(result, 1)
+        self.assertIn("Datos para el juego:", self.output.getvalue())
+        self.assertEqual(self.snapshots(2), [(START, 0)])
 
     def test_failing_flow_does_not_stop_the_other(self):
         self.configure({"Alliance": 2})

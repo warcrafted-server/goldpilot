@@ -1,6 +1,6 @@
 # GoldPilot Companion
 
-GoldPilot Companion es el programa local que consulta la API de Blizzard y guarda snapshots de la casa de subastas para calcular tendencias. Todavía no escribe datos para el juego; esa función llegará en la versión 0.2.0.
+GoldPilot Companion es el programa local que consulta la API de Blizzard y guarda snapshots de la casa de subastas para calcular tendencias. Al terminar `once`, escribe los datos en `Interface/AddOns/GoldPilot_Market` dentro de la carpeta del juego. La primera vez reinicia el juego para que aparezca el addon; después basta con `/reload`. GoldPilot todavía no utiliza esos datos; esa función llegará en una versión posterior.
 
 ## Requisitos
 

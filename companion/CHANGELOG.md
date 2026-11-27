@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.2.0] - 2026-11-27
+
+### Añadido
+
+- Generación del addon GoldPilot_Market con precios y tendencias locales al terminar `once`.
+
 ## [0.1.0] - 2026-11-27
 
 ### Añadido

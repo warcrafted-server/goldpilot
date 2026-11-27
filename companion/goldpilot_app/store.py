@@ -67,6 +67,27 @@ class Store:
         """, (now - 7 * 86400, house, now - 7 * 86400)).fetchall()
         return {key: ((sold / seconds * 86400) if seconds else 0, seconds / 3600) for key, _, sold, seconds in rows}
 
+    def market_flows(self, house):
+        """Devuelve la última hora y precios vigentes por flujo."""
+        result = {}
+        flows = self.connection.execute(
+            "SELECT flow, MAX(t) FROM snapshot WHERE house=? GROUP BY flow", (house,)).fetchall()
+        for flow, timestamp in flows:
+            rows = self.connection.execute(
+                "SELECT key, min, p50, qty FROM hourly WHERE house=? AND flow=? AND t=? AND p50 IS NOT NULL ORDER BY key",
+                (house, flow, timestamp)).fetchall()
+            result[flow] = (timestamp, rows)
+        return result
+
+    def market_daily_medians(self, house, day):
+        rows = self.connection.execute(
+            "SELECT key, p50 FROM daily WHERE house=? AND day>? AND p50 IS NOT NULL ORDER BY key, day",
+            (house, day - 7)).fetchall()
+        result = {}
+        for key, price in rows:
+            result.setdefault(key, []).append(price)
+        return result
+
     def status(self):
         rows = self.connection.execute("SELECT house, flow, MAX(t) FROM snapshot GROUP BY house, flow ORDER BY house, flow").fetchall()
         result = []

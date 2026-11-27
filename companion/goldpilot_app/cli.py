@@ -12,7 +12,7 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import diff, houses, snapshot, summary
+from . import diff, houses, market, snapshot, summary
 from .api import ApiClient, ApiError
 from .store import Store
 
@@ -248,6 +248,7 @@ def _process_flow(home, house_id, flow, api, downloaded):
 def _once(home, config, api, logger):
     cached, reports, errors = _detect(home, config, api, logger)
     Store(home / "goldpilot.sqlite").close()
+    new_snapshot = False
     for faction in FACTIONS:
         house_id = config["houses"].get(faction)
         if house_id is None:
@@ -257,6 +258,7 @@ def _once(home, config, api, logger):
             for flow, label in zip(FLOWS, ("objetos", "materiales")):
                 try:
                     result = _process_flow(home, house_id, flow, api, cached.get((house_id, flow)))
+                    new_snapshot |= result.startswith("nuevos ")
                 except Exception as error:
                     errors = True
                     logger.error("%s casa %s %s: %s", faction, house_id, label, _reason(error))
@@ -269,6 +271,23 @@ def _once(home, config, api, logger):
             line += "; candidatas: " + ", ".join(
                 f"{candidate} {score:.0%} ({common} comunes)" for candidate, (score, common) in ordered)
         _emit(line, logger)
+    addons_market = Path(config.get("game", "")) / "Interface" / "AddOns" / "GoldPilot_Market"
+    if new_snapshot or not (addons_market / "Market.lua").is_file() or not (addons_market / "GoldPilot_Market.toc").is_file():
+        store = Store(home / "goldpilot.sqlite")
+        try:
+            try:
+                result = market.write_market(config.get("game", ""), config, store, int(time.time()))
+                if result:
+                    counts, folder = result
+                    _emit("Datos para el juego: " + ", ".join(
+                        f"{faction} {count} objetos" for faction, count in counts.items()) + f" ({folder})", logger)
+            except Exception as error:
+                errors = True
+                reason = str(error) if isinstance(error, market.MarketError) else _reason(error)
+                line = f"Datos para el juego: {reason}"
+                _emit(line, logger)
+        finally:
+            store.close()
     if errors:
         _print(f"Hubo errores; detalle en {home / 'registro.log'}")
     return 1 if errors else 0
