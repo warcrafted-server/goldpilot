@@ -1,7 +1,8 @@
 return {
     ["deals rotation classifies coverage and daily sales"] = function(addon)
         local rotation = addon.Deals.rotation
-        assert(rotation(1, 11) == "unknown")
+        assert(rotation(1, 3) == "unknown")
+        assert(rotation(1, 4) == "low")
         assert(rotation(1, 12) == "low")
         assert(rotation(0, 12) == "none")
         assert(rotation(0.1, 12) == "low")
@@ -158,9 +159,9 @@ return {
             _G.GoldPilotMarket.houses[house].items[42] = "50:80:5:0:0:12"
             addon.DealsUI:refresh()
             assert(panel.rotationLine:GetText() == string.format(addon.L.DEALS_ROTATION_LINE_NONE, 12))
-            _G.GoldPilotMarket.houses[house].items[42] = "50:80:5:0:0:11"
+            _G.GoldPilotMarket.houses[house].items[42] = "50:80:5:0:0:3"
             addon.DealsUI:refresh()
-            assert(panel.rotationLine:GetText() == string.format(addon.L.DEALS_ROTATION_LINE_UNKNOWN, 11))
+            assert(panel.rotationLine:GetText() == string.format(addon.L.DEALS_ROTATION_LINE_UNKNOWN, 3))
             _G.GoldPilotMarket.houses[house].t = now - addon.Valuation.maxAge - 1
             addon.DealsUI:refresh()
             assert(panel.sections.vendor.rows[1].rotation:GetText() == addon.L.DEALS_ROTATION_UNKNOWN)

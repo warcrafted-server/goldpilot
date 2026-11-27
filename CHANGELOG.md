@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.28.2] - 2026-11-27
+
+### Cambiado
+- Rotación en Gangas: basta con 4 horas observadas (antes, 12); el programa calcula con todas las disponibles en los últimos 30 días.
+
 ## [0.28.1] - 2026-11-27
 
 ### Corregido

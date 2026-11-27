@@ -4,7 +4,7 @@ local Deals = {}
 addon.Deals = Deals
 
 Deals.defaults = { maxAge = 3600, discount = 0.7, minProfit = 100, vendorMinProfit = 50, minDays = 2, minQty = 3, limit = 6,
-    rotationCover = 12, rotationHigh = 20, rotationMedium = 3 }
+    rotationCover = 4, rotationHigh = 20, rotationMedium = 3 }
 
 function Deals.rotation(rate, cover)
     rate, cover = tonumber(rate), tonumber(cover)
