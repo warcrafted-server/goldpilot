@@ -216,9 +216,7 @@ render = function()
     if GoldPilotCharDB.dealsView ~= "list" and GoldPilotCharDB.dealsView ~= "deals" then GoldPilotCharDB.dealsView = "deals" end
     local view = GoldPilotCharDB.dealsView
     local houseKey = addon.AuctionHouse.houseKey()
-    local marketStatus = addon.Market and addon.Market.status() or nil
-    local rotationAvailable = addon.Settings.get("appPrices") ~= false and marketStatus and marketStatus.valid
-        and marketStatus.houses and marketStatus.houses[houseKey] ~= nil
+    local rotationAvailable = addon.Settings.get("appPrices") ~= false and addon.Market.house(houseKey) ~= nil
     panel:SetWidth(rotationAvailable and ROTATION_WIDTH or WIDTH)
     panel.age:SetText(DealsUI.latest and string.format(addon.L.DEALS_AGE, addon.Theme.age(math.max(0, now - DealsUI.latest))) or "")
     panel.age:ClearAllPoints(); panel.age:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -panel.contentTop); panel.age:Show()

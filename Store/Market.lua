@@ -17,6 +17,18 @@ local function countItems(items)
     return count
 end
 
+-- No cuenta objetos: se consulta al dibujar y recorrer decenas de miles de claves se notaría.
+function Market.house(houseKey)
+    local data = read(_G, "GoldPilotMarket")
+    if type(data) ~= "table" or read(data, "format") ~= 1 then return nil end
+    local houses = read(data, "houses")
+    local house = type(houses) == "table" and read(houses, houseKey) or nil
+    if type(house) ~= "table" then return nil end
+    local t = tonumber(read(house, "t"))
+    if not t then return nil end
+    return { t = t, items = read(house, "items") }
+end
+
 function Market.status()
     local data = read(_G, "GoldPilotMarket")
     local result = { loaded = type(data) == "table", valid = false, houses = {} }
@@ -25,20 +37,16 @@ function Market.status()
     result.generated = tonumber(read(data, "generated"))
     result.valid = result.format == 1
     if not result.valid then return result end
-    local houses = read(data, "houses")
-    if type(houses) ~= "table" then return result end
     for _, key in ipairs({ "Alliance", "Horde" }) do
-        local house = read(houses, key)
-        local t = type(house) == "table" and tonumber(read(house, "t")) or nil
-        if t ~= nil then result.houses[key] = { t = t, items = countItems(read(house, "items")) } end
+        local house = Market.house(key)
+        if house then result.houses[key] = { t = house.t, items = countItems(house.items) } end
     end
     return result
 end
 
 function Market.age(houseKey, now)
     if addon.Settings and addon.Settings.get("appPrices") == false then return nil end
-    local status = Market.status()
-    local house = status.valid and status.houses[houseKey]
+    local house = Market.house(houseKey)
     if not house then return nil end
     local current = tonumber(now)
     if not current then
@@ -58,14 +66,8 @@ end
 
 function Market.get(houseKey, itemKey)
     if addon.Settings and addon.Settings.get("appPrices") == false then return nil end
-    local data = read(_G, "GoldPilotMarket")
-    if type(data) ~= "table" or read(data, "format") ~= 1 then return nil end
-    local houses = read(data, "houses")
-    local house = type(houses) == "table" and read(houses, houseKey) or nil
-    if type(house) ~= "table" then return nil end
-    local timestamp = tonumber(read(house, "t"))
-    if not timestamp then return nil end
-    local items = read(house, "items")
+    local house = Market.house(houseKey)
+    local items = house and house.items
     if type(items) ~= "table" then return nil end
     local key = itemKey
     if type(key) == "string" and string.match(key, "^%d+$") then key = tonumber(key) end
@@ -80,5 +82,5 @@ function Market.get(houseKey, itemKey)
         or not string.match(rate, "^%d+%.?%d*$") or not string.match(cover, "^%d+$") then return nil end
     min, p50, qty, d7, rate, cover = tonumber(min), tonumber(p50), tonumber(qty), tonumber(d7), tonumber(rate), tonumber(cover)
     if not min or not p50 or p50 <= 0 or not qty or not d7 or not rate or not cover then return nil end
-    return { t = timestamp, min = min, p50 = p50, qty = qty, d7 = d7, rate = rate, cover = cover }
+    return { t = house.t, min = min, p50 = p50, qty = qty, d7 = d7, rate = rate, cover = cover }
 end

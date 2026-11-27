@@ -81,8 +81,7 @@ local function buildWindow()
                 box:SetChecked(addon.Settings.get(key) == true)
             end
             if page.marketAge then
-                local status = addon.Market.status()
-                local house = status.valid and status.houses[addon.AuctionHouse.houseKey()]
+                local house = addon.Market.house(addon.AuctionHouse.houseKey())
                 local enabled = addon.Settings.get("appPrices") ~= false
                 if not enabled then page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.SETTING_APP_PRICES_DISABLED)
                 elseif house then page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.Theme.age(math.max(0, time() - house.t)))

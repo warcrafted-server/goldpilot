@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.30.1] - 2026-11-28
+
+### Corregido
+- Con datos del programa opcional, Gangas, Ahora y Ajustes recorrían todos sus objetos cada vez que se dibujaban.
+
 ## [0.30.0] - 2026-11-28
 
 ### Cambiado

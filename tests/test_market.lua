@@ -26,6 +26,15 @@ return {
             assert(addon.Market.get("Alliance", 1) == nil)
         end)
     end,
+    ["market house da la hora sin contar objetos y rechaza datos no validos"] = function(addon)
+        withMarket({ format = 1, houses = { Alliance = { t = 7, items = { [1] = "1:2:3:4:5:6" } } } }, function()
+            local house = addon.Market.house("Alliance")
+            assert(house.t == 7 and house.items[1] and addon.Market.house("Horde") == nil)
+            GoldPilotMarket.format = 2
+            assert(addon.Market.house("Alliance") == nil)
+        end)
+        withMarket(nil, function() assert(addon.Market.house("Alliance") == nil) end)
+    end,
     ["market respeta appPrices y status informa aunque este apagado"] = function(addon)
         GoldPilotDB = { settings = { appPrices = false } }
         withMarket({ format = 1, generated = 1, houses = { Alliance = { t = 2, items = { [1] = "1:2:3:4:5:6" } } } }, function()
