@@ -27,6 +27,7 @@ class FakeApi:
         self.t = START
         self.quantity = 5
         self.unchanged = False
+        self.match = True
         self.failing = set()
         self.index_fails = False
 
@@ -46,7 +47,7 @@ class FakeApi:
             raise RuntimeError("fake-token fake-secret")
         if self.unchanged:
             return None
-        price = 10 if house == 2 else 500
+        price = 10 if house == 2 and self.match else 500
         first = 1 if flow == "objects" else 61
         auctions = [{"id": item, "item": {"id": item}, "quantity": self.quantity,
                      "unit_price": price, "time_left": "SHORT"} for item in range(first, first + 60)]
@@ -136,6 +137,49 @@ class CliTests(unittest.TestCase):
         self.assertIn("candidatas: 2 100%", self.output.getvalue())
         self.assertEqual(len(list(self.home.glob("ultima-*.json.gz"))), 2)
         self.assert_no_secrets()
+
+    def test_detection_is_cached_until_addon_price_timestamp_changes(self):
+        self.write_addon_prices()
+        self.configure({})
+        api = FakeApi()
+        api.match = False
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertTrue((self.home / "deteccion.json").is_file())
+        self.assertEqual(sorted(api.calls), [(1, "commodities"), (1, "objects"), (2, "commodities"), (2, "objects")])
+        api.calls.clear()
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(api.calls, [])
+        prices = self.game / "WTF" / "Account" / "1#1" / "SavedVariables" / "GoldPilot.lua"
+        prices.write_text(prices.read_text(encoding="utf-8").replace(f"{START}:10", f"{START + 1}:10"), encoding="utf-8")
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(len(api.calls), 4)
+
+    def test_detection_error_is_not_cached_and_house_command_clears_cache(self):
+        self.write_addon_prices()
+        self.configure({})
+        api = FakeApi()
+        api.match = False
+        api.failing = {(1, "objects")}
+        self.assertEqual(self.run_cli("once", api=api), 1)
+        self.assertFalse((self.home / "deteccion.json").exists())
+        api.failing.clear()
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertTrue((self.home / "deteccion.json").exists())
+        self.assertEqual(self.run_cli("casa", "Alliance", "auto"), 0)
+        self.assertNotIn("Alliance", json.loads((self.home / "deteccion.json").read_text(encoding="utf-8")))
+
+    def test_once_lock_skips_before_api_creation(self):
+        self.configure({"Alliance": 2})
+        made = []
+
+        def factory(*args):
+            made.append(args)
+            return FakeApi()
+
+        with cli._once_lock(self.home):
+            self.assertEqual(self.run_cli("once", api=factory), 0)
+        self.assertEqual(made, [])
+        self.assertIn("Ya hay una pasada en curso.", self.output.getvalue())
 
     def test_once_unchanged_then_new_snapshots_count_observed_time(self):
         self.configure({"Alliance": 2})

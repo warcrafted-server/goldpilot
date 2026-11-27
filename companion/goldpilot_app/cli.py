@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import contextlib
 import gzip
 import json
 import logging
@@ -15,6 +16,7 @@ from pathlib import Path
 from . import diff, houses, market, snapshot, summary
 from .api import ApiClient, ApiError
 from .store import Store
+from . import task
 
 
 DEFAULT_CONFIG = {
@@ -178,6 +180,11 @@ def _detect(home, config, api, logger):
         missing = [faction for faction in missing if addon_prices.get(faction)]
         if not missing:
             return {}, {}, False
+        detection = _load_detection(home)
+        marks = {faction: max(value[0] for value in addon_prices[faction].values()) for faction in missing}
+        missing = [faction for faction in missing if detection.get(faction) != marks[faction]]
+        if not missing:
+            return {}, {}, False
         index = api.index()
         if index is None:
             raise ApiError("No se pudo actualizar el índice de casas.")
@@ -188,6 +195,7 @@ def _detect(home, config, api, logger):
     cached, reports, errors = {}, {}, False
     for faction in missing:
         downloaded = {}
+        faction_error = False
 
         def fetch_mins(house_id):
             combined = {}
@@ -209,14 +217,34 @@ def _detect(home, config, api, logger):
         except Exception as error:
             # Con una candidata sin descargar no se elige: podría ser la buena.
             errors = True
+            faction_error = True
             logger.error("detección %s: %s", faction, _reason(error))
             continue
         reports.update(report)
         if faction in chosen:
             config["houses"][faction] = chosen[faction]
             save_config(home, config)
+            detection.pop(faction, None)
             cached.update({key: value for key, value in downloaded.items() if key[0] == chosen[faction]})
+        elif not faction_error:
+            detection[faction] = marks[faction]
+            _save_detection(home, detection)
     return cached, reports, errors
+
+
+def _load_detection(home):
+    try:
+        value = json.loads((home / "deteccion.json").read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_detection(home, value):
+    home.mkdir(parents=True, exist_ok=True)
+    temporary = home / "deteccion.json.tmp"
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, home / "deteccion.json")
 
 
 def _process_flow(home, house_id, flow, api, downloaded):
@@ -308,6 +336,9 @@ def _house(home, config, api, faction=None, house_id=None):
         config["houses"].pop(faction, None)
     else:
         config["houses"][faction] = int(house_id)
+    detection = _load_detection(home)
+    detection.pop(faction, None)
+    _save_detection(home, detection)
     save_config(home, config)
     _print(f"{faction}: " + ("detección automática" if house_id == "auto" else f"casa {house_id}"))
     return 0
@@ -350,6 +381,8 @@ def main(argv=None, api_factory=None, home=None):
     house_parser.add_argument("faction", nargs="?", choices=FACTIONS)
     house_parser.add_argument("house_id", nargs="?")
     commands.add_parser("estado")
+    task_parser = commands.add_parser("tarea")
+    task_parser.add_argument("action", choices=("instalar", "quitar", "estado"))
     args = parser.parse_args(argv)
     if args.command == "casa" and ((args.faction is None) != (args.house_id is None)):
         parser.error("casa requiere facción e id, o ningún argumento")
@@ -364,15 +397,28 @@ def main(argv=None, api_factory=None, home=None):
         config = load_config(home)
         if args.command == "estado":
             return _state(home, config)
+        if args.command == "tarea":
+            try:
+                _print(task.run(args.action))
+                return 0
+            except RuntimeError as error:
+                _print(str(error))
+                return 1
         if args.command == "casa" and args.faction:
             return _house(home, config, None, args.faction, args.house_id)
-        client_id, secret = load_credentials(home)
-        api = (api_factory or ApiClient)(client_id, secret)
         if args.command == "casa":
+            client_id, secret = load_credentials(home)
+            api = (api_factory or ApiClient)(client_id, secret)
             return _house(home, config, api)
         logger = _logger(home)
         try:
-            return _once(home, config, api, logger)
+            with _once_lock(home) as acquired:
+                if not acquired:
+                    _emit("Ya hay una pasada en curso.", logger)
+                    return 0
+                client_id, secret = load_credentials(home)
+                api = (api_factory or ApiClient)(client_id, secret)
+                return _once(home, config, api, logger)
         finally:
             _close(logger)
     except ApiError as error:
@@ -380,3 +426,39 @@ def main(argv=None, api_factory=None, home=None):
     except Exception as error:
         _fail(home, f"Error inesperado: {type(error).__name__}")
     return 1
+
+
+@contextlib.contextmanager
+def _once_lock(home):
+    path = home / "once.lock"
+    home.mkdir(parents=True, exist_ok=True)
+    lock = path.open("a+b")
+    acquired = False
+    try:
+        if os.name == "nt":
+            import msvcrt
+            # Se puede bloquear un byte más allá del final; leerlo fallaría si otro proceso ya lo tiene.
+            lock.seek(0)
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                acquired = True
+            except OSError:
+                acquired = False
+        else:
+            import fcntl
+            try:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquired = True
+            except BlockingIOError:
+                acquired = False
+        yield acquired
+    finally:
+        if acquired:
+            if os.name == "nt":
+                lock.seek(0)
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+        lock.close()

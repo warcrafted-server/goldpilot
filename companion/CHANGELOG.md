@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.3.0] - 2026-11-27
+
+### Añadido
+
+- Tarea programada cada 15 minutos, bloqueo de ejecuciones simultáneas y caché de detección de casas.
+
 ## [0.2.0] - 2026-11-27
 
 ### Añadido
