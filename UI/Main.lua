@@ -80,6 +80,15 @@ local function buildWindow()
             for key, box in pairs(page.checkboxes or {}) do
                 box:SetChecked(addon.Settings.get(key) == true)
             end
+            if page.marketAge then
+                local status = addon.Market.status()
+                local house = status.valid and status.houses[addon.AuctionHouse.houseKey()]
+                local enabled = addon.Settings.get("appPrices") ~= false
+                if not enabled then page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.SETTING_APP_PRICES_DISABLED)
+                elseif house then page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.Theme.age(math.max(0, time() - house.t)))
+                else page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.SETTING_APP_PRICES_NONE) end
+                if house and enabled then page.marketReload:Show() else page.marketReload:Hide() end
+            end
         end
         if not page.checkboxes then
             page.checkboxes = {}
@@ -101,17 +110,28 @@ local function buildWindow()
                             addon.Settings.get(definition.key) == true, function(checked)
                                 if inCombat() then return end
                                 addon.Settings.set(definition.key, checked)
+                                sync()
                             end)
                         box:SetPoint("TOPLEFT", page, "TOPLEFT", x, y - 52)
                         page.checkboxes[definition.key] = box
                         y = y - 32
+                    end
+                    if section == "prices" then
+                        page.marketAge = page.marketAge or panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                        page.marketAge:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y - 4)
+                        page.marketAge:SetWidth(320); page.marketAge:SetJustifyH("LEFT")
+                        page.marketReload = page.marketReload or addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
+                        page.marketReload:SetSize(160, 24); page.marketReload:SetPoint("TOPLEFT", page.marketAge, "BOTTOMLEFT", 0, -4)
+                        page.marketReload:SetText(addon.L.MARKET_RELOAD)
+                        page.marketReload:SetScript("OnClick", function() addon.Market.reload() end)
+                        y = y - 54
                     end
                     y = y - 16
                 end
             end
             local leftSections, rightSections = {}, {}
             for _, section in ipairs(addon.Settings.sections()) do
-                if section == "fields" then rightSections[#rightSections + 1] = section
+                if section == "fields" or section == "prices" then rightSections[#rightSections + 1] = section
                 else leftSections[#leftSections + 1] = section end
             end
             fill(column(14, 376), leftSections, 24)

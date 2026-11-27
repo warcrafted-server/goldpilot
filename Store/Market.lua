@@ -2,6 +2,7 @@ local _, addon = ...
 
 local Market = {}
 addon.Market = Market
+Market.staleAfter = 10800
 
 local function read(root, key)
     local ok, value = pcall(function() return root[key] end)
@@ -32,6 +33,27 @@ function Market.status()
         if t ~= nil then result.houses[key] = { t = t, items = countItems(read(house, "items")) } end
     end
     return result
+end
+
+function Market.age(houseKey, now)
+    if addon.Settings and addon.Settings.get("appPrices") == false then return nil end
+    local status = Market.status()
+    local house = status.valid and status.houses[houseKey]
+    if not house then return nil end
+    local current = tonumber(now)
+    if not current then
+        local ok, value = addon.Compat.call("time")
+        if not ok then return nil end
+        current = tonumber(value)
+    end
+    return math.max(0, current - house.t)
+end
+
+function Market.reload()
+    local ok, combat = addon.Compat.call("InCombatLockdown")
+    if ok and combat then addon.Log:info(addon.L.COMBAT_BLOCKED); return false end
+    if addon.Compat.has("C_UI.Reload") then return addon.Compat.call("C_UI.Reload") end
+    return addon.Compat.call("ReloadUI")
 end
 
 function Market.get(houseKey, itemKey)

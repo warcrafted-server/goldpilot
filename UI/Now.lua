@@ -183,6 +183,11 @@ function NowUI:refresh()
     if GoldPilotCharDB.nowAccount == nil then GoldPilotCharDB.nowAccount = false end
     self.scopeButton:SetText(GoldPilotCharDB.nowAccount and addon.L.INVENTORY_SCOPE_ACCOUNT
         or addon.L.INVENTORY_SCOPE_CHARACTER)
+    local marketAge = addon.Market.age(addon.AuctionHouse.houseKey(), currentTime())
+    if marketAge and marketAge > addon.Market.staleAfter then
+        self.marketWarning:SetText(string.format(addon.L.MARKET_STALE, addon.Theme.age(marketAge)))
+        self.marketWarning:Show()
+    else self.marketWarning:Hide() end
     local db, current = GoldPilotDB or {}, currentTime()
     local charOk, char = addon.Compat.call("UnitName", "player")
     if not charOk or type(char) ~= "string" then char = "unknown" end
@@ -272,6 +277,12 @@ function NowUI:build(page)
     end)
     self.scopeButton = addon.Widgets.selector(page, 150)
     self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
+    self.marketWarning = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    self.marketWarning:SetPoint("LEFT", self.scopeButton, "RIGHT", 10, 0)
+    self.marketWarning:SetWidth(540); self.marketWarning:SetWordWrap(false)
+    self.marketWarning:SetJustifyH("LEFT")
+    self.marketWarning:SetTextColor(0.8, 0.48, 0.24)
+    self.marketWarning:Hide()
     self.scopeButton:SetScript("OnClick", function()
         if combat() then return end
         GoldPilotCharDB = GoldPilotCharDB or {}

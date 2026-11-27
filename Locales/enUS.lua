@@ -375,4 +375,10 @@ addon.LocaleRegister("enUS", {
     ZONES_SESSION_COIN = "Money",
     ZONES_SESSION_NODES = "Nodes",
     ZONES_UNPRICED = "Items without a price: %d",
+    MARKET_RELOAD = "Update prices",
+    MARKET_PRICES_LABEL = "Program prices",
+    SETTING_APP_PRICES_NONE = "no data",
+    SETTING_APP_PRICES_DISABLED = "disabled",
+    DEALS_MARKET_AGE = "Program: %s",
+    MARKET_STALE = "Optional app prices are old (%s); check that it is running.",
 })

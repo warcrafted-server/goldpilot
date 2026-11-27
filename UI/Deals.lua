@@ -42,6 +42,11 @@ local function createPanel(parent)
     if not panel then return nil end
     panel.age = label(panel)
     panel.age:SetTextColor(unpack(GRAY))
+    panel.age:SetWidth(190)
+    panel.marketAge = label(panel, 145, "RIGHT"); panel.marketAge:SetTextColor(unpack(GRAY))
+    panel.marketReload = addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
+    panel.marketReload:SetSize(130, 22); panel.marketReload:SetText(addon.L.MARKET_RELOAD)
+    panel.marketReload:SetScript("OnClick", function() addon.Market.reload() end)
     panel.viewDeals = addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
     panel.viewList = addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
     panel.viewDeals:SetSize(92, 22); panel.viewList:SetSize(92, 22)
@@ -215,6 +220,15 @@ render = function()
     panel:SetWidth(rotationAvailable and ROTATION_WIDTH or WIDTH)
     panel.age:SetText(DealsUI.latest and string.format(addon.L.DEALS_AGE, addon.Theme.age(math.max(0, now - DealsUI.latest))) or "")
     panel.age:ClearAllPoints(); panel.age:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -panel.contentTop); panel.age:Show()
+    panel.marketAge:Hide(); panel.marketReload:Hide()
+    if rotationAvailable then
+        local marketAge = addon.Market.age(houseKey, now)
+        if marketAge then
+            panel.marketAge:ClearAllPoints(); panel.marketAge:SetPoint("TOPRIGHT", panel, "TOPLEFT", ROTATION_WIDTH - 8, -panel.contentTop)
+            panel.marketAge:SetText(string.format(addon.L.DEALS_MARKET_AGE, addon.Theme.age(marketAge))); panel.marketAge:Show()
+            panel.marketReload:ClearAllPoints(); panel.marketReload:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -(panel.contentTop + 18)); panel.marketReload:Show()
+        end
+    end
     local y = panel.contentTop + 18
     panel.viewDeals:ClearAllPoints(); panel.viewDeals:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
     panel.viewList:ClearAllPoints(); panel.viewList:SetPoint("TOPLEFT", panel.viewDeals, "TOPRIGHT", 4, 0)
@@ -553,6 +567,7 @@ addon.Modules:register("deals", { onEnable = function()
     addon.Events:subscribe("deals", "ITEM_SEARCH_RESULTS_UPDATED", function(itemKey) updateLive(itemKey, itemKey, false) end)
     addon.Events:subscribe("deals", "GOLDPILOT_SETTING_CHANGED", function(key, value)
         if key == "deals" then if value then DealsUI:start() else DealsUI:hide() end
+        elseif key == "appPrices" and DealsUI.active then render()
         elseif (key == "dealsSmall" or key == "dealsAffordable") and DealsUI.frame then
             local checkbox = key == "dealsSmall" and DealsUI.frame.checkbox or DealsUI.frame.affordableCheckbox
             if checkbox.SetChecked then checkbox:SetChecked(value == true) end

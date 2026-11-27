@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.28.0] - 2026-11-27
+
+### Añadido
+- Botón para recargar los precios del programa opcional y mostrar su antigüedad.
+
 ## [0.27.0] - 2026-11-27
 
 ### Añadido
