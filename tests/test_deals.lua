@@ -1,4 +1,16 @@
 return {
+    ["deals rotation classifies coverage and daily sales"] = function(addon)
+        local rotation = addon.Deals.rotation
+        assert(rotation(1, 11) == "unknown")
+        assert(rotation(1, 12) == "low")
+        assert(rotation(0, 12) == "none")
+        assert(rotation(0.1, 12) == "low")
+        assert(rotation(3, 12) == "medium")
+        assert(rotation(20, 12) == "high")
+        assert(rotation("bad", 12) == "unknown")
+        assert(rotation(1, "bad") == "unknown")
+        assert(rotation(nil, 12) == "unknown")
+    end,
     ["deals evaluate vendor and resale, thresholds and max pay"] = function(addon)
         local day, now = 100, 100 * 86400 + 100
         local function item(overrides)
@@ -60,6 +72,7 @@ return {
         mock.fire("AUCTION_HOUSE_SHOW"); mock.flushTimers()
         local panel = addon.DealsUI.frame
         assert(panel:IsShown() and panel.sections.resale and panel.sections.vendor)
+        assert(panel:GetWidth() == 400 and panel.sections.vendor.rotationColumn.hidden)
         assert(panel.sections.vendor.title:GetText() == addon.L.DEALS_SECTION_VENDOR)
         assert(addon.Settings.get("dealsAffordable") and #addon.DealsUI.results.vendor == 1)
         panel.checkbox:SetChecked(true); panel.checkbox.scripts.OnClick(panel.checkbox)
@@ -108,5 +121,55 @@ return {
         local old = _G.AuctionHouseFrame; _G.AuctionHouseFrame = nil
         addon.Modules:enableAll(); mock.fire("AUCTION_HOUSE_SHOW"); mock.flushTimers()
         _G.AuctionHouseFrame = old
+    end,
+    ["deals UI shows optional turnover only for current valid house data"] = function(addon, mock)
+        local old = { auction = _G.AuctionHouseFrame, api = C_AuctionHouse, db = GoldPilotDB, charDB = GoldPilotCharDB,
+            market = _G.GoldPilotMarket, money = _G.GetMoney, vendor = addon.Valuation.vendor,
+            faction = _G.UnitFactionGroup }
+        local ok, err = pcall(function()
+            local auction, browse = CreateFrame("Frame"), CreateFrame("Frame")
+            browse:Show(); auction.BrowseResultsFrame = browse
+            _G.AuctionHouseFrame = auction
+            _G.UnitFactionGroup = function() return "Alliance" end
+            _G.GetMoney = function() return 100000 end
+            C_AuctionHouse = {
+                MakeItemKey = function(id) return { itemID = id } end,
+                GetItemKeyInfo = function(key) return { itemName = "Bargain " .. key.itemID, isCommodity = true } end,
+                SendSearchQuery = function() end,
+                GetNumCommoditySearchResults = function() return 0 end,
+            }
+            addon.Valuation.vendor = function(id) if id == 42 then return { price = 100 } end end
+            local house, now = addon.AuctionHouse.houseKey(), time()
+            GoldPilotDB = { settings = { appPrices = true, deals = true, dealsAffordable = false },
+                prices = { [house] = { [42] = tostring(now) .. ":50:80:5||" } } }
+            _G.GoldPilotMarket = { format = 1, houses = { [house] = { t = now,
+                items = { [42] = "50:80:5:20:3:12" } } } }
+            addon.Modules:enableAll(); addon.Events:send("GOLDPILOT_SCAN_PROGRESS", nil)
+            mock.fire("AUCTION_HOUSE_SHOW"); mock.flushTimers()
+            local panel = addon.DealsUI.frame
+            assert(panel:GetWidth() == 466, "house=" .. tostring(house) .. " width=" .. tostring(panel:GetWidth()))
+            assert(panel.sections.vendor.rotationColumn:GetText() == addon.L.DEALS_COL_ROTATION)
+            assert(panel.sections.vendor.rows[1].rotation:GetText() == addon.L.DEALS_ROTATION_MEDIUM)
+            addon.DealsUI.activeItem = 42; addon.DealsUI:refresh()
+            assert(panel.rotationLine:GetText() == string.format(addon.L.DEALS_ROTATION_LINE_RATE, "3.0", 12))
+            _G.GoldPilotMarket.houses[house].items[42] = nil
+            addon.DealsUI:refresh()
+            assert(panel.sections.vendor.rows[1].rotation:GetText() == addon.L.DEALS_ROTATION_UNKNOWN)
+            _G.GoldPilotMarket.houses[house].items[42] = "50:80:5:0:0:12"
+            addon.DealsUI:refresh()
+            assert(panel.rotationLine:GetText() == string.format(addon.L.DEALS_ROTATION_LINE_NONE, 12))
+            _G.GoldPilotMarket.houses[house].items[42] = "50:80:5:0:0:11"
+            addon.DealsUI:refresh()
+            assert(panel.rotationLine:GetText() == string.format(addon.L.DEALS_ROTATION_LINE_UNKNOWN, 11))
+            _G.GoldPilotMarket.houses[house].t = now - addon.Valuation.maxAge - 1
+            addon.DealsUI:refresh()
+            assert(panel.sections.vendor.rows[1].rotation:GetText() == addon.L.DEALS_ROTATION_UNKNOWN)
+            GoldPilotDB.settings.appPrices = false; addon.DealsUI:refresh()
+            assert(panel:GetWidth() == 400 and panel.sections.vendor.rotationColumn.hidden)
+        end)
+        _G.AuctionHouseFrame, C_AuctionHouse, GoldPilotDB, GoldPilotCharDB, _G.GoldPilotMarket, _G.GetMoney, _G.UnitFactionGroup =
+            old.auction, old.api, old.db, old.charDB, old.market, old.money, old.faction
+        addon.Valuation.vendor = old.vendor
+        if not ok then error(err) end
     end,
 }

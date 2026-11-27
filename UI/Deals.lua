@@ -4,6 +4,7 @@ local DealsUI = { owner = "deals", cacheTime = 0, active = false }
 addon.DealsUI = DealsUI
 
 local WIDTH, ROW_HEIGHT, MAX_REQUESTS = 400, 20, 50
+local ROTATION_WIDTH = 466
 local GREEN, GOLD, PALE, GRAY, RED = { 0.4, 0.9, 0.4 }, { 0.9, 0.72, 0.29 }, { 0.92, 0.82, 0.55 }, { 0.65, 0.65, 0.65 }, { 1, 0.3, 0.25 }
 
 local function call(object, method, ...)
@@ -61,10 +62,11 @@ local function createPanel(parent)
         section.title = label(panel)
         section.title:SetTextColor(unpack(GOLD))
         section.columns = { label(panel, 74, "RIGHT"), label(panel, 74, "RIGHT"), label(panel, 78, "RIGHT") }
+        section.rotationColumn = label(panel, 62, "RIGHT")
         section.empty = label(panel)
         section.empty:SetTextColor(unpack(GRAY))
         for i = 1, 6 do
-            local row = { name = label(panel, 150, "LEFT"), price = label(panel, 74, "RIGHT"), max = label(panel, 74, "RIGHT"), profit = label(panel, 78, "RIGHT") }
+            local row = { name = label(panel, 150, "LEFT"), price = label(panel, 74, "RIGHT"), max = label(panel, 74, "RIGHT"), profit = label(panel, 78, "RIGHT"), rotation = label(panel, 62, "RIGHT") }
             row.button = addon.Widgets.frame("Button", nil, panel)
             row.button:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight")
             section.rows[i] = row
@@ -76,6 +78,7 @@ local function createPanel(parent)
     panel.hint = label(panel, WIDTH - 16)
     panel.hint:SetWordWrap(true)
     panel.hint:SetTextColor(unpack(GRAY))
+    panel.rotationLine = label(panel, ROTATION_WIDTH - 16, "LEFT")
     panel.shoppingRows = {}
     panel:Hide(); DealsUI.frame = panel
     return panel
@@ -205,6 +208,11 @@ render = function()
     GoldPilotCharDB = GoldPilotCharDB or {}
     if GoldPilotCharDB.dealsView ~= "list" and GoldPilotCharDB.dealsView ~= "deals" then GoldPilotCharDB.dealsView = "deals" end
     local view = GoldPilotCharDB.dealsView
+    local houseKey = addon.AuctionHouse.houseKey()
+    local marketStatus = addon.Market and addon.Market.status() or nil
+    local rotationAvailable = addon.Settings.get("appPrices") ~= false and marketStatus and marketStatus.valid
+        and marketStatus.houses and marketStatus.houses[houseKey] ~= nil
+    panel:SetWidth(rotationAvailable and ROTATION_WIDTH or WIDTH)
     panel.age:SetText(DealsUI.latest and string.format(addon.L.DEALS_AGE, addon.Theme.age(math.max(0, now - DealsUI.latest))) or "")
     panel.age:ClearAllPoints(); panel.age:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -panel.contentTop); panel.age:Show()
     local y = panel.contentTop + 18
@@ -236,7 +244,7 @@ render = function()
     if view == "list" then
         for _, section in pairs(panel.sections) do
             section.title:Hide(); for _, col in ipairs(section.columns) do col:Hide() end
-            section.empty:Hide(); for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.button:Hide() end
+            section.empty:Hide(); section.rotationColumn:Hide(); for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.rotation:Hide(); row.button:Hide() end
         end
         panel.stale:Hide(); panel.hint:Hide()
         y = addon.ShoppingView.render(panel, y, openItem)
@@ -246,7 +254,7 @@ render = function()
     if view ~= "list" and not DealsUI.fresh then
         for _, section in pairs(panel.sections) do
             section.title:Hide(); for _, col in ipairs(section.columns) do col:Hide() end
-            section.empty:Hide(); for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.button:Hide() end
+            section.empty:Hide(); section.rotationColumn:Hide(); for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.rotation:Hide(); row.button:Hide() end
         end
         panel.stale:ClearAllPoints(); panel.stale:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
         panel.stale:SetText(addon.L.DEALS_STALE); panel.stale:Show(); y = y + 24
@@ -262,11 +270,17 @@ render = function()
                 section.columns[index]:ClearAllPoints(); section.columns[index]:SetPoint("TOPRIGHT", panel, "TOPLEFT", ({ 238, 312, 392 })[index], -y)
                 section.columns[index]:SetTextColor(unpack(GRAY)); section.columns[index]:Show()
             end
+            section.rotationColumn:ClearAllPoints()
+            if rotationAvailable then
+                section.rotationColumn:SetText(addon.L.DEALS_COL_ROTATION)
+                section.rotationColumn:SetPoint("TOPRIGHT", panel, "TOPLEFT", 458, -y)
+                section.rotationColumn:SetTextColor(unpack(GRAY)); section.rotationColumn:Show()
+            else section.rotationColumn:Hide() end
             y = y + 16
             if #list == 0 then
                 section.empty:ClearAllPoints(); section.empty:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
                 section.empty:SetText(addon.L.DEALS_NONE); section.empty:Show(); y = y + ROW_HEIGHT
-                for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.button:Hide() end
+                for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.rotation:Hide(); row.button:Hide() end
             else
                 section.empty:Hide()
                 for i, widgets in ipairs(section.rows) do
@@ -278,10 +292,20 @@ render = function()
                         setPoint(widgets.price, 160, rowY); widgets.price:SetText(money(deal.min, true)); widgets.price:SetTextColor(unpack(PALE)); widgets.price:Show()
                         setPoint(widgets.max, 238, rowY); widgets.max:SetText(money(deal.maxPay)); widgets.max:SetTextColor(unpack(PALE)); widgets.max:Show()
                         setPoint(widgets.profit, 316, rowY); widgets.profit:SetText(money(deal.profit)); widgets.profit:SetTextColor(unpack(kind == "resale" and GREEN or GOLD)); widgets.profit:Show()
-                        widgets.button:ClearAllPoints(); widgets.button:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, rowY + 2); widgets.button:SetSize(WIDTH - 8, ROW_HEIGHT)
+                        if rotationAvailable then
+                            local market = addon.Market.get(houseKey, deal.itemID)
+                            local state = market and market.t and now - market.t <= addon.Valuation.maxAge
+                                and addon.Deals.rotation(market.rate, market.cover) or "unknown"
+                            local texts = { high = addon.L.DEALS_ROTATION_HIGH, medium = addon.L.DEALS_ROTATION_MEDIUM,
+                                low = addon.L.DEALS_ROTATION_LOW, none = addon.L.DEALS_ROTATION_NONE, unknown = addon.L.DEALS_ROTATION_UNKNOWN }
+                            local colors = { high = GREEN, medium = GOLD, low = RED, none = RED, unknown = GRAY }
+                            widgets.rotation:ClearAllPoints(); setPoint(widgets.rotation, 396, rowY)
+                            widgets.rotation:SetText(texts[state]); widgets.rotation:SetTextColor(unpack(colors[state])); widgets.rotation:Show()
+                        else widgets.rotation:Hide() end
+                        widgets.button:ClearAllPoints(); widgets.button:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, rowY + 2); widgets.button:SetSize(panel:GetWidth() - 8, ROW_HEIGHT)
                         widgets.button:SetScript("OnClick", function() addon.Timer.cancelAll(OPEN_OWNER); DealsUI.opened, DealsUI.live = nil, nil; openItem(deal, 0) end); widgets.button:Show()
                         y = y + ROW_HEIGHT
-                    else widgets.name:Hide(); widgets.price:Hide(); widgets.max:Hide(); widgets.profit:Hide(); widgets.button:Hide() end
+                    else widgets.name:Hide(); widgets.price:Hide(); widgets.max:Hide(); widgets.profit:Hide(); widgets.rotation:Hide(); widgets.button:Hide() end
                 end
             end
             y = y + 4
@@ -292,6 +316,7 @@ render = function()
         else panel.hint:SetText(addon.L.DEALS_HINT); panel.hint:Show(); y = y + 32 end
     end
     local active = DealsUI.activeItem
+    if not active or not rotationAvailable then panel.rotationLine:Hide() end
     if active then
         local name = itemName(active)
         local entry = addon.Shopping.get(GoldPilotDB or {}, active)
@@ -302,6 +327,21 @@ render = function()
         if editor.itemID ~= active then editor.itemID = active; editor.dirty = false end
         local title = editor.title or label(panel, WIDTH - 16, "LEFT"); editor.title = title
         title:ClearAllPoints(); title:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y); title:SetText(name or ("#" .. active)); title:Show(); y = y + 18
+        if rotationAvailable then
+            local market = addon.Market.get(houseKey, active)
+            local cover = market and market.cover or 0
+            local line
+            if not market or not market.t or now - market.t > addon.Valuation.maxAge or addon.Deals.rotation(market.rate, market.cover) == "unknown" then
+                line = string.format(addon.L.DEALS_ROTATION_LINE_UNKNOWN, cover)
+            elseif market.rate == 0 then
+                line = string.format(addon.L.DEALS_ROTATION_LINE_NONE, cover)
+            else
+                local rate = market.rate >= 10 and string.format("%.0f", market.rate) or string.format("%.1f", market.rate)
+                line = string.format(addon.L.DEALS_ROTATION_LINE_RATE, rate, cover)
+            end
+            panel.rotationLine:ClearAllPoints(); panel.rotationLine:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
+            panel.rotationLine:SetText(line); panel.rotationLine:Show(); y = y + 14
+        end
         local fields = { { key = "gold", divisor = 10000, cap = 999999, label = addon.L.SHOP_G },
             { key = "silver", divisor = 100, cap = 99, label = addon.L.SHOP_S }, { key = "copper", divisor = 1, cap = 99, label = addon.L.SHOP_C } }
         editor.filling = true

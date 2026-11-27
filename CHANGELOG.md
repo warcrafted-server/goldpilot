@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.27.0] - 2026-11-27
+
+### Añadido
+- Gangas muestra una estimación de rotación y salidas diarias del programa opcional.
+
 ## [0.26.0] - 2026-11-27
 
 ### Añadido

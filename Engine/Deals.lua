@@ -3,7 +3,17 @@ local _, addon = ...
 local Deals = {}
 addon.Deals = Deals
 
-Deals.defaults = { maxAge = 3600, discount = 0.7, minProfit = 100, vendorMinProfit = 50, minDays = 2, minQty = 3, limit = 6 }
+Deals.defaults = { maxAge = 3600, discount = 0.7, minProfit = 100, vendorMinProfit = 50, minDays = 2, minQty = 3, limit = 6,
+    rotationCover = 12, rotationHigh = 20, rotationMedium = 3 }
+
+function Deals.rotation(rate, cover)
+    rate, cover = tonumber(rate), tonumber(cover)
+    if not rate or not cover or cover < Deals.defaults.rotationCover then return "unknown" end
+    if rate >= Deals.defaults.rotationHigh then return "high" end
+    if rate >= Deals.defaults.rotationMedium then return "medium" end
+    if rate > 0 then return "low" end
+    return "none"
+end
 
 local function options(opts)
     local result = {}
