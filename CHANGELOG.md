@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.26.0] - 2026-11-27
+
+### Añadido
+- Precios del programa opcional (`GoldPilot_Market`): se usan cuando no hay un precio observado reciente, y el tooltip los marca como «de la aplicación».
+- `/gpilot diag` indica si los datos del programa están cargados, su formato, su antigüedad y los objetos por casa.
+
 ## [0.25.3] - 2026-11-27
 
 ### Corregido

@@ -64,7 +64,7 @@ function Valuation.reference(db, houseKey, itemKey, now, maxAge)
     end
     if addon.Settings.get("appPrices") ~= false then
         for src, fn in pairs(sources) do
-            local ok, price, t = pcall(fn, itemKey)
+            local ok, price, t = pcall(fn, itemKey, houseKey)
             if ok and price ~= nil then candidates[#candidates + 1] = { class = "EXT", src = src, price = price, t = t } end
         end
     end
@@ -76,3 +76,8 @@ function Valuation.value(db, houseKey, itemKey, now, maxAge)
     if ref then why = nil end
     return { ref = ref, why = why, vendor = Valuation.vendor(itemKey) }
 end
+
+Valuation.registerSource("market", function(itemKey, houseKey)
+    local data = addon.Market and addon.Market.get(houseKey, itemKey)
+    if data then return data.p50, data.t end
+end)

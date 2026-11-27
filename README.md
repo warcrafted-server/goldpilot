@@ -1,6 +1,6 @@
 # GoldPilot Forever
 
-Addon de economía para **World of Warcraft: Forever**. Muestra precios de vendedor y precios observados en la subasta en los tooltips, y valora el inventario de bolsas y banco por personaje o para toda la cuenta. Los precios de subasta proceden de lo que el jugador observa al abrir la casa de subastas; no se leen precios de otras fuentes. La ventana de `/gpilot` tiene seis pestañas: Ahora, Inventario, Libro, Comercio, Zonas y Ajustes.
+Addon de economía para **World of Warcraft: Forever**. Muestra precios de vendedor y precios de la subasta en los tooltips, y valora el inventario de bolsas y banco por personaje o para toda la cuenta. Los precios de subasta proceden de lo que el jugador observa al abrir la casa de subastas y, solo si lo usa, del [programa opcional](#programa-opcional); no se leen precios de otros addons. La ventana de `/gpilot` tiene seis pestañas: Ahora, Inventario, Libro, Comercio, Zonas y Ajustes.
 
 Comandos disponibles: `/gpilot` abre o cierra la ventana principal, `/gpilot window` hace lo mismo, `/gpilot help` muestra la ayuda y `/gpilot version`, la versión. `/gpilot diag` genera un diagnóstico del cliente y de las ventanas abiertas; `/gpilot route` resume en el chat el estado del dibujo de la ruta y lo guarda en el diagnóstico; `/gpilot bags` muestra el valor estimado de las bolsas como vendedor, subasta neta y mejor combinación. El botón del minimapa abre la ventana con clic izquierdo y ejecuta el diagnóstico con clic derecho. Usa `/gpilot minimap` para ocultarlo o mostrarlo. `/gpilot watch <enlace>` sigue o deja de seguir un objeto; `/gpilot scan` hace un escaneo completo de la subasta abierta; `/gpilot ledger` resume las operaciones del mes; `/gpilot session` muestra la sesión de recolección en curso, `/gpilot session end` la cierra y `/gpilot hud` muestra u oculta su panel. `/gpilot set` lista los ajustes y `/gpilot set <clave> on|off` los cambia.
 
@@ -15,7 +15,11 @@ Comandos disponibles: `/gpilot` abre o cierra la ventana principal, `/gpilot win
 ## Requisitos
 
 - Cliente WoW Forever (Interface 16001, build de referencia 1.60.1.70862).
-- Sin dependencias. Opcional: TomTom, ya usado para marcar la siguiente parada de la ruta. La aplicación externa GoldPilot (Windows) todavía no está disponible.
+- Sin dependencias. Opcionales: TomTom, ya usado para marcar la siguiente parada de la ruta, y el [programa opcional](#programa-opcional).
+
+## Programa opcional
+
+[GoldPilot Companion](companion/README.md) consulta la subasta con la API de Blizzard desde el PC del jugador, con sus credenciales, y genera el addon de datos `GoldPilot_Market`. GoldPilot usa esos precios cuando no tiene uno observado en las últimas 48 horas; el tooltip los marca como «de la aplicación». Los datos nuevos entran con `/reload`, `/gpilot diag` indica su estado y el ajuste «Usar precios de la aplicación de escritorio» permite ignorarlos. Todavía no se distribuye empaquetado: se ejecuta con Python desde el código fuente. Sin él, GoldPilot funciona igual.
 
 ## Instalación
 

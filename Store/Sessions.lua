@@ -103,7 +103,12 @@ function Sessions.unit(db, houseKey, key, now, auctionable)
         if type(auctionable) ~= "function" or auctionable(itemID) ~= false then
             local observed = addon.Prices.get(db, houseKey, key)
             local listed = observed and tonumber(observed.qty) or 0
-            if value.ref.class ~= "OBS" or listed >= Sessions.defaults.minListed then
+            if value.ref.class == "OBS" and listed < Sessions.defaults.minListed then
+                price = nil
+            elseif value.ref.src == "market" then
+                local market = addon.Market and addon.Market.get(houseKey, key)
+                if market and tonumber(market.qty) >= Sessions.defaults.minListed then price = value.ref.price end
+            else
                 price = value.ref.price
             end
         end

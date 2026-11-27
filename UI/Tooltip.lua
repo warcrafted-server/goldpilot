@@ -67,7 +67,11 @@ function Tooltip:add(tooltip, data)
     end
     local value = addon.Valuation.value(db, houseKey, key, now)
     local vendor = value.vendor and value.vendor.price
-    if not observation and not vendor then return end
+    local ref = value.ref
+    local stale = not ref and value.why and value.why.reason == "stale" and value.why.best or nil
+    local shown = ref or stale
+    local appPrice = shown and shown.class == "EXT" and shown or nil
+    if not observation and not vendor and not appPrice then return end
     if bound then
         if not vendor then return end
         local lines = {}
@@ -85,9 +89,6 @@ function Tooltip:add(tooltip, data)
         end
         return
     end
-    local ref = value.ref
-    local stale = not ref and value.why and value.why.reason == "stale" and value.why.best
-    local shown = ref or stale
     local cut = db.houses and db.houses[houseKey] and db.houses[houseKey].cut
     local recommendation = addon.Advisor.recommend(vendor, ref and ref.price, cut)
     local fields = fieldSettings()
@@ -98,19 +99,24 @@ function Tooltip:add(tooltip, data)
     local function row(label, text) rows[#rows + 1] = { label, text } end
     local function dimmed(text) return dim .. text .. "|r" end
     local function money(copper, isStale) return isStale and dimmed(addon.Theme.money(copper)) or addon.Theme.money(copper) end
+    local function adviceRow()
+        if not (fields.advice and ref and recommendation.action) then return end
+        local action = recommendation.action == "auction" and L.TOOLTIP_AUCTION or L.TOOLTIP_SELLER
+        local color = recommendation.action == "auction" and "|cff59e666" or "|cffffcc40"
+        row(L.TOOLTIP_ROW_ADVICE, color .. action .. "|r")
+    end
 
     if fields.vendor then
         row(L.TOOLTIP_ROW_VENDOR, vendor and addon.Theme.money(vendor) or dimmed(L.TOOLTIP_NO_VENDOR))
     end
     if observation then
         local isStale = not ref
-        if fields.last then row(L.TOOLTIP_ROW_LAST, money(observation.min, isStale)) end
+        if fields.last then row(L.TOOLTIP_ROW_LAST, money(observation.min, isStale or appPrice ~= nil)) end
         if fields.median then row(L.TOOLTIP_ROW_MEDIAN, money(shown and shown.price or observation.p50, isStale)) end
-        if fields.advice and ref and recommendation.action then
-            local action = recommendation.action == "auction" and L.TOOLTIP_AUCTION or L.TOOLTIP_SELLER
-            local color = recommendation.action == "auction" and "|cff59e666" or "|cffffcc40"
-            row(L.TOOLTIP_ROW_ADVICE, color .. action .. "|r")
-        end
+        adviceRow()
+    elseif appPrice then
+        if fields.median then row(L.TOOLTIP_ROW_MEDIAN, money(appPrice.price, not ref)) end
+        adviceRow()
     elseif fields.last or fields.median then
         row(L.TOOLTIP_ROW_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION))
     end
@@ -127,15 +133,18 @@ function Tooltip:add(tooltip, data)
             row(L.TOOLTIP_ROW_TREND, text)
         end
         if recommendation.cutAssumed then row(L.TOOLTIP_ROW_CUT, dimmed(L.TOOLTIP_CUT_ASSUMED)) end
-    elseif expanded and not observation then
+    elseif expanded and not observation and not appPrice then
         row(L.TOOLTIP_ROW_FORSALE, dimmed(L.TOOLTIP_DETAILS_NONE))
     end
     if #rows == 0 then return end
 
     local info = ""
-    if observation then
-        local age = addon.Theme.age(math.max(0, tonumber(now) - observation.t))
-        info = dimmed(age .. (stale and (" - " .. L.TOOLTIP_STALE) or "")) .. " " .. addon.Theme.badge(observation.src or "OBS")
+    local dated = appPrice or observation
+    if dated then
+        local age = addon.Theme.age(math.max(0, tonumber(now) - dated.t))
+        local source = appPrice and (addon.Theme.colors.EXT .. L.SELL_CONF_EXT .. "|r")
+            or addon.Theme.badge(observation.src or "OBS")
+        info = dimmed(age .. (stale and (" - " .. L.TOOLTIP_STALE) or "")) .. " " .. source
     end
     if tooltip.AddDoubleLine then
         tooltip:AddLine(" ")

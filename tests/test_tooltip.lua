@@ -6,6 +6,14 @@ local function setup()
     GetCoinTextureString = nil
 end
 
+local function withMarket(data, callback)
+    local previous = GoldPilotMarket
+    GoldPilotMarket = data
+    local ok, err = pcall(callback)
+    GoldPilotMarket = previous
+    if not ok then error(err) end
+end
+
 local function find(lines, text)
     for _, line in ipairs(lines) do if string.find(line, text, 1, true) then return true end end
 end
@@ -179,5 +187,56 @@ return {
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
         assert(find(frame.lines, "For sale: 12 units") and find(frame.lines, "+12%"))
+    end,
+    ["tooltip muestra precio de la aplicación sin observación"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        addon.Modules:enableAll()
+        withMarket({ format = 1, houses = { Horde = { t = 99950, items = { [25] = "90:120:3:1:2:3" } } } }, function()
+            for _, vendor in ipairs({ true, false }) do
+                mock.items[25] = vendor and { sell = 7, class = 7 } or { class = 7 }
+                local frame = tooltip()
+                addon.Tooltip:add(frame, { id = 25 })
+                assert(find(frame.lines, "Median: 0g 1s 20c") and find(frame.lines, "from app"))
+                assert(not find(frame.lines, "Last seen") and not find(frame.lines, "no auction"))
+                IsShiftKeyDown = function() return true end
+                local expanded = tooltip()
+                addon.Tooltip:add(expanded, { id = 25 })
+                assert(not find(expanded.lines, "For sale: no data"))
+                IsShiftKeyDown = function() return false end
+            end
+        end)
+    end,
+    ["tooltip prefiere aplicación vigente sobre observación antigua y observación reciente sobre aplicación"] = function(addon, mock)
+        setup()
+        time = function() return 300000 end
+        mock.items[25] = { class = 7 }
+        addon.Modules:enableAll()
+        withMarket({ format = 1, houses = { Horde = { t = 299950, items = { [25] = "90:120:3:1:2:3" } } } }, function()
+            GoldPilotDB = { prices = { Horde = { [25] = { last = { t = 1, min = 80, p50 = 100, qty = 1 } } } } }
+            local old = tooltip()
+            addon.Tooltip:add(old, { id = 25 })
+            assert(find(old.lines, "Median: 0g 1s 20c") and find(old.lines, "from app") and find(old.lines, "Last seen"))
+            GoldPilotDB.prices.Horde[25].last = { t = 299990, min = 80, p50 = 200, qty = 1 }
+            local recent = tooltip()
+            addon.Tooltip:add(recent, { id = 25 })
+            assert(find(recent.lines, "Median: 0g 2s 0c") and not find(recent.lines, "from app"))
+        end)
+    end,
+    ["tooltip atenúa precio antiguo de la aplicación y appPrices false conserva ausencia de datos"] = function(addon, mock)
+        setup()
+        time = function() return 300000 end
+        mock.items[25] = { class = 7 }
+        addon.Modules:enableAll()
+        withMarket({ format = 1, houses = { Horde = { t = 1, items = { [25] = "90:120:3:1:2:3" } } } }, function()
+            GoldPilotDB = nil
+            local old = tooltip()
+            addon.Tooltip:add(old, { id = 25 })
+            assert(find(old.lines, "old data") and find(old.lines, "from app"))
+            GoldPilotDB = { settings = { appPrices = false } }
+            local disabled = tooltip()
+            addon.Tooltip:add(disabled, { id = 25 })
+            assert(#disabled.lines == 0)
+        end)
     end,
 }

@@ -2,7 +2,8 @@
 
 ## Alta
 
-- [ ] Programa local de escritorio (D6, D7): consulta la API de Blizzard desde el PC del jugador, con sus credenciales, y deja precios y rotación estimada en un archivo que lee el addon. Primer paso: comprobar con dos consultas separadas una hora que se detectan las compras.
+- [ ] Programa local (`.agents/plans/goldpilot-app/`): tarea programada, botón «Actualizar precios» con la antigüedad de los datos y, antes de distribuirlo, revisar las condiciones de uso de la API de Blizzard y empaquetarlo.
+- [ ] Probar en juego los precios del programa: tooltip de un objeto sin escanear y `/gpilot diag`.
 - [ ] Blackwater: el programa local no baja la casa neutral porque el addon no guarda precios con esa clave.
 - [ ] Rotación en Gangas: tus ventas y devoluciones y unidades en venta dentro del addon; salidas estimadas desde el programa local.
 - [ ] Probar en juego: Comercio, ventas a vendedor, «Cancelar» en Mis subastas y quitar objetos de Mi lista.
@@ -18,13 +19,10 @@
 ## Pendiente de decisión del autor
 
 - [ ] Pasar las decisiones «propuesta» de [docs/DECISIONES.md](docs/DECISIONES.md) a «aceptada» o cambiarlas.
-- [ ] D12: de dónde saca la aplicación los precios regionales (credencial propia de Battle.net, servidor propio o sin API).
 
-## Baja: tras D12
+## Baja
 
-- [ ] Aplicación de escritorio que descargue los precios actuales con la API web y los deje en SavedVariables (el addon no puede hacer peticiones web); el tooltip pasaría a «Vendedor, precio actual (API) y mediana», con su propia clase de dato.
-- [ ] Probar la API web de Blizzard para Forever (rutas, frecuencia, términos de uso).
-- [ ] Precio externo opcional: no se usa Auctionator ni TSM; solo se revisará más adelante si hay demanda.
+- [ ] Precio externo de otros addons: no se usa Auctionator ni TSM; solo se revisará más adelante si hay demanda.
 
 ## Descartado
 

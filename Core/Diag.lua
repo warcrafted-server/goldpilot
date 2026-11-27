@@ -322,6 +322,23 @@ function addon.Diag:run()
     GoldPilotDB.diag = report
     addon.Log:info(string.format(addon.L.DIAG_SUMMARY, present, #capabilities - present))
     if #absent > 0 then addon.Log:info(addon.L.DIAG_MISSING .. table.concat(absent, ", ")) end
+    report.market = addon.Market and addon.Market.status() or { loaded = false, valid = false, houses = {} }
+    local market = report.market
+    if not market.loaded then
+        addon.Log:info(addon.L.DIAG_MARKET_MISSING)
+    elseif not market.valid then
+        addon.Log:info(string.format(addon.L.DIAG_MARKET_FORMAT, tostring(market.format)))
+    else
+        addon.Log:info(string.format(addon.L.DIAG_MARKET_LOADED, tostring(market.format)))
+        for _, key in ipairs({ "Alliance", "Horde" }) do
+            local house = market.houses[key]
+            if house then
+                local age = addon.Theme.age((tonumber(now()) or 0) - house.t)
+                addon.Log:info(string.format(addon.L.DIAG_MARKET_HOUSE, key, age, house.items))
+            end
+        end
+    end
+    if addon.Settings.get("appPrices") == false then addon.Log:info(addon.L.DIAG_MARKET_DISABLED) end
 end
 
 local function observeAuction()
