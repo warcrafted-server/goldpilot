@@ -1,0 +1,199 @@
+import gzip
+import json
+import os
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
+from goldpilot_app import cli
+from goldpilot_app.api import ApiError
+from goldpilot_app.store import Store
+
+HOUR = 3600
+START = 1795795200
+SECRETS = ("fake-id", "fake-secret", "fake-token")
+
+
+class FakeApi:
+    """Dos candidatas de la Alianza (1 y 2); solo los precios de la 2 coinciden con los del addon."""
+
+    def __init__(self):
+        self.calls = []
+        self.t = START
+        self.quantity = 5
+        self.unchanged = False
+        self.failing = set()
+        self.index_fails = False
+
+    def __call__(self, client_id, secret):
+        return self
+
+    def index(self):
+        if self.index_fails:
+            raise ApiError("La API de Blizzard devolvió un error.")
+        return {"auctions": [{"id": 1, "name": "Alliance Auction House"},
+                             {"id": 2, "name": "Alliance Auction House"},
+                             {"id": 3, "name": "Horde Auction House"}]}
+
+    def auctions(self, house, flow, modified=None):
+        self.calls.append((house, flow))
+        if (house, flow) in self.failing:
+            raise RuntimeError("fake-token fake-secret")
+        if self.unchanged:
+            return None
+        price = 10 if house == 2 else 500
+        first = 1 if flow == "objects" else 61
+        auctions = [{"id": item, "item": {"id": item}, "quantity": self.quantity,
+                     "unit_price": price, "time_left": "SHORT"} for item in range(first, first + 60)]
+        return {"modified": str(self.t), "t": self.t, "auctions": auctions}
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="goldpilot-test-")
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name) / "data"
+        self.home.mkdir()
+        self.game = Path(temporary.name) / "game"
+        environment = patch.dict(os.environ, {"GOLDPILOT_HOME": str(self.home)})
+        environment.start()
+        self.addCleanup(environment.stop)
+        (self.home / "api.env").write_text(
+            "BLIZZARD_CLIENT_ID= fake-id \nBLIZZARD_CLIENT_SECRET='fake-secret'\n", encoding="utf-8")
+        self.output = StringIO()
+
+    def run_cli(self, *argv, api=None):
+        with redirect_stdout(self.output), redirect_stderr(self.output):
+            return cli.main(list(argv), api_factory=api)
+
+    def configure(self, house_map):
+        cli.save_config(self.home, {"game": str(self.game), "region": "eu", "houses": house_map})
+
+    def houses(self):
+        return json.loads((self.home / "config.json").read_text(encoding="utf-8"))["houses"]
+
+    def write_addon_prices(self):
+        saved = self.game / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        lines = ['GoldPilotDB = {', '["prices"] = {', '["Alliance"] = {']
+        lines += [f'[{item}] = "{START}:10:10:5||",' for item in range(1, 121)]
+        lines += ['},', '},', '}']
+        (saved / "GoldPilot.lua").write_text("\n".join(lines), encoding="utf-8")
+
+    def snapshots(self, house, flow="objects"):
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            return store.connection.execute(
+                "SELECT t, observed FROM snapshot WHERE house=? AND flow=? ORDER BY t", (house, flow)).fetchall()
+        finally:
+            store.close()
+
+    def assert_no_secrets(self):
+        log = (self.home / "registro.log").read_text(encoding="utf-8")
+        for secret in SECRETS:
+            self.assertNotIn(secret, self.output.getvalue())
+            self.assertNotIn(secret, log)
+
+    def test_house_list_fix_and_auto(self):
+        self.assertEqual(self.run_cli("casa", "Alliance", "111"), 0)
+        self.assertEqual(self.run_cli("casa", "Horde", "113"), 0)
+        self.assertEqual(self.run_cli("casa", "Horde", "auto"), 0)
+        self.assertEqual(self.houses(), {"Alliance": 111})
+        self.assertEqual(cli.DEFAULT_CONFIG["houses"], {})
+        self.assertEqual(self.run_cli("casa", api=FakeApi()), 0)
+        self.assertIn("Horde: 3 Horde Auction House", self.output.getvalue())
+        with self.assertRaises(SystemExit):
+            self.run_cli("casa", "Horde", "-1")
+
+    def test_state_without_and_with_database(self):
+        self.configure({"Alliance": 2})
+        self.assertEqual(self.run_cli("estado"), 0)
+        self.assertIn("Sin base de datos", self.output.getvalue())
+        self.assertFalse((self.home / "goldpilot.sqlite").exists())
+        api = FakeApi()
+        self.run_cli("once", api=api)
+        api.t += HOUR
+        self.run_cli("once", api=api)
+        self.assertEqual(self.run_cli("estado"), 0)
+        self.assertIn("1 h observadas", self.output.getvalue())
+
+    def test_once_detects_house_and_reuses_its_download(self):
+        self.write_addon_prices()
+        self.configure({})
+        api = FakeApi()
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(self.houses(), {"Alliance": 2})
+        self.assertEqual(sorted(api.calls), [(1, "commodities"), (1, "objects"), (2, "commodities"), (2, "objects")])
+        self.assertIn("Horde: sin casa; juega y escanea", self.output.getvalue())
+        self.assertIn("candidatas: 2 100%", self.output.getvalue())
+        self.assertEqual(len(list(self.home.glob("ultima-*.json.gz"))), 2)
+        self.assert_no_secrets()
+
+    def test_once_unchanged_then_new_snapshots_count_observed_time(self):
+        self.configure({"Alliance": 2})
+        api = FakeApi()
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        api.unchanged = True
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(self.snapshots(2), [(START, 0)])
+        api.unchanged, api.t, api.quantity = False, START + HOUR, 4
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        api.t = START + 2 * HOUR
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(self.snapshots(2), [(START, 0), (START + HOUR, HOUR), (START + 2 * HOUR, HOUR)])
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            sold = store.connection.execute(
+                "SELECT sold FROM hourly WHERE house=2 AND key='1' AND t=?", (START + HOUR,)).fetchone()
+        finally:
+            store.close()
+        self.assertEqual(sold, (1,))
+        with gzip.open(self.home / "ultima-2-objetos.json.gz", "rt", encoding="utf-8") as source:
+            self.assertEqual(json.load(source)["listings"]["1"][1], 4)
+        self.assert_no_secrets()
+
+    def test_failing_flow_does_not_stop_the_other(self):
+        self.configure({"Alliance": 2})
+        api = FakeApi()
+        api.failing = {(2, "objects")}
+        self.assertEqual(self.run_cli("once", api=api), 1)
+        self.assertEqual(self.snapshots(2, "commodities"), [(START, 0)])
+        self.assertIn("objetos error, materiales nuevos", self.output.getvalue())
+        self.assert_no_secrets()
+
+    def test_failed_detection_keeps_processing_fixed_house(self):
+        self.write_addon_prices()
+        self.configure({"Horde": 3})
+        for broken in ("index", "candidate"):
+            api = FakeApi()
+            if broken == "index":
+                api.index_fails = True
+            else:
+                api.failing = {(1, "objects")}
+            self.assertEqual(self.run_cli("once", api=api), 1)
+            self.assertEqual(self.houses(), {"Horde": 3})
+            self.assertIn((3, "commodities"), api.calls)
+        self.assertEqual(self.snapshots(3), [(START, 0)])
+        self.assertIn("Alliance: sin casa", self.output.getvalue())
+        self.assert_no_secrets()
+
+    def test_unexpected_error_is_one_line_without_details(self):
+        self.configure({"Alliance": 2})
+        (self.home / "goldpilot.sqlite").write_text("no es una base", encoding="utf-8")
+        self.assertEqual(self.run_cli("once", api=FakeApi()), 1)
+        self.assertEqual(self.output.getvalue().strip(), "Error inesperado: DatabaseError")
+        self.assert_no_secrets()
+
+    def test_missing_credentials_have_clear_path(self):
+        (self.home / "api.env").unlink()
+        self.assertEqual(self.run_cli("once"), 1)
+        self.assertIn(str(self.home / "api.env"), self.output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

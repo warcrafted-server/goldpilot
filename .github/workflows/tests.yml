@@ -14,4 +14,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install lupa
+      - run: python -m unittest discover -s tests -p "test_companion_*.py"
       - run: python tests/run.py

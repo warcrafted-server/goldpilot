@@ -6,23 +6,27 @@ import sqlite3
 class Store:
     def __init__(self, path):
         self.connection = sqlite3.connect(path)
-        self.connection.executescript("""
-            CREATE TABLE IF NOT EXISTS snapshot (
-                house INTEGER, flow TEXT, t INTEGER, observed INTEGER,
-                PRIMARY KEY (house, flow, t)
-            ) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS hourly (
-                house INTEGER, key TEXT, t INTEGER, flow TEXT,
-                min INTEGER, p50 INTEGER, qty INTEGER, sold INTEGER, likely INTEGER,
-                PRIMARY KEY (house, key, t)
-            ) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS daily (
-                house INTEGER, key TEXT, day INTEGER,
-                min INTEGER, p50 INTEGER, qty INTEGER, sold INTEGER, likely INTEGER,
-                PRIMARY KEY (house, key, day)
-            ) WITHOUT ROWID;
-        """)
-        self.connection.commit()
+        try:
+            self.connection.executescript("""
+                CREATE TABLE IF NOT EXISTS snapshot (
+                    house INTEGER, flow TEXT, t INTEGER, observed INTEGER,
+                    PRIMARY KEY (house, flow, t)
+                ) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS hourly (
+                    house INTEGER, key TEXT, t INTEGER, flow TEXT,
+                    min INTEGER, p50 INTEGER, qty INTEGER, sold INTEGER, likely INTEGER,
+                    PRIMARY KEY (house, key, t)
+                ) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS daily (
+                    house INTEGER, key TEXT, day INTEGER,
+                    min INTEGER, p50 INTEGER, qty INTEGER, sold INTEGER, likely INTEGER,
+                    PRIMARY KEY (house, key, day)
+                ) WITHOUT ROWID;
+            """)
+            self.connection.commit()
+        except sqlite3.Error:
+            self.connection.close()
+            raise
 
     def add(self, house, flow, t, summaries, changes, observed):
         db = self.connection

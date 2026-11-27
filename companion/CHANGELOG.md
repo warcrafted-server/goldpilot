@@ -4,4 +4,5 @@
 
 ### Añadido
 
-- Lógica local sin conexión para snapshots, resúmenes, comparaciones, historial y detección de casas de subastas.
+- Lógica local para consultar la API de Blizzard, detectar y fijar casas de subastas, guardar snapshots e historial, y mostrar el estado.
+- Órdenes `once`, `casa` y `estado`, documentación de uso y pruebas sin conexión.
