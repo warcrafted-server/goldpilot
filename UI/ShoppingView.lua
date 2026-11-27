@@ -51,7 +51,7 @@ function View.render(panel, y, openItem)
             local row = view.rows[index]
             if entry then
                 if not row then
-                    row = { name = label(panel, 150), now = label(panel, 78, "RIGHT"), max = label(panel, 74, "RIGHT") }
+                    row = { name = label(panel, 150, "LEFT"), now = label(panel, 78, "RIGHT"), max = label(panel, 74, "RIGHT") }
                     row.button = addon.Widgets.frame("Button", nil, panel)
                     row.remove = addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
                     row.remove:SetSize(22, 18); row.remove:SetText("X")

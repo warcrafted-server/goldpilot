@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.28.1] - 2026-11-27
+
+### Corregido
+- Mi lista: los nombres de los objetos salían centrados; ahora van alineados a la izquierda.
+
 ## [0.28.0] - 2026-11-27
 
 ### Añadido

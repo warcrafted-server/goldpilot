@@ -7,7 +7,6 @@
 - [ ] Blackwater: el programa local no baja la casa neutral porque el addon no guarda precios con esa clave.
 - [ ] Rotación en Gangas: tus ventas, devoluciones y unidades en venta dentro del addon; calibrar los niveles de rotación con una semana de datos.
 - [ ] Probar en juego: Comercio, ventas a vendedor, «Cancelar» en Mis subastas y quitar objetos de Mi lista.
-- [ ] Mi lista: los nombres salen centrados; alinearlos a la izquierda.
 
 ## Media
 
