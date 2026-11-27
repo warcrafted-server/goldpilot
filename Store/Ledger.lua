@@ -227,6 +227,37 @@ function Ledger.itemID(db, name)
     return db and db.itemNames and tonumber(db.itemNames[name]) or nil
 end
 
+function Ledger.itemActivity(db, itemID, name, since)
+    local result = { sold = 0, returned = 0 }
+    itemID, since = tonumber(itemID), tonumber(since) or 0
+    if not itemID then return result end
+    for _, entries in pairs(type(db) == "table" and type(db.ledger) == "table" and db.ledger or {}) do
+        if type(entries) == "table" then
+            for _, entry in pairs(entries) do
+                if type(entry) == "table" and (tonumber(entry.t) or 0) >= since then
+                    local matches
+                    if entry.itemID ~= nil then
+                        matches = tonumber(entry.itemID) == itemID
+                    else
+                        matches = type(name) == "string" and entry.name == name or
+                            type(entry.name) == "string" and type(db.itemNames) == "table" and
+                            Ledger.itemID(db, entry.name) == itemID
+                    end
+                    if matches then
+                        local qty = tonumber(entry.qty) or 0
+                        if entry.kind == "sell" and entry.venue ~= "vendor" then
+                            result.sold = result.sold + qty
+                        elseif entry.kind == "return" then
+                            result.returned = result.returned + qty
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return result
+end
+
 function Ledger.learn(db, name, itemID)
     itemID = tonumber(itemID)
     if not itemID or type(name) ~= "string" or name == "" then return end

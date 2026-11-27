@@ -121,6 +121,8 @@ addon.LocaleRegister("esES", {
     DEALS_ROTATION_LINE_RATE = "Salen unas %s al día (estimado, %d h observadas)",
     DEALS_ROTATION_LINE_NONE = "Sin salidas vistas (estimado, %d h observadas)",
     DEALS_ROTATION_LINE_UNKNOWN = "Salidas: sin datos suficientes (%d h observadas)",
+    DEALS_ITEM_ACTIVITY = "Tuyas en 30 días: %d vendidas, %d devueltas",
+    DEALS_ITEM_MARKET = "En venta al mirar: %d uds (%s)",
     DEALS_NONE = "ninguna ahora",
     DEALS_LIVE_GOOD = "%s: ahora a %s, ganas %s",
     DEALS_LIVE_BAD = "%s: no es ganga (ahora a %s)",

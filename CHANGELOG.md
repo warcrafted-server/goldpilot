@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.29.0] - 2026-11-28
+
+### Añadido
+- Gangas muestra las ventas y devoluciones propias de los últimos 30 días y las unidades observadas en venta al abrir un objeto.
+
 ## [0.28.2] - 2026-11-27
 
 ### Cambiado

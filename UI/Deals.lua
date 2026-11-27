@@ -84,6 +84,8 @@ local function createPanel(parent)
     panel.hint:SetWordWrap(true)
     panel.hint:SetTextColor(unpack(GRAY))
     panel.rotationLine = label(panel, ROTATION_WIDTH - 16, "LEFT")
+    panel.itemActivityLine = label(panel, WIDTH - 16, "LEFT"); panel.itemActivityLine:SetTextColor(unpack(GRAY))
+    panel.itemMarketLine = label(panel, WIDTH - 16, "LEFT"); panel.itemMarketLine:SetTextColor(unpack(GRAY))
     panel.shoppingRows = {}
     panel:Hide(); DealsUI.frame = panel
     return panel
@@ -331,6 +333,7 @@ render = function()
     end
     local active = DealsUI.activeItem
     if not active or not rotationAvailable then panel.rotationLine:Hide() end
+    if not active then panel.itemActivityLine:Hide(); panel.itemMarketLine:Hide() end
     if active then
         local name = itemName(active)
         local entry = addon.Shopping.get(GoldPilotDB or {}, active)
@@ -356,6 +359,20 @@ render = function()
             panel.rotationLine:ClearAllPoints(); panel.rotationLine:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
             panel.rotationLine:SetText(line); panel.rotationLine:Show(); y = y + 14
         end
+        local db = GoldPilotDB or {}
+        local activity = addon.Ledger.itemActivity(db, active, name, now - 30 * 86400)
+        if activity.sold + activity.returned > 0 then
+            panel.itemActivityLine:ClearAllPoints(); panel.itemActivityLine:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
+            panel.itemActivityLine:SetText(string.format(addon.L.DEALS_ITEM_ACTIVITY, activity.sold, activity.returned))
+            panel.itemActivityLine:Show(); y = y + 14
+        else panel.itemActivityLine:Hide() end
+        local observed = addon.Prices.get(db, houseKey, active)
+        if observed and (tonumber(observed.qty) or 0) > 0 then
+            panel.itemMarketLine:ClearAllPoints(); panel.itemMarketLine:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
+            panel.itemMarketLine:SetText(string.format(addon.L.DEALS_ITEM_MARKET, observed.qty,
+                addon.Theme.age(math.max(0, now - (tonumber(observed.t) or now)))))
+            panel.itemMarketLine:Show(); y = y + 14
+        else panel.itemMarketLine:Hide() end
         local fields = { { key = "gold", divisor = 10000, cap = 999999, label = addon.L.SHOP_G },
             { key = "silver", divisor = 100, cap = 99, label = addon.L.SHOP_S }, { key = "copper", divisor = 1, cap = 99, label = addon.L.SHOP_C } }
         editor.filling = true
