@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.4.1] - 2026-11-28
+
+### Corregido
+
+- `estado` muestra las horas observadas con un decimal.
+
 ## [0.4.0] - 2026-11-27
 
 ### Cambiado

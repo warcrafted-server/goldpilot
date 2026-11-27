@@ -368,7 +368,7 @@ def _state(home, config):
                     last = time.strftime("%Y-%m-%d %H:%M", time.localtime(timestamp))
                 else:
                     last, hours = "sin foto", 0
-                _print(f"{faction} {label}: {last} · {hours:g} h observadas")
+                _print(f"{faction} {label}: {last} · {hours:.1f} h observadas")
     finally:
         store.close()
     _print(f"Base de datos: {path.stat().st_size / (1024 * 1024):.2f} MB")

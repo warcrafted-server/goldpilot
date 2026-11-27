@@ -124,7 +124,7 @@ class CliTests(unittest.TestCase):
         api.t += HOUR
         self.run_cli("once", api=api)
         self.assertEqual(self.run_cli("estado"), 0)
-        self.assertIn("1 h observadas", self.output.getvalue())
+        self.assertIn("1.0 h observadas", self.output.getvalue())
 
     def test_once_detects_house_and_reuses_its_download(self):
         self.write_addon_prices()
