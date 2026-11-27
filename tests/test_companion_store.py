@@ -1,0 +1,40 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
+from goldpilot_app.store import Store
+
+
+class StoreTests(unittest.TestCase):
+    def test_idempotence_daily_aggregation_rates_and_pruning(self):
+        store = Store(":memory:")
+        try:
+            base = 100 * 86400
+            self.assertTrue(store.add(1, "objects", base, {"x": {"min": 8, "p50": 9, "qty": 4}}, {"x": [2, 1]}, 3600))
+            self.assertFalse(store.add(1, "objects", base, {"x": {"min": 1, "p50": 1, "qty": 99}}, {"x": [9, 9]}, 3600))
+            self.assertTrue(store.add(1, "objects", base + 3600, {"x": {"min": 5, "p50": 6, "qty": 3}}, {"x": [1, 0]}, 3600))
+            self.assertEqual(store.rates(1, base + 3600)["x"], (48.0, 2.0))
+            self.assertEqual(store.connection.execute("SELECT min,p50,qty,sold,likely FROM daily").fetchone(), (5, 6, 3, 3, 1))
+            store.add(1, "objects", base + 2 * 86400, {"y": {"min": 3, "p50": 3, "qty": 1}}, None, 0)
+            store.add(1, "objects", base + 15 * 86400, {}, None, 0)
+            retained = store.connection.execute("SELECT t FROM hourly").fetchall()
+            self.assertEqual(retained, [(base + 2 * 86400,)])
+        finally:
+            store.close()
+
+    def test_rates_cover_snapshot_hours_when_key_has_no_hourly_row(self):
+        store = Store(":memory:")
+        try:
+            now = 200 * 86400
+            store.add(1, "objects", now - 3600, {"ore": {"min": 10, "p50": 10, "qty": 5}}, {"ore": [2, 0]}, 3600)
+            store.add(1, "objects", now, {}, None, 3600)
+            rate, cover = store.rates(1, now)["ore"]
+            self.assertEqual(rate, 24.0)
+            self.assertEqual(cover, 2.0)
+        finally:
+            store.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

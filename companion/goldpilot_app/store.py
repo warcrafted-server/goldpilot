@@ -1,0 +1,75 @@
+"""Persistencia local de snapshots y tendencias."""
+
+import sqlite3
+
+
+class Store:
+    def __init__(self, path):
+        self.connection = sqlite3.connect(path)
+        self.connection.executescript("""
+            CREATE TABLE IF NOT EXISTS snapshot (
+                house INTEGER, flow TEXT, t INTEGER, observed INTEGER,
+                PRIMARY KEY (house, flow, t)
+            ) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS hourly (
+                house INTEGER, key TEXT, t INTEGER, flow TEXT,
+                min INTEGER, p50 INTEGER, qty INTEGER, sold INTEGER, likely INTEGER,
+                PRIMARY KEY (house, key, t)
+            ) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS daily (
+                house INTEGER, key TEXT, day INTEGER,
+                min INTEGER, p50 INTEGER, qty INTEGER, sold INTEGER, likely INTEGER,
+                PRIMARY KEY (house, key, day)
+            ) WITHOUT ROWID;
+        """)
+        self.connection.commit()
+
+    def add(self, house, flow, t, summaries, changes, observed):
+        db = self.connection
+        try:
+            db.execute("BEGIN")
+            if db.execute("SELECT 1 FROM snapshot WHERE house=? AND flow=? AND t=?", (house, flow, t)).fetchone():
+                db.rollback()
+                return False
+            db.execute("INSERT INTO snapshot VALUES (?, ?, ?, ?)", (house, flow, t, observed))
+            keys = set(summaries) | set(changes or {})
+            for key in keys:
+                summary = summaries.get(key)
+                sold, likely = (changes or {}).get(key, (0, 0))
+                values = (summary["min"], summary["p50"], summary["qty"]) if summary else (None, None, 0)
+                db.execute("INSERT INTO hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (house, key, t, flow, *values, sold, likely))
+                day = t // 86400
+                old = db.execute("SELECT min, p50, qty, sold, likely FROM daily WHERE house=? AND key=? AND day=?", (house, key, day)).fetchone()
+                if old:
+                    min_price = min(value for value in (old[0], values[0]) if value is not None) if old[0] is not None or values[0] is not None else None
+                    daily_values = (min_price, values[1] if values[1] is not None else old[1], values[2], old[3] + sold, old[4] + likely)
+                    db.execute("UPDATE daily SET min=?, p50=?, qty=?, sold=?, likely=? WHERE house=? AND key=? AND day=?", (*daily_values, house, key, day))
+                else:
+                    db.execute("INSERT INTO daily VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (house, key, day, *values, sold, likely))
+            db.execute("DELETE FROM hourly WHERE house=? AND t < ?", (house, t - 14 * 86400))
+            db.commit()
+            return True
+        except Exception:
+            db.rollback()
+            raise
+
+    def rates(self, house, now):
+        rows = self.connection.execute("""
+            SELECT h.key, h.flow, SUM(h.sold + h.likely),
+                (SELECT COALESCE(SUM(s.observed), 0) FROM snapshot s
+                 WHERE s.house=h.house AND s.flow=h.flow AND s.t > ?)
+            FROM hourly h
+            WHERE h.house=? AND h.t > ? GROUP BY h.key, h.flow
+        """, (now - 7 * 86400, house, now - 7 * 86400)).fetchall()
+        return {key: ((sold / seconds * 86400) if seconds else 0, seconds / 3600) for key, _, sold, seconds in rows}
+
+    def status(self):
+        rows = self.connection.execute("SELECT house, flow, MAX(t) FROM snapshot GROUP BY house, flow ORDER BY house, flow").fetchall()
+        result = []
+        for house, flow, latest in rows:
+            observed = self.connection.execute("SELECT COALESCE(SUM(observed), 0) FROM snapshot WHERE house=? AND flow=? AND t > ?", (house, flow, latest - 7 * 86400)).fetchone()[0]
+            result.append((house, flow, latest, observed / 3600))
+        return result
+
+    def close(self):
+        self.connection.close()
