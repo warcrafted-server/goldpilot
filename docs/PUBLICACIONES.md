@@ -42,6 +42,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.25.3 | c47d023 | Mis subastas: nombres estables durante el escaneo y mínimo sin cortar | no | no |
 | 0.26.0 | 8437e40 | Precios del programa local opcional en tooltip, valoración y diagnóstico | no | no |
 | 0.27.0 | df92a69 | Gangas: columna de rotación y salidas estimadas (requiere el programa local) | no | no |
+| 0.28.0 | 65abe6f | Botón «Actualizar precios» y antigüedad de los datos (requiere el programa local) | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
