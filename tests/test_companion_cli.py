@@ -260,6 +260,96 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.output.getvalue().strip(), "Error inesperado: DatabaseError")
         self.assert_no_secrets()
 
+    def pythonw(self):
+        (self.home / "pythonw.exe").touch()
+        patched = patch.object(cli.sys, "executable", str(self.home / "python.exe"))
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def command(self, name, **kwargs):
+        kwargs.setdefault("sleep", lambda seconds: None)
+        with redirect_stdout(self.output), redirect_stderr(self.output):
+            return cli.main([name], **kwargs)
+
+    def test_state_reports_running_only_while_the_lock_is_held(self):
+        self.assertEqual(self.command("estado"), 0)
+        self.assertIn("Programa parado.", self.output.getvalue())
+        with cli._watch_lock(self.home) as acquired:
+            self.assertTrue(acquired)
+            self.assertEqual(self.command("estado"), 0)
+        self.assertIn("Programa en marcha.", self.output.getvalue())
+
+    def test_start_launches_once_and_confirms(self):
+        self.pythonw()
+        held, calls = [], []
+
+        def launcher(arguments, **kwargs):
+            calls.append(arguments)
+            lock = cli._watch_lock(self.home)
+            lock.__enter__()
+            held.append(lock)
+
+        self.assertEqual(self.command("iniciar", launcher=launcher), 0)
+        self.assertIn("GoldPilot iniciado.", self.output.getvalue())
+        self.assertEqual(calls[0][1:], ["-m", "goldpilot_app", "vigilar"])
+        self.assertEqual(self.command("iniciar", launcher=launcher), 0)
+        self.assertIn("ya está en marcha", self.output.getvalue())
+        self.assertEqual(len(calls), 1)
+        held[0].__exit__(None, None, None)
+
+    def test_start_fails_without_credentials_or_when_nothing_starts(self):
+        self.pythonw()
+        calls = []
+        self.assertEqual(self.command("iniciar", launcher=lambda *a, **k: calls.append(a)), 1)
+        self.assertIn("no arrancó", self.output.getvalue())
+        (self.home / "api.env").unlink()
+        self.assertEqual(self.command("iniciar", launcher=lambda *a, **k: calls.append(a)), 1)
+        self.assertEqual(len(calls), 1)
+
+    def test_stop_signals_the_watcher_and_waits(self):
+        self.assertEqual(self.command("parar"), 0)
+        self.assertIn("ya está parado", self.output.getvalue())
+        self.assertFalse((self.home / "parar.flag").exists())
+        lock = cli._watch_lock(self.home)
+        lock.__enter__()
+
+        def sleep(seconds):
+            self.assertTrue((self.home / "parar.flag").exists())
+            lock.__exit__(None, None, None)
+
+        self.assertEqual(self.command("parar", sleep=sleep), 0)
+        self.assertIn("se ha parado", self.output.getvalue())
+
+    def test_watch_survives_an_error_and_stops_on_signal(self):
+        self.configure({"Alliance": 2})
+        now, passes = [0], []
+
+        def factory(*args):
+            passes.append(now[0])
+            if len(passes) == 1:
+                raise RuntimeError("sin red")
+            (self.home / "parar.flag").touch()
+            return FakeApi()
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        self.assertEqual(self.command("vigilar", api_factory=factory, sleep=sleep, clock=lambda: now[0]), 0)
+        self.assertEqual(passes, [0, 600])
+        self.assertFalse((self.home / "parar.flag").exists())
+        self.assertFalse(cli.is_running(self.home))
+
+    def test_watch_does_not_start_twice(self):
+        made = []
+        with cli._watch_lock(self.home):
+            self.assertEqual(self.command("vigilar", api_factory=lambda *a: made.append(a)), 0)
+        self.assertEqual(made, [])
+
+    def test_notice_shows_the_output_in_a_window(self):
+        with patch.object(cli, "_message") as message:
+            self.assertEqual(cli.main(["estado", "--aviso"]), 0)
+        self.assertIn("Programa parado.", message.call_args[0][0])
+
     def test_missing_credentials_have_clear_path(self):
         (self.home / "api.env").unlink()
         self.assertEqual(self.run_cli("once"), 1)

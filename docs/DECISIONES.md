@@ -51,6 +51,7 @@ Registro breve de las decisiones importantes: contexto, decisión, alternativas 
 ## D9. Historial compacto con poda — aceptada (2026-11-26)
 
 - **Decisión:** diario 90 días, semanal hasta 52 semanas, cadenas empaquetadas; sin escaneos en bruto en SavedVariables. El historial largo es de la aplicación.
+- **2026-11-27:** el programa local guarda 30 días de ventas y 7 de precios diarios, y se arranca y para a mano; sustituye a «El historial largo es de la aplicación».
 - **Por qué:** tiempo de carga y tamaño de SavedVariables.
 
 ## D10. Precio de referencia = mediana de las primeras unidades — aceptada (2026-11-26)

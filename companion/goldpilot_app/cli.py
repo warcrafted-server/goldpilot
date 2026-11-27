@@ -4,9 +4,11 @@ import argparse
 import copy
 import contextlib
 import gzip
+from io import StringIO
 import json
 import logging
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -16,7 +18,6 @@ from pathlib import Path
 from . import diff, houses, market, snapshot, summary
 from .api import ApiClient, ApiError
 from .store import Store
-from . import task
 
 
 DEFAULT_CONFIG = {
@@ -345,6 +346,7 @@ def _house(home, config, api, faction=None, house_id=None):
 
 
 def _state(home, config):
+    _print("Programa en marcha." if is_running(home) else "Programa parado.")
     for faction in FACTIONS:
         house_id = config["houses"].get(faction)
         _print(f"{faction}: " + (f"casa {house_id}" if house_id is not None else "sin casa"))
@@ -373,66 +375,18 @@ def _state(home, config):
     return 0
 
 
-def main(argv=None, api_factory=None, home=None):
-    parser = argparse.ArgumentParser(prog="goldpilot_app")
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("once")
-    house_parser = commands.add_parser("casa")
-    house_parser.add_argument("faction", nargs="?", choices=FACTIONS)
-    house_parser.add_argument("house_id", nargs="?")
-    commands.add_parser("estado")
-    task_parser = commands.add_parser("tarea")
-    task_parser.add_argument("action", choices=("instalar", "quitar", "estado"))
-    args = parser.parse_args(argv)
-    if args.command == "casa" and ((args.faction is None) != (args.house_id is None)):
-        parser.error("casa requiere facción e id, o ningún argumento")
-    if args.command == "casa" and args.house_id is not None and args.house_id != "auto":
-        try:
-            if int(args.house_id) <= 0:
-                raise ValueError
-        except ValueError:
-            parser.error("el id de casa debe ser un entero positivo o auto")
-    home = Path(home) if home is not None else data_home()
-    try:
-        config = load_config(home)
-        if args.command == "estado":
-            return _state(home, config)
-        if args.command == "tarea":
-            try:
-                _print(task.run(args.action))
-                return 0
-            except RuntimeError as error:
-                _print(str(error))
-                return 1
-        if args.command == "casa" and args.faction:
-            return _house(home, config, None, args.faction, args.house_id)
-        if args.command == "casa":
-            client_id, secret = load_credentials(home)
-            api = (api_factory or ApiClient)(client_id, secret)
-            return _house(home, config, api)
-        logger = _logger(home)
-        try:
-            with _once_lock(home) as acquired:
-                if not acquired:
-                    _emit("Ya hay una pasada en curso.", logger)
-                    return 0
-                client_id, secret = load_credentials(home)
-                api = (api_factory or ApiClient)(client_id, secret)
-                return _once(home, config, api, logger)
-        finally:
-            _close(logger)
-    except ApiError as error:
-        _fail(home, str(error))
-    except Exception as error:
-        _fail(home, f"Error inesperado: {type(error).__name__}")
-    return 1
+def _message(text):
+    if os.name != "nt":
+        return
+    import ctypes
+    ctypes.windll.user32.MessageBoxW(None, str(text), "GoldPilot", 0x40000 | 0x10000)
 
 
 @contextlib.contextmanager
-def _once_lock(home):
-    path = home / "once.lock"
+def _file_lock(home, name):
+    """Bloqueo exclusivo sin espera; el sistema lo libera si el proceso muere."""
     home.mkdir(parents=True, exist_ok=True)
-    lock = path.open("a+b")
+    lock = (home / name).open("a+b")
     acquired = False
     try:
         if os.name == "nt":
@@ -443,22 +397,174 @@ def _once_lock(home):
                 msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
                 acquired = True
             except OSError:
-                acquired = False
+                pass
         else:
             import fcntl
             try:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 acquired = True
             except BlockingIOError:
-                acquired = False
+                pass
         yield acquired
     finally:
         if acquired:
             if os.name == "nt":
-                lock.seek(0)
                 import msvcrt
+                lock.seek(0)
                 msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
             else:
                 import fcntl
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
         lock.close()
+
+
+def _once_lock(home):
+    return _file_lock(home, "once.lock")
+
+
+def _watch_lock(home):
+    return _file_lock(home, "vigilar.lock")
+
+
+def is_running(home):
+    with _watch_lock(home) as free:
+        return not free
+
+
+def _watch(home, api_factory, clock, sleep, interval=600):
+    signal = home / "parar.flag"
+    signal.unlink(missing_ok=True)
+    logger = _logger(home)
+    try:
+        while not signal.exists():
+            try:
+                config = load_config(home)
+                with _once_lock(home) as acquired:
+                    if acquired:
+                        client_id, secret = load_credentials(home)
+                        _once(home, config, (api_factory or ApiClient)(client_id, secret), logger)
+                    else:
+                        logger.info("Ya hay una pasada en curso.")
+            except Exception as error:
+                logger.error("Pasada fallida: %s", _reason(error))
+            deadline = clock() + interval
+            while not signal.exists() and clock() < deadline:
+                sleep(min(1, max(0, deadline - clock())))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        signal.unlink(missing_ok=True)
+        _close(logger)
+    return 0
+
+
+def _run_watch(home, api_factory, clock, sleep):
+    # Una consulta de estado toma el bloqueo un instante: se insiste antes de darlo por ocupado.
+    for _ in range(10):
+        with _watch_lock(home) as acquired:
+            if acquired:
+                return _watch(home, api_factory, clock, sleep)
+        sleep(0.2)
+    _print("GoldPilot ya está en marcha.")
+    return 0
+
+
+def _start(home, launcher, sleep):
+    """Devuelve (código de salida, mensaje)."""
+    if is_running(home):
+        return 0, "GoldPilot ya está en marcha."
+    load_credentials(home)
+    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    if not pythonw.is_file():
+        return 1, f"No se encuentra pythonw.exe junto a {sys.executable}."
+    failed = f"GoldPilot no arrancó. Consulta {home / 'registro.log'}."
+    try:
+        (launcher or subprocess.Popen)(
+            [str(pythonw), "-m", "goldpilot_app", "vigilar"], cwd=str(Path(__file__).resolve().parents[1]),
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        return 1, failed
+    for _ in range(40):
+        sleep(0.25)
+        if is_running(home):
+            return 0, "GoldPilot iniciado."
+    return 1, failed
+
+
+def _stop(home, sleep):
+    if not is_running(home):
+        return 0, "GoldPilot ya está parado."
+    (home / "parar.flag").touch()
+    # Si hay una pasada a medias, la parada llega cuando termina.
+    for _ in range(90):
+        sleep(1)
+        if not is_running(home):
+            return 0, "GoldPilot se ha parado."
+    return 1, f"GoldPilot sigue en marcha; consulta {home / 'registro.log'}."
+
+
+def _dispatch(args, home, api_factory, launcher, sleep, clock):
+    config = load_config(home)
+    if args.command == "estado":
+        return _state(home, config)
+    if args.command in ("iniciar", "parar"):
+        code, line = _start(home, launcher, sleep) if args.command == "iniciar" else _stop(home, sleep)
+        _print(line)
+        return code
+    if args.command == "vigilar":
+        return _run_watch(home, api_factory, clock, sleep)
+    if args.command == "casa":
+        if args.faction:
+            return _house(home, config, None, args.faction, args.house_id)
+        client_id, secret = load_credentials(home)
+        return _house(home, config, (api_factory or ApiClient)(client_id, secret))
+    logger = _logger(home)
+    try:
+        with _once_lock(home) as acquired:
+            if not acquired:
+                _emit("Ya hay una pasada en curso.", logger)
+                return 0
+            client_id, secret = load_credentials(home)
+            return _once(home, config, (api_factory or ApiClient)(client_id, secret), logger)
+    finally:
+        _close(logger)
+
+
+def main(argv=None, api_factory=None, home=None, launcher=None, sleep=time.sleep, clock=time.time):
+    parser = argparse.ArgumentParser(prog="goldpilot_app")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for command in ("once", "iniciar", "parar", "estado", "casa", "vigilar"):
+        sub = commands.add_parser(command)
+        if command != "vigilar":
+            sub.add_argument("--aviso", action="store_true", help="muestra el resultado en una ventana")
+        if command == "casa":
+            sub.add_argument("faction", nargs="?", choices=FACTIONS)
+            sub.add_argument("house_id", nargs="?")
+    args = parser.parse_args(argv)
+    if args.command == "casa" and ((args.faction is None) != (args.house_id is None)):
+        parser.error("casa requiere facción e id, o ningún argumento")
+    if args.command == "casa" and args.house_id is not None and args.house_id != "auto":
+        try:
+            if int(args.house_id) <= 0:
+                raise ValueError
+        except ValueError:
+            parser.error("el id de casa debe ser un entero positivo o auto")
+    home = Path(home) if home is not None else data_home()
+
+    def run():
+        try:
+            return _dispatch(args, home, api_factory, launcher, sleep, clock)
+        except ApiError as error:
+            _fail(home, str(error))
+        except Exception as error:
+            _fail(home, f"Error inesperado: {type(error).__name__}")
+        return 1
+
+    if not getattr(args, "aviso", False):
+        return run()
+    output = StringIO()
+    with contextlib.redirect_stdout(output):
+        code = run()
+    _message(output.getvalue().strip())
+    return code

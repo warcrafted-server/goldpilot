@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## [0.4.0] - 2026-11-27
+
+### Cambiado
+
+- El programa se arranca y se para a mano, con accesos directos en el escritorio; mientras está en marcha consulta cada 10 minutos.
+- Se guardan 30 días de ventas y 7 de precios diarios (antes, historial diario sin límite).
+
+### Eliminado
+
+- Gestión de tareas programadas.
+
 ## [0.3.0] - 2026-11-27
 
 ### Añadido

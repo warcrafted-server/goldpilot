@@ -2,6 +2,10 @@
 
 import sqlite3
 
+# Las ventas afinan la rotación cuanto más largas; el addon solo usa 7 días de precios diarios.
+SALES_DAYS = 30
+DAILY_DAYS = 7
+
 
 class Store:
     def __init__(self, path):
@@ -36,6 +40,7 @@ class Store:
                 db.rollback()
                 return False
             db.execute("INSERT INTO snapshot VALUES (?, ?, ?, ?)", (house, flow, t, observed))
+            db.execute("DELETE FROM hourly WHERE house=? AND flow=? AND t<? AND sold=0 AND likely=0", (house, flow, t))
             keys = set(summaries) | set(changes or {})
             for key in keys:
                 summary = summaries.get(key)
@@ -50,7 +55,10 @@ class Store:
                     db.execute("UPDATE daily SET min=?, p50=?, qty=?, sold=?, likely=? WHERE house=? AND key=? AND day=?", (*daily_values, house, key, day))
                 else:
                     db.execute("INSERT INTO daily VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (house, key, day, *values, sold, likely))
-            db.execute("DELETE FROM hourly WHERE house=? AND t < ?", (house, t - 14 * 86400))
+            cutoff = t - SALES_DAYS * 86400
+            db.execute("DELETE FROM hourly WHERE t < ?", (cutoff,))
+            db.execute("DELETE FROM snapshot WHERE t < ?", (cutoff,))
+            db.execute("DELETE FROM daily WHERE day <= ?", (t // 86400 - DAILY_DAYS,))
             db.commit()
             return True
         except Exception:
@@ -64,7 +72,7 @@ class Store:
                  WHERE s.house=h.house AND s.flow=h.flow AND s.t > ?)
             FROM hourly h
             WHERE h.house=? AND h.t > ? GROUP BY h.key, h.flow
-        """, (now - 7 * 86400, house, now - 7 * 86400)).fetchall()
+        """, (now - SALES_DAYS * 86400, house, now - SALES_DAYS * 86400)).fetchall()
         return {key: ((sold / seconds * 86400) if seconds else 0, seconds / 3600) for key, _, sold, seconds in rows}
 
     def market_flows(self, house):
@@ -82,7 +90,7 @@ class Store:
     def market_daily_medians(self, house, day):
         rows = self.connection.execute(
             "SELECT key, p50 FROM daily WHERE house=? AND day>? AND p50 IS NOT NULL ORDER BY key, day",
-            (house, day - 7)).fetchall()
+            (house, day - DAILY_DAYS)).fetchall()
         result = {}
         for key, price in rows:
             result.setdefault(key, []).append(price)
@@ -92,7 +100,7 @@ class Store:
         rows = self.connection.execute("SELECT house, flow, MAX(t) FROM snapshot GROUP BY house, flow ORDER BY house, flow").fetchall()
         result = []
         for house, flow, latest in rows:
-            observed = self.connection.execute("SELECT COALESCE(SUM(observed), 0) FROM snapshot WHERE house=? AND flow=? AND t > ?", (house, flow, latest - 7 * 86400)).fetchone()[0]
+            observed = self.connection.execute("SELECT COALESCE(SUM(observed), 0) FROM snapshot WHERE house=? AND flow=? AND t > ?", (house, flow, latest - SALES_DAYS * 86400)).fetchone()[0]
             result.append((house, flow, latest, observed / 3600))
         return result
 

@@ -19,7 +19,7 @@ Comandos disponibles: `/gpilot` abre o cierra la ventana principal, `/gpilot win
 
 ## Programa opcional
 
-[GoldPilot Companion](companion/README.md) consulta la subasta con la API de Blizzard desde el PC del jugador, con sus credenciales, y genera el addon de datos `GoldPilot_Market`. GoldPilot usa esos precios cuando no tiene uno observado en las últimas 48 horas; el tooltip los marca como «de la aplicación». El botón «Actualizar precios» (Ajustes y Gangas) recarga la interfaz para cargar los datos nuevos. Junto al botón se muestra su antigüedad; [companion/README.md](companion/README.md) explica cómo activar la tarea programada. `/gpilot diag` indica su estado y el ajuste «Usar precios de la aplicación de escritorio» permite ignorarlos. Todavía no se distribuye empaquetado: se ejecuta con Python desde el código fuente. Sin él, GoldPilot funciona igual.
+[GoldPilot Companion](companion/README.md) consulta la subasta con la API de Blizzard desde el PC del jugador, con sus credenciales, y genera el addon de datos `GoldPilot_Market`. GoldPilot usa esos precios cuando no tiene uno observado en las últimas 48 horas; el tooltip los marca como «de la aplicación». El botón «Actualizar precios» (Ajustes y Gangas) recarga la interfaz para cargar los datos nuevos. Junto al botón se muestra su antigüedad; [companion/README.md](companion/README.md) explica cómo iniciarlo y pararlo manualmente. `/gpilot diag` indica su estado y el ajuste «Usar precios de la aplicación de escritorio» permite ignorarlos. Todavía no se distribuye empaquetado: se ejecuta con Python desde el código fuente. Sin él, GoldPilot funciona igual.
 
 ## Instalación
 

@@ -17,9 +17,10 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(store.rates(1, base + 3600)["x"], (48.0, 2.0))
             self.assertEqual(store.connection.execute("SELECT min,p50,qty,sold,likely FROM daily").fetchone(), (5, 6, 3, 3, 1))
             store.add(1, "objects", base + 2 * 86400, {"y": {"min": 3, "p50": 3, "qty": 1}}, None, 0)
-            store.add(1, "objects", base + 15 * 86400, {}, None, 0)
+            store.add(1, "objects", base + 31 * 86400, {}, None, 0)
             retained = store.connection.execute("SELECT t FROM hourly").fetchall()
-            self.assertEqual(retained, [(base + 2 * 86400,)])
+            self.assertEqual(retained, [])
+            self.assertEqual(store.connection.execute("SELECT day FROM daily").fetchall(), [])
         finally:
             store.close()
 
@@ -32,6 +33,34 @@ class StoreTests(unittest.TestCase):
             rate, cover = store.rates(1, now)["ore"]
             self.assertEqual(rate, 24.0)
             self.assertEqual(cover, 2.0)
+        finally:
+            store.close()
+
+    def test_sales_last_thirty_days_and_daily_prices_seven(self):
+        store = Store(":memory:")
+        try:
+            now = 400 * 86400
+            price = {"ore": {"min": 10, "p50": 10, "qty": 5}}
+            store.add(1, "objects", now - 31 * 86400, price, {"ore": [100, 0]}, 3600)
+            store.add(1, "objects", now - 29 * 86400, price, {"ore": [6, 0]}, 3600)
+            store.add(1, "objects", now - 7 * 86400, price, None, 0)
+            store.add(1, "objects", now - 6 * 86400, price, None, 0)
+            store.add(1, "objects", now, price, {"ore": [0, 0]}, 3600)
+            self.assertEqual(store.rates(1, now)["ore"], (72.0, 2.0))
+            days = [row[0] for row in store.connection.execute("SELECT day FROM daily ORDER BY day")]
+            self.assertEqual(days, [394, 400])
+            kept = [row[0] for row in store.connection.execute("SELECT t FROM hourly ORDER BY t")]
+            self.assertEqual(kept, [now - 29 * 86400, now])
+        finally:
+            store.close()
+
+    def test_current_zero_sales_item_keeps_rate_and_observation_cover(self):
+        store = Store(":memory:")
+        try:
+            now = 300 * 86400
+            store.add(1, "objects", now - 3600, {"ore": {"min": 10, "p50": 10, "qty": 5}}, {"ore": [0, 0]}, 0)
+            store.add(1, "objects", now, {"ore": {"min": 12, "p50": 12, "qty": 3}}, {"ore": [0, 0]}, 3600)
+            self.assertEqual(store.rates(1, now)["ore"], (0, 1))
         finally:
             store.close()
 
