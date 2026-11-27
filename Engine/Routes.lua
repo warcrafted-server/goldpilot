@@ -3,8 +3,10 @@ local _, addon = ...
 local Routes = {}
 addon.Routes = Routes
 
-Routes.defaults = { radius = 0.02, merge = 0.008, maxStops = 24, minStops = 4, stopCost = 0.01,
-    maxPoints = 600, aspect = 1.5 }
+Routes.defaults = { merge = 0.008, maxStops = 24,
+    maxPoints = 600, aspect = 1.5, speed = 7, gatherSeconds = 3, reachYards = 45, cellYards = 60,
+    minSeconds = 300, maxSeconds = 900, keepRate = 0.9, seeds = 5, densityYards = 150,
+    seedGapYards = 300, nominalWidth = 4000 }
 
 local kindCache
 
@@ -246,186 +248,196 @@ function Routes.build(points, opts)
         end
     end
     if #list < 3 then return nil end
-
+    local defaults = Routes.defaults
     local aspect = aspectOf(opts)
+    local width = tonumber(opts.width)
+    if not width or width <= 0 then width = defaults.nominalWidth end
+    local speed = tonumber(opts.speed)
+    if not speed or speed <= 0 then speed = defaults.speed end
+    local height = width / aspect
+    for _, point in ipairs(list) do point.X, point.Y = point.x * width, point.y * height end
+
+    local buckets, rows = {}, {}
+    local cellSize = defaults.cellYards
     for _, point in ipairs(list) do
-        point.X, point.Y = point.x, point.y / aspect
+        local col, row = math.floor(point.X / cellSize), math.floor(point.Y / cellSize)
+        local key = col .. ":" .. row
+        local cell = buckets[key]
+        if not cell then
+            cell = { col = col, row = row, weight = 0, count = 0, objects = {}, points = {}, pointWeights = {}, X = 0, Y = 0 }
+            buckets[key] = cell
+            rows[#rows + 1] = cell
+        end
+        cell.weight, cell.count = cell.weight + point.weight, cell.count + 1
+        cell.X, cell.Y = cell.X + point.X * point.weight, cell.Y + point.Y * point.weight
+        if point.object ~= nil then cell.objects[point.object] = (cell.objects[point.object] or 0) + 1 end
+        cell.points[#cell.points + 1] = { x = point.x, y = point.y, object = point.object, kind = point.kind }
+        cell.pointWeights[#cell.pointWeights + 1] = point.weight
     end
-
-    local radius = Routes.defaults.radius
-    local cells = {}
-    local function cellKey(cx, cy) return cx .. ":" .. cy end
-    for index, point in ipairs(list) do
-        point.cx, point.cy = math.floor(point.X / radius), math.floor(point.Y / radius)
-        local key = cellKey(point.cx, point.cy)
-        cells[key] = cells[key] or {}
-        table.insert(cells[key], index)
-    end
-    local neighbor = {}
-    for index, point in ipairs(list) do
-        local near = {}
-        for dx = -1, 1 do
-            for dy = -1, 1 do
-                for _, other in ipairs(cells[cellKey(point.cx + dx, point.cy + dy)] or {}) do
-                    local candidate = list[other]
-                    local ddx, ddy = candidate.X - point.X, candidate.Y - point.Y
-                    if ddx * ddx + ddy * ddy <= radius * radius then near[#near + 1] = other end
-                end
-            end
-        end
-        table.sort(near)
-        neighbor[index] = near
-    end
-    local sums = {}
-    for index, point in ipairs(list) do
-        local total = 0
-        for _, other in ipairs(neighbor[index]) do total = total + list[other].weight end
-        sums[index] = total
-    end
-
-    local free = {}
-    for index = 1, #list do free[index] = true end
-    local stops, firstSum = {}, nil
-    while #stops < Routes.defaults.maxStops do
-        local best, bestSum
-        for index = 1, #list do
-            if free[index] and (bestSum == nil or sums[index] > bestSum + 1e-12) then
-                best, bestSum = index, sums[index]
-            end
-        end
-        if not best then break end
-        if firstSum == nil then
-            firstSum = bestSum
-        elseif bestSum < firstSum * 0.15 then
-            break
-        end
-        local members = {}
-        for _, other in ipairs(neighbor[best]) do
-            if free[other] then members[#members + 1] = other end
-        end
-        local total, xsum, ysum, count, objects, grouped = 0, 0, 0, 0, {}, {}
-        for _, other in ipairs(members) do
-            local point = list[other]
-            total = total + point.weight
-            xsum, ysum = xsum + point.weight * point.X, ysum + point.weight * point.Y
-            count = count + 1
-            if point.object ~= nil then objects[point.object] = (objects[point.object] or 0) + 1 end
-            grouped[#grouped + 1] = { x = point.x, y = point.y, object = point.object, kind = point.kind }
-        end
-        local cx, cy
-        if total > 0 then
-            cx, cy = xsum / total, ysum / total
+    table.sort(rows, function(a, b) if a.row ~= b.row then return a.row < b.row end return a.col < b.col end)
+    for _, cell in ipairs(rows) do
+        if cell.weight ~= 0 then
+            cell.X, cell.Y = cell.X / cell.weight, cell.Y / cell.weight
         else
-            cx, cy = 0, 0
-            for _, other in ipairs(members) do
-                cx, cy = cx + list[other].X / count, cy + list[other].Y / count
-            end
-        end
-        stops[#stops + 1] = { x = cx, y = cy * aspect, weight = total, count = count, objects = objects,
-            X = cx, Y = cy, points = grouped }
-        for _, other in ipairs(members) do free[other] = false end
-        for _, other in ipairs(members) do
-            for _, target in ipairs(neighbor[other]) do
-                if free[target] then sums[target] = sums[target] - list[other].weight end
+            cell.X, cell.Y = 0, 0
+            for _, point in ipairs(cell.points) do
+                cell.X, cell.Y = cell.X + point.x * width / cell.count, cell.Y + point.y * height / cell.count
             end
         end
     end
-    if #stops < 3 then return nil end
-
     local function distance(a, b)
         local dx, dy = a.X - b.X, a.Y - b.Y
         return math.sqrt(dx * dx + dy * dy)
     end
-    local function measured(sequence)
-        local total = 0
-        for index = 1, #sequence do
-            total = total + distance(stops[sequence[index]], stops[sequence[index % #sequence + 1]])
+    local densityRadius2 = defaults.densityYards * defaults.densityYards
+    local seeds = {}
+    for i, cell in ipairs(rows) do
+        local density = 0
+        for _, other in ipairs(rows) do
+            local dx, dy = cell.X - other.X, cell.Y - other.Y
+            if dx * dx + dy * dy <= densityRadius2 then density = density + other.weight end
         end
+        seeds[#seeds + 1] = { index = i, density = density }
+    end
+    table.sort(seeds, function(a, b)
+        if math.abs(a.density - b.density) > 1e-12 then return a.density > b.density end
+        return a.index < b.index
+    end)
+    local selected = {}
+    for _, candidate in ipairs(seeds) do
+        local separated = true
+        for _, index in ipairs(selected) do
+            if distance(rows[candidate.index], rows[index]) < defaults.seedGapYards then separated = false; break end
+        end
+        if separated then
+            selected[#selected + 1] = candidate.index
+            if #selected >= defaults.seeds then break end
+        end
+    end
+
+    local function measured(order)
+        local total = 0
+        for i = 1, #order do total = total + distance(rows[order[i]], rows[order[i % #order + 1]]) end
         return total
     end
-
-    local start = 1
-    for index = 2, #stops do
-        if stops[index].weight > stops[start].weight + 1e-12 then start = index end
-    end
-    local order, used = { start }, { [start] = true }
-    local current = start
-    for _ = 2, #stops do
-        local best, bestDistance
-        for index = 1, #stops do
-            if not used[index] then
-                local value = distance(stops[current], stops[index])
-                if not bestDistance or value < bestDistance - 1e-12 then best, bestDistance = index, value end
-            end
-        end
-        current = best
-        used[current] = true
-        order[#order + 1] = current
-    end
-
-    local function delta(sequence, i, j)
-        local count = #sequence
-        local previous = sequence[(i - 2) % count + 1]
-        local first = sequence[i]
-        local last = sequence[j]
-        local following = sequence[j % count + 1]
-        local before = distance(stops[previous], stops[first]) + distance(stops[last], stops[following])
-        local after = distance(stops[previous], stops[last]) + distance(stops[first], stops[following])
-        return after - before
-    end
-    local function twoOpt(sequence)
-        local count = #sequence
+    local function twoOpt(order)
+        local count = #order
         for _ = 1, 50 do
-            local bestDelta, bestI, bestJ = -1e-9, nil, nil
+            local bestDelta, bestI, bestJ = -1e-9
             for i = 1, count do
                 for j = i + 1, count do
                     if not (i == 1 and j == count) then
-                        local value = delta(sequence, i, j)
-                        if value < bestDelta then bestDelta, bestI, bestJ = value, i, j end
+                        local prev, first = rows[order[(i - 2) % count + 1]], rows[order[i]]
+                        local last, following = rows[order[j]], rows[order[j % count + 1]]
+                        local change = distance(prev, last) + distance(first, following)
+                            - distance(prev, first) - distance(last, following)
+                        if change < bestDelta then bestDelta, bestI, bestJ = change, i, j end
                     end
                 end
             end
             if not bestI then break end
-            while bestI < bestJ do
-                sequence[bestI], sequence[bestJ] = sequence[bestJ], sequence[bestI]
-                bestI, bestJ = bestI + 1, bestJ - 1
+            while bestI < bestJ do order[bestI], order[bestJ] = order[bestJ], order[bestI]; bestI, bestJ = bestI + 1, bestJ - 1 end
+        end
+        return order
+    end
+
+    local bestRoute
+    for _, seed in ipairs(selected) do
+        local order, included, nodeCount, weight, length = { seed }, { [seed] = true }, rows[seed].count,
+            rows[seed].weight, 0
+        while #order < defaults.maxStops do
+            local candidates = {}
+            for index, cell in ipairs(rows) do
+                if not included[index] then
+                    local bestDelta, bestPosition
+                    if #order == 0 then bestDelta, bestPosition = 0, 1
+                    else
+                        for position = 1, #order + 1 do
+                            local previous = rows[order[(position - 2) % #order + 1]]
+                            local following = rows[order[(position - 1) % #order + 1]]
+                            local delta = distance(previous, cell) + distance(cell, following) - distance(previous, following)
+                            if not bestDelta or delta < bestDelta - 1e-12 then bestDelta, bestPosition = delta, position end
+                        end
+                    end
+                    local deltaTime = bestDelta / speed
+                        + defaults.gatherSeconds * cell.count
+                    local rate = cell.weight / deltaTime
+                    candidates[#candidates + 1] = { index = index, position = bestPosition, delta = bestDelta,
+                        rate = rate, deltaTime = deltaTime }
+                end
+            end
+            table.sort(candidates, function(a, b)
+                if math.abs(a.rate - b.rate) > 1e-12 then return a.rate > b.rate end
+                return a.index < b.index
+            end)
+            local chosen
+            for _, candidate in ipairs(candidates) do
+                local cell = rows[candidate.index]
+                local newLength = length + candidate.delta
+                local newWeight = weight + cell.weight
+                local newNodes = nodeCount + cell.count
+                local time = newLength / speed + defaults.gatherSeconds * newNodes
+                local oldRate = weight / math.max(length / speed
+                    + defaults.gatherSeconds * nodeCount, defaults.minSeconds)
+                local newRate = newWeight / math.max(time, defaults.minSeconds)
+                if #order < 3 or (time <= defaults.maxSeconds and newRate >= defaults.keepRate * oldRate) then
+                    chosen = candidate
+                    break
+                end
+            end
+            if not chosen then break end
+            table.insert(order, chosen.position, chosen.index)
+            included[chosen.index] = true
+            local cell = rows[chosen.index]
+            length, weight, nodeCount = length + chosen.delta, weight + cell.weight, nodeCount + cell.count
+        end
+        if #order >= 3 then
+            twoOpt(order)
+            length = measured(order)
+            local covered, coveredWeight, coveredCount = {}, 0, 0
+            for _, index in ipairs(order) do
+                covered[index] = true
+                coveredWeight, coveredCount = coveredWeight + rows[index].weight, coveredCount + rows[index].count
+            end
+            local function pointDistance(px, py, a, b)
+                local dx, dy = b.X - a.X, b.Y - a.Y
+                local t = 0
+                local denom = dx * dx + dy * dy
+                if denom > 0 then t = math.max(0, math.min(1, ((px - a.X) * dx + (py - a.Y) * dy) / denom)) end
+                local ex, ey = px - (a.X + t * dx), py - (a.Y + t * dy)
+                return math.sqrt(ex * ex + ey * ey)
+            end
+            local extraTime = 0
+            for index, cell in ipairs(rows) do
+                if not covered[index] then
+                    for pointIndex, point in ipairs(cell.points) do
+                        local px, py, nearest = point.x * width, point.y * height, math.huge
+                        for i = 1, #order do
+                            local d = pointDistance(px, py, rows[order[i]], rows[order[i % #order + 1]])
+                            if d < nearest then nearest = d end
+                        end
+                        if nearest <= defaults.reachYards then
+                            coveredWeight = coveredWeight + cell.pointWeights[pointIndex]
+                            coveredCount = coveredCount + 1
+                            extraTime = extraTime + defaults.gatherSeconds + 2 * nearest / speed
+                        end
+                    end
+                end
+            end
+            local time = length / speed + defaults.gatherSeconds * nodeCount + extraTime
+            local score = coveredWeight / math.max(time, defaults.minSeconds)
+            if not bestRoute or score > bestRoute.score + 1e-12 then
+                local output = {}
+                for _, index in ipairs(order) do
+                    local cell = rows[index]
+                    output[#output + 1] = { x = cell.X / width, y = cell.Y / height, weight = cell.weight,
+                        count = cell.count, objects = cell.objects, points = cell.points }
+                end
+                bestRoute = { score = score, stops = output, length = length / width, weight = coveredWeight,
+                    points = coveredCount, minutes = time / 60,
+                    goldPerHour = coveredWeight / math.max(time, defaults.minSeconds) * 3600 }
             end
         end
-        return sequence
     end
-    twoOpt(order)
-
-    local function score(sequence)
-        local weight = 0
-        for _, index in ipairs(sequence) do weight = weight + stops[index].weight end
-        return weight / (measured(sequence) + Routes.defaults.stopCost * #sequence)
-    end
-    while #order > Routes.defaults.minStops do
-        local currentScore = score(order)
-        local bestScore, bestPosition
-        for position = 1, #order do
-            local candidate = {}
-            for index = 1, #order do
-                if index ~= position then candidate[#candidate + 1] = order[index] end
-            end
-            local value = score(candidate)
-            if not bestScore or value > bestScore + 1e-12 then bestScore, bestPosition = value, position end
-        end
-        if not bestPosition or bestScore <= currentScore * 1.01 + 1e-12 then break end
-        local trimmed = {}
-        for index = 1, #order do
-            if index ~= bestPosition then trimmed[#trimmed + 1] = order[index] end
-        end
-        order = trimmed
-    end
-    twoOpt(order)
-
-    local output, weight, count = {}, 0, 0
-    for _, index in ipairs(order) do
-        local stop = stops[index]
-        output[#output + 1] = { x = stop.x, y = stop.y, weight = stop.weight, count = stop.count,
-            objects = stop.objects, points = stop.points }
-        weight, count = weight + stop.weight, count + stop.count
-    end
-    return { stops = output, length = measured(order), weight = weight, points = count }
+    return bestRoute
 end

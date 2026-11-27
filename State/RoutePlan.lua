@@ -100,7 +100,7 @@ function RoutePlan.compute(mapID, kind)
             return addon.Visits.factor(db, mapID, kind, x, y)
         end,
     })
-    local route = addon.Routes.build(points, { aspect = aspect })
+    local route = addon.Routes.build(points, { aspect = aspect, width = width })
     local yards
     if route and route.length and width then yards = math.floor(route.length * width + 0.5) end
     return { mapID = mapID, kind = kind, route = route, stats = stats, skills = skills, yards = yards, at = at }

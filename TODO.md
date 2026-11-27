@@ -10,7 +10,8 @@
 
 ## Media
 
-- [ ] Rutas por valor y nivel de profesión, terreno recorrido y grabar la ruta propia.
+- [ ] Ruta compacta (0.30.0): probar en juego antes de publicarla. Supone un nodo en cada posición conocida y topa en 24 paradas, así que la vuelta puede salir demasiado corta.
+- [ ] Rutas: modo subir nivel, velocidad con montura, terreno recorrido y grabar la ruta propia.
 - [ ] Diagnóstico pendiente en juego: botín de mineral y correos de subastas canceladas a mano.
 - [ ] Probar la casa de subastas neutral.
 - [ ] PocketBank: acordar una API pública mínima (existencias por personaje) para que GoldPilot no duplique datos, y que PocketBank pueda mostrar valores de GoldPilot (requiere permiso para tocarlo).

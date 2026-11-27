@@ -54,6 +54,11 @@ local function minutes(seconds)
     return math.floor((tonumber(seconds) or 0) / 60)
 end
 
+local function routeMinutes(route)
+    local value = tonumber(route and route.minutes)
+    return value and math.max(1, math.ceil(value)) or nil
+end
+
 local function sessionValue(session, now)
     return addon.Sessions.value(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
         { coin = session.coin, items = session.items }, now, addon.ItemData.auctionable)
@@ -80,6 +85,8 @@ function ZonesUI:routeLines(lines, mapID)
         section(lines, L.ZONES_ROUTE)
         addLine(lines, string.format(L.ZONES_ROUTE_STOPS, #plan.route.stops))
         addLine(lines, string.format(L.ZONES_ROUTE_POINTS, tonumber(plan.route.points) or 0))
+        local duration = routeMinutes(plan.route)
+        if duration then addLine(lines, string.format(L.ZONES_ROUTE_MINUTES, duration)) end
         if plan.yards then addLine(lines, string.format(L.ZONES_ROUTE_YARDS, plan.yards)) end
         local follow = addon.RouteFollow
         if follow and follow.plan == plan and follow.next then
@@ -103,6 +110,8 @@ function ZonesUI:routeLines(lines, mapID)
         if last.route then
             addLine(lines, string.format(L.ZONES_ROUTE_STOPS, #last.route.stops))
             addLine(lines, string.format(L.ZONES_ROUTE_POINTS, tonumber(last.route.points) or 0))
+            local duration = routeMinutes(last.route)
+            if duration then addLine(lines, string.format(L.ZONES_ROUTE_MINUTES, duration)) end
             if last.yards then addLine(lines, string.format(L.ZONES_ROUTE_YARDS, last.yards)) end
         else
             lines[#lines + 1] = { text = L.ZONES_NO_ROUTE, color = SOFT, size = 11 }

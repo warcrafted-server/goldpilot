@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.30.0] - 2026-11-28
+
+### Cambiado
+- Zonas elige un circuito compacto y rentable de 5 a 15 minutos, e incluye los nodos cercanos a sus tramos.
+
 ## [0.29.0] - 2026-11-28
 
 ### Añadido

@@ -164,7 +164,6 @@ return {
         assert(near(route.length, 1.6, 1e-6))
     end,
     ["build deshace un cruce con 2-opt"] = function(addon)
-        addon.Routes.defaults.minStops = 5
         local coordinates = { { 0.05, 0.05 }, { 0.05, 0.1 }, { 0.05, 0.2 }, { 0.1, 0.05 },
             { 0.15, 0.2 } }
         local points = {}
@@ -172,15 +171,24 @@ return {
             points[#points + 1] = { x = coordinate[1], y = coordinate[2], weight = 1, object = 100 }
         end
         local route = addon.Routes.build(points, { aspect = 1 })
-        assert(route and #route.stops == 5 and near(route.length, 0.458113883008419, 1e-9))
-        local expected = { { 0.1, 0.05 }, { 0.05, 0.05 }, { 0.05, 0.1 }, { 0.05, 0.2 },
-            { 0.15, 0.2 } }
-        for index, coordinate in ipairs(expected) do
-            assert(route.stops[index].x == coordinate[1] and route.stops[index].y == coordinate[2])
+        assert(route and #route.stops >= 3)
+        local function cross(a, b, c)
+            return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        end
+        for i = 1, #route.stops do
+            local a, b = route.stops[i], route.stops[i % #route.stops + 1]
+            for j = i + 1, #route.stops do
+                local adjacent = j == i or j == i + 1 or (i == 1 and j == #route.stops)
+                if not adjacent then
+                    local c, d = route.stops[j], route.stops[j % #route.stops + 1]
+                    assert(not (cross(a, b, c) * cross(a, b, d) < 0
+                        and cross(c, d, a) * cross(c, d, b) < 0))
+                end
+            end
         end
         local again = addon.Routes.build(points, { aspect = 1 })
         assert(again and near(again.length, route.length))
-        for index = 1, 5 do
+        for index = 1, #route.stops do
             assert(again.stops[index].x == route.stops[index].x
                 and again.stops[index].y == route.stops[index].y)
         end
@@ -196,7 +204,7 @@ return {
         for _, stop in ipairs(route.stops) do
             assert(not (near(stop.x, 0.9, 1e-9) and near(stop.y, 0.9, 1e-9)))
         end
-        assert(#route.stops == 4 and route.points == 4)
+        assert(route.points < #points)
     end,
     ["build guarda los puntos agrupados de cada parada"] = function(addon)
         local centers = { 0.1, 0.5, 0.9 }
@@ -207,12 +215,111 @@ return {
         end
         local route = addon.Routes.build(points, { aspect = 2 })
         assert(route and #route.stops == 3)
-        for index, stop in ipairs(route.stops) do
+        local found = {}
+        for _, stop in ipairs(route.stops) do
             assert(#stop.points == 2)
-            assert(stop.points[1].x == centers[index] and stop.points[1].y == 0.1)
-            assert(stop.points[1].object == 100 and stop.points[1].kind == "herb")
-            assert(stop.points[2].x == centers[index] + 0.001 and stop.points[2].object == 200)
-            assert(stop.points[2].kind == "ore")
+            for _, point in ipairs(stop.points) do
+                if point.object == 100 then
+                    assert(point.kind == "herb")
+                    found[point.x] = true
+                else
+                    assert(point.object == 200 and point.kind == "ore")
+                end
+            end
+        end
+        for _, center in ipairs(centers) do assert(found[center]) end
+    end,
+    ["build elige el núcleo denso frente al anillo amplio"] = function(addon)
+        local points = {}
+        for x = -3, 3 do
+            for y = -3, 3 do
+                if x * x + y * y <= 10 then
+                    points[#points + 1] = { x = 0.5 + x * 0.006, y = 0.5 + y * 0.006, weight = 100 }
+                end
+            end
+        end
+        for index = 0, 23 do
+            local angle = index * math.pi / 12
+            points[#points + 1] = { x = 0.5 + math.cos(angle) * 0.35,
+                y = 0.5 + math.sin(angle) * 0.35, weight = 10 }
+        end
+        local route = addon.Routes.build(points, { aspect = 1 })
+        assert(route and #route.stops >= 3)
+        for _, stop in ipairs(route.stops) do assert(math.abs(stop.x - 0.5) < 0.1) end
+    end,
+    ["build omite puntos aislados de valor moderadamente mayor"] = function(addon)
+        local points = {}
+        for x = -2, 2 do
+            for y = -2, 2 do
+                points[#points + 1] = { x = 0.5 + x * 0.02, y = 0.5 + y * 0.02, weight = 100 }
+            end
+        end
+        for _, coordinate in ipairs({ { 0.05, 0.05 }, { 0.95, 0.05 }, { 0.05, 0.95 }, { 0.95, 0.95 } }) do
+            points[#points + 1] = { x = coordinate[1], y = coordinate[2], weight = 110 }
+        end
+        local route = addon.Routes.build(points, { aspect = 1, width = 4000 })
+        assert(route and #route.stops >= 3)
+        for _, stop in ipairs(route.stops) do
+            assert(math.abs(stop.x - 0.5) < 0.1 and math.abs(stop.y - 0.5) < 0.1)
+        end
+    end,
+    ["build elige el núcleo frente a un punto aislado de mayor valor"] = function(addon)
+        local points = {}
+        for x = -2, 2 do
+            for y = -2, 2 do
+                points[#points + 1] = { x = 0.5 + x * 0.02, y = 0.5 + y * 0.02, weight = 100 }
+            end
+        end
+        points[#points + 1] = { x = 0.95, y = 0.95, weight = 150 }
+        local route = addon.Routes.build(points, { aspect = 1, width = 4000 })
+        assert(route and #route.stops >= 3)
+        for _, stop in ipairs(route.stops) do
+            assert(math.abs(stop.x - 0.5) < 0.1 and math.abs(stop.y - 0.5) < 0.1)
+        end
+    end,
+    ["build fija una duración razonable y cubre nodos junto al tramo"] = function(addon)
+        local points = {
+            { x = 0.25, y = 0.25, weight = 100 }, { x = 0.27, y = 0.26, weight = 100 },
+            { x = 0.26, y = 0.27, weight = 100 }, { x = 0.26, y = 0.255, weight = 50 },
+            { x = 0.26, y = 0.265, weight = 50 }, { x = 0.75, y = 0.75, weight = 50 },
+        }
+        addon.Routes.defaults.maxStops = 3
+        local route = addon.Routes.build(points, { aspect = 1, width = 4000 })
+        assert(route and route.points == 5 and near(route.weight, 400))
+        assert(route.minutes > 0 and route.minutes <= 15)
+        local distance = 0
+        for index, stop in ipairs(route.stops) do
+            local nextStop = route.stops[index % #route.stops + 1]
+            local dx, dy = (stop.x - nextStop.x) * 4000, (stop.y - nextStop.y) * 4000
+            distance = distance + math.sqrt(dx * dx + dy * dy)
+        end
+        assert(near(route.length * 4000, distance))
+    end,
+    ["build con puntos uniformes planea una vuelta de cinco a quince minutos"] = function(addon)
+        local points = {}
+        for x = 0, 9 do
+            for y = 0, 9 do
+                points[#points + 1] = { x = 0.4 + x * 0.02, y = 0.4 + y * 0.02, weight = 100 }
+            end
+        end
+        local route = addon.Routes.build(points, { aspect = 1, width = 4000 })
+        assert(route and route.minutes >= 5 and route.minutes <= 15)
+    end,
+    ["build es determinista y procesa seiscientos puntos en menos de un segundo"] = function(addon)
+        local points = {}
+        for index = 1, 600 do
+            local x = ((index * 37) % 997) / 1000
+            local y = ((index * 61) % 991) / 1000
+            points[index] = { x = x, y = y, weight = index % 9 + 1 }
+        end
+        local start = os.clock()
+        local route = addon.Routes.build(points, { aspect = 1.5, width = 4000 })
+        local elapsed = os.clock() - start
+        local again = addon.Routes.build(points, { aspect = 1.5, width = 4000 })
+        assert(route and again and elapsed < 1 and route.length == again.length)
+        assert(#route.stops == #again.stops)
+        for index, stop in ipairs(route.stops) do
+            assert(stop.x == again.stops[index].x and stop.y == again.stops[index].y)
         end
     end,
     ["build devuelve nil con menos de tres paradas y tolera entradas vacías"] = function(addon)

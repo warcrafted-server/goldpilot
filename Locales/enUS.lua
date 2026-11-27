@@ -350,6 +350,7 @@ addon.LocaleRegister("enUS", {
     ZONES_ROUTE_STOPS = "%d stops",
     ZONES_ROUTE_POINTS = "%d points covered",
     ZONES_ROUTE_YARDS = "%d yards long",
+    ZONES_ROUTE_MINUTES = "Loop of about %d min",
     ZONES_ROUTE_NEXT = "Next: stop %d of %d",
     ZONES_ROUTE_VISITS = "Checked spots with a node: %d of %d",
     ZONES_ROUTE_OWN = "%d of your points and %d unconfirmed",
