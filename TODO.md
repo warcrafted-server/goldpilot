@@ -8,6 +8,8 @@
 - [ ] Rotación en Gangas: calibrar los niveles con una semana de datos.
 - [ ] Probar en juego: Comercio, ventas a vendedor, «Cancelar» en Mis subastas y quitar objetos de Mi lista.
 
+- [ ] Probar en juego las tarjetas de Ahora para vender ya o esperar con varios días de datos de la aplicación.
+
 ## Media
 
 - [ ] Ruta compacta (0.30.0): probar en juego antes de publicarla. Supone un nodo en cada posición conocida y topa en 24 paradas, así que la vuelta puede salir demasiado corta.

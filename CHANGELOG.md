@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.32.0] - 2026-11-28
+
+### Añadido
+- La pestaña Ahora avisa de qué objetos de las bolsas están bastante por encima o por debajo de su precio habitual, para venderlos ya o esperar.
+
 ## [0.31.0] - 2026-11-28
 
 ### Añadido

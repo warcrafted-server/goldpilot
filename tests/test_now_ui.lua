@@ -81,6 +81,10 @@ return {
             card("elsewhere", { char = "Alt", where = "bags", count = 2, seen = 0 }),
             card("trend_up", { kind = "info", gain = 12, count = 1, items = { { itemID = 25, key = "25", qty = 3, value = 12, percent = 18 } } }),
             card("trend_down", { kind = "info", gain = -12, count = 2, items = { { itemID = 25, key = "25", qty = 3, value = -12, percent = -18 } } }),
+            card("sell_now", { kind = "info", gain = 20, count = 1,
+                items = { { itemID = 25, key = "25", qty = 1, value = 20, percent = 20 } } }),
+            card("sell_wait", { kind = "info", gain = -20, count = 2,
+                items = { { itemID = 25, key = "25", qty = 1, value = -20, percent = -20 } } }),
             card("zone", { kind = "info", gain = 1900, count = 2, active = 3600, mapID = 6,
                 items = { { mapID = 6, value = 1900, active = 3600 } } }),
             card("refresh", { kind = "refresh", gain = 0, count = 1 }),
@@ -129,6 +133,32 @@ return {
             setCards(addon, { card("trend_up", { kind = "info", gain = 12, count = 1 }) })
             assert(addon.NowUI.widgets.cards.items[1].reason.value
                 == string.format(addon.L.NOW_REASON_TREND_ONE, addon.Advice.defaults.trendPercent))
+            local sellNowOne = card("sell_now", { kind = "info", gain = 20, count = 1,
+                items = { { itemID = 25, key = "25", qty = 1, value = 20, percent = 20 } } })
+            setCards(addon, { sellNowOne })
+            assert(addon.NowUI.widgets.cards.items[1].title.value == addon.L.NOW_SELL_NOW)
+            assert(addon.NowUI.widgets.cards.items[1].reason.value
+                == string.format(addon.L.NOW_REASON_SELL_NOW_ONE, addon.Advice.defaults.timingPercent))
+            assert(addon.NowUI.widgets.cards.items[1].amount.value == "+" .. addon.Theme.money(20))
+            assert(addon.NowUI.widgets.detail.values[6].value == "+20%")
+            assert(lines(addon.NowUI.widgets.detail):find(addon.L.NOW_WHY_SELL_NOW, 1, true))
+            setCards(addon, { card("sell_now", { kind = "info", gain = 20, count = 2,
+                items = { { itemID = 25, key = "25", qty = 1, value = 20, percent = 16 } } }) })
+            assert(addon.NowUI.widgets.cards.items[1].reason.value
+                == string.format(addon.L.NOW_REASON_SELL_NOW, 2, addon.Advice.defaults.timingPercent))
+            local sellWaitOne = card("sell_wait", { kind = "info", gain = -20, count = 1,
+                items = { { itemID = 25, key = "25", qty = 1, value = -20, percent = -20 } } })
+            setCards(addon, { sellWaitOne })
+            assert(addon.NowUI.widgets.cards.items[1].title.value == addon.L.NOW_SELL_WAIT)
+            assert(addon.NowUI.widgets.cards.items[1].reason.value
+                == string.format(addon.L.NOW_REASON_SELL_WAIT_ONE, addon.Advice.defaults.timingPercent))
+            assert(addon.NowUI.widgets.cards.items[1].amount.value == "-" .. addon.Theme.money(20))
+            assert(addon.NowUI.widgets.detail.values[6].value == "-20%")
+            assert(lines(addon.NowUI.widgets.detail):find(addon.L.NOW_WHY_SELL_WAIT, 1, true))
+            setCards(addon, { card("sell_wait", { kind = "info", gain = -20, count = 3,
+                items = { { itemID = 25, key = "25", qty = 1, value = -20, percent = -16 } } }) })
+            assert(addon.NowUI.widgets.cards.items[1].reason.value
+                == string.format(addon.L.NOW_REASON_SELL_WAIT, 3, addon.Advice.defaults.timingPercent))
             seen.count = 3
             setCards(addon, { seen })
             assert(addon.NowUI.widgets.cards.items[1].reason.value == string.format(addon.L.NOW_REASON_ELSEWHERE, 3))

@@ -4,7 +4,8 @@ local Advice = {}
 addon.Advice = Advice
 
 Advice.defaults = { maxAge = 172800, refreshAge = 86400, minGain = 100, crowded = 200,
-    scarce = 3, trendPercent = 15, trendMinQty = 20, trendDays = 3, maxPlaces = 2 }
+    scarce = 3, trendPercent = 15, trendMinQty = 20, trendDays = 3, maxPlaces = 2,
+    timingPercent = 15, timingMinQty = 5 }
 
 local function config(opts)
     local result = {}
@@ -65,6 +66,40 @@ end
 
 local function inventory(ctx, char, where, opts)
     return addon.Inventory.build(ctx.db, ctx.houseKey, char, ctx.now, { where = where, maxAge = opts.maxAge })
+end
+
+local function timingPercent(current, usual)
+    local value = (current - usual) * 100 / usual
+    if value < 0 then return -math.floor(-value + 0.5) end
+    return math.floor(value + 0.5)
+end
+
+local function timingCard(id, rows, houseKey, now, opts)
+    local card = { id = id, kind = "info", class = "EXT", gain = 0, confidence = 0.7,
+        count = 0, items = {}, oldest = nil }
+    for _, row in ipairs(rows) do
+        if row.qtyAuction > 0 and row.action == "auction" then
+            local market = addon.Market and addon.Market.get(houseKey, row.key)
+            if market and market.d7 > 0 and market.qty >= opts.timingMinQty
+                and now - market.t <= addon.Market.staleAfter then
+                local percent = timingPercent(market.p50, market.d7)
+                if (id == "sell_now" and percent >= opts.timingPercent)
+                    or (id == "sell_wait" and percent <= -opts.timingPercent) then
+                    local value = (market.p50 - market.d7) * row.qtyAuction
+                    card.gain, card.count = card.gain + value, card.count + 1
+                    if not card.oldest or market.t < card.oldest then card.oldest = market.t end
+                    card.items[#card.items + 1] = { key = row.key, itemID = row.itemID, qty = row.qtyAuction,
+                        value = value, percent = percent, t = market.t }
+                end
+            end
+        end
+    end
+    table.sort(card.items, function(a, b)
+        if math.abs(a.value) ~= math.abs(b.value) then return math.abs(a.value) > math.abs(b.value) end
+        return tostring(a.key) < tostring(b.key)
+    end)
+    while #card.items > 5 do table.remove(card.items) end
+    return card
 end
 
 function Advice.build(ctx)
@@ -203,6 +238,10 @@ function Advice.build(ctx)
             zone.items[#zone.items + 1] = { mapID = item.mapID, value = item.rate, active = item.active }
         end
         result[#result+1] = zone
+    end
+    for _, id in ipairs({ "sell_now", "sell_wait" }) do
+        local timing = timingCard(id, bags.rows, ctx.houseKey, now, opts)
+        if timing.count > 0 then result[#result + 1] = timing end
     end
     for _, card in ipairs(infos) do result[#result+1]=card end
     return { cards = result, totals = totals }

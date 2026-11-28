@@ -253,4 +253,42 @@ return {
         local short = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = now })
         assert(card(short, "zone") == nil)
     end,
+    ["tarjetas de vender ahora o esperar usan solo bolsas y datos vigentes de la aplicación"] = function(addon, mock)
+        local original = GoldPilotMarket
+        local ok, err = pcall(function()
+            mock.items = { [1] = { sell = 1, stack = 1, class = 0 }, [2] = { sell = 1, stack = 1, class = 0 } }
+            local now = 500000
+            local db = inventoryDB({ [1] = 3 }, { [1] = price(now, 100, 20) }, { [2] = 10 })
+            local absent = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = now })
+            assert(card(absent, "sell_now") == nil and card(absent, "sell_wait") == nil)
+            GoldPilotMarket = { format = 1, houses = { h = { t = now, items = {
+                [1] = "100:120:5:100:0:0", [2] = "100:120:5:100:0:0",
+            } } } }
+            local up = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = now })
+            local sell = card(up, "sell_now")
+            assert(sell and sell.gain == 60 and sell.count == 1 and sell.items[1].percent == 20)
+            assert(sell.items[1].qty == 3 and sell.oldest == now)
+            GoldPilotMarket.houses.h.items[2] = nil
+            GoldPilotMarket.houses.h.items[1] = "100:80:5:100:0:0"
+            local down = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = now })
+            sell = card(down, "sell_wait")
+            assert(sell and sell.gain == -60 and sell.items[1].percent == -20)
+            local values = { "100:120:5:0:0:0", "100:120:4:100:0:0", "100:120:5:100:0:0" }
+            for index, encoded in ipairs(values) do
+                GoldPilotMarket.houses.h.items[1] = encoded
+                if index == 3 then GoldPilotMarket.houses.h.t = now - 10801 end
+                local ignored = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = now })
+                assert(card(ignored, "sell_now") == nil and card(ignored, "sell_wait") == nil)
+            end
+            GoldPilotMarket.houses.h.t = now
+            GoldPilotMarket.houses.h.items[1] = "100:110:5:100:0:0"
+            local flat = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = now })
+            assert(card(flat, "sell_now") == nil and card(flat, "sell_wait") == nil)
+            GoldPilotMarket.houses.h.items[1] = "100:85:5:100:0:0"
+            local rounded = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = now })
+            assert(card(rounded, "sell_wait").items[1].percent == -15)
+        end)
+        GoldPilotMarket = original
+        assert(ok, err)
+    end,
 }

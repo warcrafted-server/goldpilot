@@ -7,11 +7,13 @@ local COLORS = {
     auction = { 0.35, 0.9, 0.4 }, vendor = { 1, 0.8, 0.25 }, mail = { 0.4, 0.75, 1 },
     elsewhere = { 0.75, 0.55, 1 }, trend_up = { 0.35, 0.9, 0.4 },
     trend_down = { 0.9, 0.45, 0.35 }, refresh = { 0.6, 0.6, 0.6 }, zone = { 0.95, 0.75, 0.3 },
+    sell_now = { 0.35, 0.9, 0.4 }, sell_wait = { 0.9, 0.7, 0.3 },
 }
 local ICONS = {
     auction = "INV_Misc_Coin_01", vendor = "INV_Misc_Bag_10", mail = "INV_Letter_15",
     elsewhere = "INV_Box_01", trend_up = "Spell_ChargePositive",
     trend_down = "Spell_ChargeNegative", refresh = "INV_Misc_Note_01", zone = "INV_Misc_Map_01",
+    sell_now = "INV_Misc_Coin_02", sell_wait = "INV_Misc_PocketWatch_01",
 }
 
 local function combat()
@@ -51,7 +53,7 @@ local function amount(card)
     end
     local value = addon.Theme.money(math.abs(card.gain or 0))
     if card.id == "zone" then return "+" .. value .. addon.L.NOW_PER_HOUR end
-    if card.id == "trend_up" or card.id == "trend_down" then
+    if card.id == "trend_up" or card.id == "trend_down" or card.id == "sell_now" or card.id == "sell_wait" then
         return (card.gain < 0 and "-" or "+") .. value
     end
     return "+" .. value
@@ -68,6 +70,8 @@ local function title(card)
     end
     if id == "trend_up" then return L.NOW_TREND_UP end
     if id == "trend_down" then return L.NOW_TREND_DOWN end
+    if id == "sell_now" then return L.NOW_SELL_NOW end
+    if id == "sell_wait" then return L.NOW_SELL_WAIT end
     if id == "zone" then return string.format(L.NOW_ZONE, mapName(card.mapID)) end
     return L.NOW_REFRESH
 end
@@ -96,6 +100,12 @@ local function reason(card, current)
         local percent = addon.Advice.defaults.trendPercent
         if card.count == 1 then return string.format(L.NOW_REASON_TREND_ONE, percent) end
         return string.format(L.NOW_REASON_TREND, card.count, percent)
+    end
+    if id == "sell_now" or id == "sell_wait" then
+        local suffix = id == "sell_now" and "SELL_NOW" or "SELL_WAIT"
+        local percent = addon.Advice.defaults.timingPercent
+        if card.count == 1 then return string.format(L["NOW_REASON_" .. suffix .. "_ONE"], percent) end
+        return string.format(L["NOW_REASON_" .. suffix], card.count, percent)
     end
     if id == "zone" then
         return string.format(L.NOW_REASON_ZONE, math.floor((tonumber(card.active) or 0) / 60))
@@ -131,6 +141,10 @@ local function detail(card, current)
         end
     elseif card.id == "trend_up" or card.id == "trend_down" then
         why = L.NOW_WHY_TREND
+    elseif card.id == "sell_now" then
+        why = L.NOW_WHY_SELL_NOW
+    elseif card.id == "sell_wait" then
+        why = L.NOW_WHY_SELL_WAIT
     elseif card.id == "zone" then
         why = L.NOW_WHY_ZONE
     else
@@ -162,7 +176,7 @@ local function detail(card, current)
         for _, item in ipairs(card.items) do
             local name = addon.InventoryUI.itemName(item.itemID, item.key)
             local right
-            if card.id == "trend_up" or card.id == "trend_down" then
+            if card.id == "trend_up" or card.id == "trend_down" or card.id == "sell_now" or card.id == "sell_wait" then
                 right = (item.percent < 0 and "-" or "+") .. tostring(math.abs(item.percent)) .. "%"
             else
                 right = addon.Theme.money(math.abs(item.value or 0))
