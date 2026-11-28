@@ -62,8 +62,11 @@ local function command(input)
     end
     if subcommand == "diag" then
         local action = string.match(input or "", "^%s*%S+%s*(%S*)")
-        if string.lower(action or "") == "ah" then
+        action = string.lower(action or "")
+        if action == "ah" then
             addon.Diag:toggleAuction()
+        elseif action == "recetas" or action == "recipes" then
+            addon.Diag:recipes()
         else
             addon.Diag:run()
         end

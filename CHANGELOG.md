@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.35.0] - 2026-11-28
+
+### Añadido
+- `/gpilot diag recetas` guarda qué API de recetas ofrece el cliente y sus resultados para diseñar «Qué fabricar».
+
 ## [0.34.0] - 2026-11-28
 
 ### Añadido

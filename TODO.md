@@ -12,6 +12,9 @@
 
 ## Media
 
+- [ ] Ejecutar /gpilot diag recetas en el juego y diseñar «Qué fabricar» con el resultado
+
+
 - [ ] Ruta compacta (0.30.0): probar en juego antes de publicarla. Supone un nodo en cada posición conocida y topa en 24 paradas, así que la vuelta puede salir demasiado corta.
 - [ ] Rutas: modo subir nivel, velocidad con montura y grabar la ruta propia.
 - [ ] Probar en juego el terreno recorrido y el camino dibujado.

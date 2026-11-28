@@ -341,6 +341,116 @@ function addon.Diag:run()
     if addon.Settings.get("appPrices") == false then addon.Log:info(addon.L.DIAG_MARKET_DISABLED) end
 end
 
+local recipePaths = {
+    "C_TradeSkillUI.GetAllRecipeIDs", "C_TradeSkillUI.GetRecipeInfo", "C_TradeSkillUI.GetRecipeSchematic",
+    "C_TradeSkillUI.GetRecipeOutputItemData", "C_TradeSkillUI.GetRecipeNumReagents", "C_TradeSkillUI.GetRecipeReagentInfo",
+    "C_TradeSkillUI.GetRecipeReagentItemLink", "C_TradeSkillUI.GetRecipeItemLink", "C_TradeSkillUI.GetRecipeNumItemsProduced",
+    "C_TradeSkillUI.GetBaseProfessionInfo", "C_TradeSkillUI.GetChildProfessionInfo", "C_TradeSkillUI.GetTradeSkillLine",
+    "C_TradeSkillUI.IsTradeSkillReady", "GetNumTradeSkills", "GetTradeSkillInfo", "GetTradeSkillItemLink",
+    "GetTradeSkillRecipeLink", "GetTradeSkillNumMade", "GetTradeSkillNumReagents", "GetTradeSkillReagentInfo",
+    "GetTradeSkillReagentItemLink", "GetTradeSkillLine", "GetNumCrafts", "GetCraftInfo", "GetCraftItemLink",
+    "GetCraftNumReagents", "GetCraftReagentInfo",
+}
+
+local function recipeScalar(value)
+    if type(value) == "string" then return string.sub(value, 1, 120) end
+    if type(value) == "nil" then return "nil" end
+    if type(value) == "number" or type(value) == "boolean" then return value end
+    return nil
+end
+
+local function recipeTable(value)
+    local keys = {}
+    for key in pairs(value) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local result = {}
+    for i = 1, math.min(#keys, 30) do
+        local key, item = keys[i], value[keys[i]]
+        if type(item) == "table" then
+            local childKeys = {}
+            for child in pairs(item) do childKeys[#childKeys + 1] = child end
+            table.sort(childKeys, function(a, b) return tostring(a) < tostring(b) end)
+            local shortKeys = {}
+            for j = 1, math.min(#childKeys, 20) do shortKeys[j] = childKeys[j] end
+            result[key] = { claves = shortKeys }
+        else
+            result[key] = recipeScalar(item)
+        end
+    end
+    return result
+end
+
+local function recipeValue(value)
+    if type(value) == "table" then return recipeTable(value) end
+    return recipeScalar(value)
+end
+
+local function recipeCall(path, ...)
+    local values = pack(addon.Compat.call(path, ...))
+    if values[1] ~= true then return { error = true } end
+    local result = { n = values.n - 1 }
+    for i = 2, values.n do result[i - 1] = recipeValue(values[i]) end
+    return result
+end
+
+function addon.Diag:recipes()
+    if inCombat() then return end
+    local present = {}
+    for _, path in ipairs(recipePaths) do present[path] = addon.Compat.has(path) end
+    local retail, classic, crafting = {}, {}, {}
+    local idsOK, ids = addon.Compat.call("C_TradeSkillUI.GetAllRecipeIDs")
+    if idsOK and type(ids) == "table" then
+        local ordered = {}
+        local count, sequence = 0, true
+        for _ in pairs(ids) do count = count + 1 end
+        for i = 1, count do if ids[i] == nil then sequence = false break end end
+        if sequence then
+            for i = 1, count do ordered[i] = ids[i] end
+        else
+            for id in pairs(ids) do ordered[#ordered + 1] = id end
+            table.sort(ordered, function(a, b) return tostring(a) < tostring(b) end)
+        end
+        for i = 1, math.min(#ordered, 5) do
+            local id, entry = ordered[i], {}
+            for _, fn in ipairs({ "GetRecipeInfo", "GetRecipeSchematic", "GetRecipeOutputItemData", "GetRecipeNumReagents", "GetRecipeItemLink", "GetRecipeNumItemsProduced" }) do
+                local path = "C_TradeSkillUI." .. fn
+                if present[path] then
+                    if fn == "GetRecipeSchematic" then entry[fn] = recipeCall(path, id, false)
+                    else entry[fn] = recipeCall(path, id) end
+                end
+            end
+            local reagent = entry.GetRecipeNumReagents
+            if present["C_TradeSkillUI.GetRecipeReagentInfo"] and reagent and reagent[1] then entry.GetRecipeReagentInfo = recipeCall("C_TradeSkillUI.GetRecipeReagentInfo", id, 1) end
+            if present["C_TradeSkillUI.GetRecipeReagentItemLink"] and reagent and reagent[1] then entry.GetRecipeReagentItemLink = recipeCall("C_TradeSkillUI.GetRecipeReagentItemLink", id, 1) end
+            retail[id] = entry
+        end
+    end
+    local function rows(countPath, prefix, target, limit, names, reagentFn, linkFn)
+        local ok, count = addon.Compat.call(countPath)
+        if not ok or tonumber(count) == nil or tonumber(count) <= 0 then return end
+        for i = 1, math.min(tonumber(count), limit) do
+            local entry = {}
+            for _, fn in ipairs(names) do if present[prefix .. fn] then entry[fn] = recipeCall(prefix .. fn, i) end end
+            local n = entry.NumReagents
+            if n and tonumber(n[1]) and tonumber(n[1]) > 0 then
+                if present[prefix .. reagentFn] then entry[reagentFn] = recipeCall(prefix .. reagentFn, i, 1) end
+                if linkFn and present[prefix .. linkFn] then entry[linkFn] = recipeCall(prefix .. linkFn, i, 1) end
+            end
+            target[i] = entry
+        end
+    end
+    rows("GetNumTradeSkills", "GetTradeSkill", classic, 8, { "Info", "ItemLink", "RecipeLink", "NumMade", "NumReagents" }, "ReagentInfo", "ReagentItemLink")
+    rows("GetNumCrafts", "GetCraft", crafting, 5, { "Info", "ItemLink", "NumReagents" }, "ReagentInfo", nil)
+    local line = present["GetTradeSkillLine"] and recipeCall("GetTradeSkillLine") or nil
+    local base = present["C_TradeSkillUI.GetBaseProfessionInfo"] and recipeCall("C_TradeSkillUI.GetBaseProfessionInfo") or nil
+    local samples = 0
+    for _ in pairs(retail) do samples = samples + 1 end
+    for _ in pairs(classic) do samples = samples + 1 end
+    for _ in pairs(crafting) do samples = samples + 1 end
+    local report = { presentes = present, retail = retail, clasica = classic, artesania = crafting, linea = line, base = base }
+    saveSection("recetas", report, samples == 0 and addon.L.DIAG_RECIPES_CLOSED or string.format(addon.L.DIAG_RECIPES_SAVED, samples))
+end
+
 local function observeAuction()
     if inCombat() then return end
     addon.Diag.auctionOpen = true

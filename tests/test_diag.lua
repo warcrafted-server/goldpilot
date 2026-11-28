@@ -45,6 +45,31 @@ return {
             assert(#mock.output > 0)
         end)
     end,
+    ["diag recetas resume APIs y limita muestras"] = function(addon, mock)
+        local ids = { 11, 12, 13, 14, 15, 16, 17 }
+        withGlobals({ InCombatLockdown = function() return false end, time = function() return 321 end,
+            C_TradeSkillUI = {
+                GetAllRecipeIDs = function() return ids end,
+                GetRecipeInfo = function(id) return { name = string.rep("x", 130), recipeID = id, nested = { a = 1 } } end,
+                GetRecipeNumReagents = function() return 1 end,
+                GetRecipeReagentInfo = function() error("broken") end,
+            },
+        }, function()
+            enable(addon, mock)
+            SlashCmdList.GOLDPILOT("diag recipes")
+            local report = GoldPilotDB.diag.recetas
+            assert(report.fecha == 321 and report.presentes["C_TradeSkillUI.GetRecipeInfo"])
+            local count = 0
+            for _, entry in pairs(report.retail) do
+                count = count + 1
+                assert(entry.GetRecipeInfo.n == 1)
+                assert(#entry.GetRecipeInfo[1].name == 120)
+                assert(entry.GetRecipeInfo[1].nested.claves[1] == "a")
+                assert(entry.GetRecipeReagentInfo.error == true)
+            end
+            assert(count == 5 and said(mock, addon.L.DIAG_RECIPES_SAVED:match("^[^%(]+")))
+        end)
+    end,
     ["sondas guardan subasta correo botín y profesiones sin datos personales"] = function(addon, mock)
         withGlobals({
             time = function() return 456 end,
@@ -102,6 +127,72 @@ return {
             assert(addon.Diag.ahSession == nil)
             assert(said(mock, addon.L.DIAG_AH_CLOSED))
             assert(GoldPilotDB == nil or GoldPilotDB.diag == nil or GoldPilotDB.diag.ah == nil)
+        end)
+    end,
+    ["diag recetas guarda todas las filas de APIs clásicas"] = function(addon, mock)
+        withGlobals({
+            InCombatLockdown = function() return false end,
+            C_TradeSkillUI = false,
+            GetNumTradeSkills = function() return 3 end,
+            GetTradeSkillInfo = function(i)
+                if i == 1 then return "Herbs", "header" end
+                return "Potion", "easy", 2
+            end,
+            GetTradeSkillNumReagents = function() return 1 end,
+            GetTradeSkillReagentInfo = function(i, reagent)
+                assert(reagent == 1)
+                return "Peacebloom", "icon", 2, 0
+            end,
+        }, function()
+            enable(addon, mock)
+            SlashCmdList.GOLDPILOT("diag RECETAS")
+            local classic = GoldPilotDB.diag.recetas.clasica
+            for i = 1, 3 do
+                assert(classic[i].Info.n == (i == 1 and 2 or 3))
+                assert(classic[i].NumReagents.n == 1 and classic[i].NumReagents[1] == 1)
+                assert(classic[i].ReagentInfo.n == 4)
+                assert(classic[i].ReagentInfo[1] == "Peacebloom")
+                assert(classic[i].ReagentInfo[2] == "icon")
+                assert(classic[i].ReagentInfo[3] == 2 and classic[i].ReagentInfo[4] == 0)
+            end
+            assert(classic[1].Info[1] == "Herbs" and classic[1].Info[2] == "header")
+            assert(classic[2].Info[1] == "Potion" and classic[2].Info[2] == "easy" and classic[2].Info[3] == 2)
+        end)
+    end,
+    ["diag recetas cerrada guarda capacidades sin muestras"] = function(addon, mock)
+        withGlobals({
+            InCombatLockdown = function() return false end,
+            C_TradeSkillUI = false,
+            GetNumTradeSkills = false, GetTradeSkillInfo = false, GetTradeSkillItemLink = false,
+            GetTradeSkillRecipeLink = false, GetTradeSkillNumMade = false, GetTradeSkillNumReagents = false,
+            GetTradeSkillReagentInfo = false, GetTradeSkillReagentItemLink = false, GetTradeSkillLine = false,
+            GetNumCrafts = false, GetCraftInfo = false, GetCraftItemLink = false,
+            GetCraftNumReagents = false, GetCraftReagentInfo = false,
+        }, function()
+            enable(addon, mock)
+            SlashCmdList.GOLDPILOT("diag recetas")
+            local report = GoldPilotDB.diag.recetas
+            assert(next(report.retail) == nil and next(report.clasica) == nil and next(report.artesania) == nil)
+            for _, isPresent in pairs(report.presentes) do assert(isPresent == false) end
+            assert(said(mock, addon.L.DIAG_RECIPES_CLOSED))
+        end)
+    end,
+    ["diag recetas no guarda en combate y acepta ambos comandos"] = function(addon, mock)
+        withGlobals({ InCombatLockdown = function() return true end }, function()
+            enable(addon, mock)
+            SlashCmdList.GOLDPILOT("diag recetas")
+            assert(GoldPilotDB == nil or GoldPilotDB.diag == nil or GoldPilotDB.diag.recetas == nil)
+        end)
+        withGlobals({
+            InCombatLockdown = function() return false end,
+            GetNumTradeSkills = function() return 1 end,
+            GetTradeSkillInfo = function() return "Potion", "easy", 2 end,
+        }, function()
+            enable(addon, mock)
+            SlashCmdList.GOLDPILOT("diag RECETAS")
+            assert(GoldPilotDB.diag.recetas.clasica[1].Info[1] == "Potion")
+            SlashCmdList.GOLDPILOT("diag recipes")
+            assert(GoldPilotDB.diag.recetas.clasica[1].Info[1] == "Potion")
         end)
     end,
     ["diag ah recoge estructura y eventos y guarda al repetir"] = function(addon, mock)
