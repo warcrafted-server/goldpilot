@@ -5,6 +5,7 @@ import sqlite3
 # Las ventas afinan la rotación cuanto más largas; el addon solo usa 7 días de precios diarios.
 SALES_DAYS = 30
 DAILY_DAYS = 7
+ITEM_DAYS = 30
 
 
 class Store:
@@ -26,6 +27,11 @@ class Store:
                     min INTEGER, p50 INTEGER, qty INTEGER, sold INTEGER, likely INTEGER,
                     PRIMARY KEY (house, key, day)
                 ) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS items (
+                    id INTEGER PRIMARY KEY, name TEXT, quality TEXT,
+                    class INTEGER, subclass INTEGER, vendor INTEGER,
+                    t INTEGER, missing INTEGER DEFAULT 0
+                );
             """)
             self.connection.commit()
         except sqlite3.Error:
@@ -71,8 +77,50 @@ class Store:
         cursor_hourly = self.connection.execute("DELETE FROM hourly WHERE t < ?", (cutoff,))
         cursor_snapshot = self.connection.execute("DELETE FROM snapshot WHERE t < ?", (cutoff,))
         cursor_daily = self.connection.execute("DELETE FROM daily WHERE day <= ?", (day_cutoff,))
+        cursor_items = self.connection.execute("DELETE FROM items WHERE t < ?", (now - ITEM_DAYS * 86400,))
         self.connection.commit()
-        return any(cursor.rowcount for cursor in (cursor_hourly, cursor_snapshot, cursor_daily))
+        return any(cursor.rowcount for cursor in (cursor_hourly, cursor_snapshot, cursor_daily, cursor_items))
+
+    def missing_names(self, now, limit):
+        """Ids base de hourly sin nombre reciente, los más recientes primero."""
+        rows = self.connection.execute("""
+            SELECT base, MAX(t) AS latest FROM (
+                SELECT CASE WHEN instr(key, ':') > 0
+                        THEN substr(key, 1, instr(key, ':') - 1) ELSE key END AS base, t
+                FROM hourly
+            )
+            WHERE base GLOB '[0-9]*' AND base NOT GLOB '*[^0-9]*'
+            GROUP BY base
+            HAVING NOT EXISTS (
+                SELECT 1 FROM items i
+                WHERE i.id = CAST(base AS INTEGER) AND i.t >= ?
+            )
+            ORDER BY latest DESC, base
+            LIMIT ?
+        """, (now - ITEM_DAYS * 86400, limit)).fetchall()
+        return [int(base) for base, _ in rows]
+
+    def save_item(self, item_id, data, now):
+        if data is None:
+            # El objeto no existe: no se vuelve a pedir hasta que caduque.
+            self.connection.execute(
+                "INSERT OR REPLACE INTO items VALUES (?, NULL, NULL, NULL, NULL, NULL, ?, 1)",
+                (item_id, now))
+        else:
+            self.connection.execute(
+                "INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
+                (item_id, data.get("name"), data.get("quality"), data.get("class"),
+                 data.get("subclass"), data.get("vendor"), now))
+        self.connection.commit()
+
+    def item_names(self, ids):
+        ids = list(ids)
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        rows = self.connection.execute(
+            f"SELECT id, name FROM items WHERE name IS NOT NULL AND id IN ({marks})", ids).fetchall()
+        return dict(rows)
 
     def rates(self, house, now):
         rows = self.connection.execute("""

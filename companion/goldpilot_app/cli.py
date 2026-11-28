@@ -24,6 +24,7 @@ from .store import Store
 DEFAULT_CONFIG = {
     "game": r"C:\Wow\World of Warcraft\_forever_",
     "region": "eu",
+    "locale": "es_ES",
     "houses": {},
 }
 FACTIONS = ("Alliance", "Horde")
@@ -367,6 +368,36 @@ def _process_flow(home, house_id, flow, api, downloaded):
     return f"nuevos ({_format_time(data['t'])})"
 
 
+def _fill_names(home, config, api, logger, now, limit=300):
+    """Guarda poco a poco los nombres de los objetos vistos en la subasta."""
+    locale = config.get("locale")
+    if not isinstance(locale, str) or not locale:
+        locale = DEFAULT_CONFIG["locale"]
+    store = None
+    try:
+        store = Store(home / "goldpilot.sqlite")
+        failures = 0
+        for item_id in store.missing_names(now, limit):
+            try:
+                data = api.item(item_id, locale)
+                store.save_item(item_id, data, now)
+            except Exception as error:
+                failures += 1
+                logger.error("nombres de objetos: %s", _reason(error))
+                if failures >= 5:
+                    break
+            else:
+                failures = 0
+    except Exception as error:
+        logger.error("nombres de objetos: %s", _reason(error))
+    finally:
+        if store is not None:
+            try:
+                store.close()
+            except Exception:
+                pass
+
+
 def _once(home, config, api, logger):
     cached, reports, errors = _detect(home, config, api, logger)
     Store(home / "goldpilot.sqlite").close()
@@ -410,6 +441,7 @@ def _once(home, config, api, logger):
                 _emit(line, logger)
         finally:
             store.close()
+    _fill_names(home, config, api, logger, int(time.time()))
     if errors:
         _print(f"Hubo errores; detalle en {home / 'registro.log'}")
     return 1 if errors else 0
@@ -463,8 +495,10 @@ def _state(home, config):
                 else:
                     last, hours = "sin foto", 0
                 _print(f"{faction} {label}: {last} · {hours:.1f} h observadas")
+        names = store.connection.execute("SELECT COUNT(*) FROM items WHERE name IS NOT NULL").fetchone()[0]
     finally:
         store.close()
+    _print(f"Nombres de objetos: {names} guardados.")
     _print(f"Base de datos: {path.stat().st_size / (1024 * 1024):.2f} MB")
     _print("Datos de la casa de subastas: API de Blizzard Entertainment (se borran a los 30 días).")
     return 0

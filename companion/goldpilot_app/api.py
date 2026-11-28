@@ -107,6 +107,43 @@ class ApiClient:
             return {"modified": modified_header, "t": timestamp, "auctions": payload.get("auctions", [])}
         raise ApiError("La API de Blizzard rechazó la autenticación.")
 
+    def item(self, item_id, locale):
+        query = urllib.parse.urlencode({"namespace": "static-forever-eu", "locale": locale})
+        url = f"https://eu.api.blizzard.com/data/wow/item/{item_id}?" + query
+        for attempt in range(2):
+            if not self.token:
+                self._get_token()
+            headers = {
+                "Authorization": "Bearer " + self.token,
+                "Accept-Encoding": "gzip",
+                "User-Agent": USER_AGENT,
+            }
+            status, response_headers, body = self._request("GET", url, headers=headers, timeout=30)
+            if status == 401 and attempt == 0:
+                self.token = None
+                continue
+            if status == 404:
+                return None
+            if status != 200:
+                raise ApiError("La API de Blizzard devolvió un error.")
+            try:
+                payload = json.loads(self._response_body(response_headers, body).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError, TypeError) as error:
+                raise ApiError("La respuesta del objeto no es válida.") from error
+            if not isinstance(payload, dict):
+                raise ApiError("La respuesta del objeto no es válida.")
+            quality = payload.get("quality") if isinstance(payload.get("quality"), dict) else {}
+            item_class = payload.get("item_class") if isinstance(payload.get("item_class"), dict) else {}
+            item_subclass = payload.get("item_subclass") if isinstance(payload.get("item_subclass"), dict) else {}
+            return {
+                "name": payload.get("name"),
+                "quality": quality.get("type"),
+                "class": item_class.get("id"),
+                "subclass": item_subclass.get("id"),
+                "vendor": payload.get("sell_price"),
+            }
+        raise ApiError("La API de Blizzard rechazó la autenticación.")
+
     def index(self):
         return self.fetch("")
 

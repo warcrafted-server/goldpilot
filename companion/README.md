@@ -38,15 +38,18 @@ python -m goldpilot_app borrar --si
 
 La carpeta `%USERPROFILE%\.goldpilot` (o la que indique la variable de entorno `GOLDPILOT_HOME`) contiene `api.env`, `config.json`, `goldpilot.sqlite`, la última foto comprimida de objetos y materiales de cada casa y `registro.log`.
 
-`config.json` se crea solo. Guarda la ruta del juego, la región (`eu`) y las casas por facción:
+`config.json` se crea solo. Guarda la ruta del juego, la región (`eu`), el idioma de los nombres de objetos (`locale`, `es_ES`) y las casas por facción:
 
 ```json
 {
   "game": "C:\\Wow\\World of Warcraft\\_forever_",
   "region": "eu",
+  "locale": "es_ES",
   "houses": {"Alliance": 111}
 }
 ```
+
+El programa guarda poco a poco el nombre y los datos básicos de los objetos que aparecen en la subasta, 300 por pasada; en cada pasada continúa por los más recientes que aún no tenga.
 
 Si una facción no tiene casa, `once` la busca comparando la subasta con los precios que el addon ha guardado. Una facción sin precios o sin una coincidencia clara se queda sin casa: se puede fijar con `casa`.
 

@@ -30,6 +30,9 @@ class FakeApi:
         self.match = True
         self.failing = set()
         self.index_fails = False
+        self.item_calls = []
+        self.failing_items = set()
+        self.missing_items = set()
 
     def __call__(self, client_id, secret):
         return self
@@ -52,6 +55,15 @@ class FakeApi:
         auctions = [{"id": item, "item": {"id": item}, "quantity": self.quantity,
                      "unit_price": price, "time_left": "SHORT"} for item in range(first, first + 60)]
         return {"modified": str(self.t), "t": self.t, "auctions": auctions}
+
+    def item(self, item_id, locale):
+        self.item_calls.append((item_id, locale))
+        if item_id in self.failing_items:
+            raise ApiError("La API de Blizzard devolvió un error.")
+        if item_id in self.missing_items:
+            return None
+        return {"name": f"Objeto {item_id}", "quality": "COMMON", "class": 12,
+                "subclass": 0, "vendor": item_id}
 
 
 class CliTests(unittest.TestCase):
@@ -125,6 +137,98 @@ class CliTests(unittest.TestCase):
         self.run_cli("once", api=api)
         self.assertEqual(self.run_cli("estado"), 0)
         self.assertIn("1.0 h observadas", self.output.getvalue())
+
+    def test_once_saves_item_names_and_state_counts_them(self):
+        self.configure({"Alliance": 2})
+        api = FakeApi()
+        api.missing_items = {1}
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(len(api.item_calls), 120)
+        self.assertTrue(all(locale == "es_ES" for _, locale in api.item_calls))
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            self.assertEqual(store.connection.execute(
+                "SELECT COUNT(*) FROM items WHERE name IS NOT NULL").fetchone()[0], 119)
+            self.assertEqual(store.connection.execute(
+                "SELECT name, missing FROM items WHERE id=1").fetchone(), (None, 1))
+            self.assertEqual(store.item_names([1, 2, 120]), {2: "Objeto 2", 120: "Objeto 120"})
+        finally:
+            store.close()
+        api.item_calls.clear()
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(api.item_calls, [])
+        self.assertEqual(self.run_cli("estado"), 0)
+        self.assertIn("Nombres de objetos: 119 guardados.", self.output.getvalue())
+
+    def test_once_with_failing_item_requests_keeps_exit_code_zero(self):
+        self.configure({"Alliance": 2})
+        api = FakeApi()
+        api.failing_items = set(range(1, 121))
+        self.assertEqual(self.run_cli("once", api=api), 0)
+        self.assertEqual(len(api.item_calls), 5)
+        self.assertNotIn("Hubo errores", self.output.getvalue())
+        self.assert_no_secrets()
+
+    def test_fill_names_caps_at_300_and_continues_after_an_error(self):
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'objects', 1, 1, 1, 0, 0)",
+                ((str(item), START + item) for item in range(1, 401)))
+            store.connection.commit()
+        finally:
+            store.close()
+
+        class Logger:
+            def __init__(self):
+                self.errors = []
+
+            def error(self, message, *args):
+                self.errors.append(message % args)
+
+        logger = Logger()
+        config = {"locale": "en_US"}
+        api = FakeApi()
+        api.failing_items = {400}
+        cli._fill_names(self.home, config, api, logger, START + 401)
+        self.assertEqual(len(api.item_calls), 300)
+        self.assertEqual(len(logger.errors), 1)
+        self.assertTrue(all(locale == "en_US" for _, locale in api.item_calls))
+        api.item_calls.clear()
+        api.failing_items.clear()
+        cli._fill_names(self.home, config, api, logger, START + 401)
+        self.assertEqual(len(api.item_calls), 101)
+        self.assertEqual(len(logger.errors), 1)
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            self.assertEqual(store.connection.execute(
+                "SELECT COUNT(*) FROM items WHERE name IS NOT NULL").fetchone()[0], 400)
+        finally:
+            store.close()
+
+    def test_fill_names_stops_after_five_consecutive_errors(self):
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'objects', 1, 1, 1, 0, 0)",
+                ((str(item), START + item) for item in range(1, 11)))
+            store.connection.commit()
+        finally:
+            store.close()
+
+        class Logger:
+            def __init__(self):
+                self.errors = []
+
+            def error(self, message, *args):
+                self.errors.append(message % args)
+
+        logger = Logger()
+        api = FakeApi()
+        api.failing_items = set(range(1, 11))
+        cli._fill_names(self.home, {"locale": "es_ES"}, api, logger, START + 11)
+        self.assertEqual(len(api.item_calls), 5)
+        self.assertEqual(len(logger.errors), 5)
 
     def test_once_detects_house_and_reuses_its_download(self):
         self.write_addon_prices()

@@ -43,6 +43,41 @@ class StoreTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_missing_names_use_base_ids_order_limit_and_recent_rows(self):
+        store = Store(":memory:")
+        try:
+            now = 1000 * 86400
+            rows = [(1, "123:1-2", now), (1, "123:2-3", now - 100), (2, "456", now - 50),
+                    (2, "789", now - 10000)]
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (?, ?, ?, 'objects', 1, 1, 1, 0, 0)",
+                [(house, key, t) for house, key, t in rows])
+            store.connection.commit()
+            self.assertEqual(store.missing_names(now, 10), [123, 456, 789])
+            self.assertEqual(store.missing_names(now, 2), [123, 456])
+            store.save_item(123, {"name": "Madera simple", "quality": "COMMON", "class": 12,
+                                  "subclass": 0, "vendor": 2}, now)
+            store.save_item(456, None, now)
+            self.assertEqual(store.missing_names(now, 10), [789])
+            self.assertEqual(store.missing_names(now + 31 * 86400, 10), [123, 456, 789])
+            self.assertEqual(store.item_names([123, 456, 789, 999]), {123: "Madera simple"})
+            self.assertEqual(store.item_names([]), {})
+        finally:
+            store.close()
+
+    def test_purge_removes_old_item_names(self):
+        store = Store(":memory:")
+        try:
+            now = 500 * 86400
+            store.save_item(1, {"name": "Viejo", "quality": None, "class": None,
+                                "subclass": None, "vendor": None}, now - 31 * 86400)
+            store.save_item(2, {"name": "Nuevo", "quality": None, "class": None,
+                                "subclass": None, "vendor": None}, now - 29 * 86400)
+            self.assertTrue(store.purge(now))
+            self.assertEqual(store.connection.execute("SELECT id FROM items").fetchall(), [(2,)])
+        finally:
+            store.close()
+
     def test_rates_cover_snapshot_hours_when_key_has_no_hourly_row(self):
         store = Store(":memory:")
         try:

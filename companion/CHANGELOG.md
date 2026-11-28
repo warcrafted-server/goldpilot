@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.7.0] - 2026-11-28
+
+### Añadido
+
+- El nombre y los datos básicos de cada objeto de la subasta se guardan poco a poco, 300 por pasada, y `estado` muestra cuántos hay.
+
 ## [0.6.0] - 2026-11-28
 
 ### Añadido
