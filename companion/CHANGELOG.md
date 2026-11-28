@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.5.0] - 2026-11-28
+
+### Cambiado
+
+- La mediana de varios días de cada objeto solo se da con al menos 3 días con datos; con menos, vale 0 y GoldPilot no la usa.
+
 ## [0.4.1] - 2026-11-28
 
 ### Corregido

@@ -36,11 +36,11 @@ class MarketTests(unittest.TestCase):
                 lua.execute((folder / "Market.lua").read_text(encoding="utf-8"))
                 market = lua.globals().GoldPilotMarket
                 self.assertEqual(market.format, 1)
-                self.assertEqual(market.app, "0.4.1")
+                self.assertEqual(market.app, "0.5.0")
                 house = market.houses.Alliance
                 self.assertEqual(house.t, 1_800_003_600)
                 self.assertEqual(house["items"][123], "11:21:6:21:72.0:1")
-                self.assertEqual(house["items"]["456:1-2"], "30:40:5:40:0.0:1")
+                self.assertEqual(house["items"]["456:1-2"], "30:40:5:0:0.0:1")
                 self.assertFalse(list(folder.glob("*.tmp")))
             finally:
                 store.close()
@@ -108,7 +108,7 @@ class MarketTests(unittest.TestCase):
                 lua.execute((folder / "Market.lua").read_text(encoding="utf-8"))
                 items = lua.globals().GoldPilotMarket.houses.Alliance["items"]
                 self.assertIsNone(items[1])
-                self.assertEqual(items[2], "4:5:6:5:0.0:0")
+                self.assertEqual(items[2], "4:5:6:0:0.0:0")
             finally:
                 store.close()
 

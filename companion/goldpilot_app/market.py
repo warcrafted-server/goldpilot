@@ -9,6 +9,9 @@ from pathlib import Path
 from . import __version__
 
 
+MIN_D7_DAYS = 3
+
+
 class MarketError(Exception):
     pass
 
@@ -71,7 +74,8 @@ def write_market(game, config, store, generated):
             for key, minimum, p50, quantity in rows:
                 rate, cover = rates.get(key, (0, 0))
                 daily = medians.get(key, [])
-                d7 = int(statistics.median(daily)) if daily else 0
+                # Con menos días la mediana es casi el precio de hoy y no sirve para comparar.
+                d7 = int(statistics.median(daily)) if len(daily) >= MIN_D7_DAYS else 0
                 items[key] = f"{minimum}:{p50}:{quantity}:{d7}:{rate:.1f}:{round(cover)}"
         if items:
             houses[faction] = (timestamp, items)
