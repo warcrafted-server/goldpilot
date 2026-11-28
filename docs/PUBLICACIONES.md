@@ -49,6 +49,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.30.0 | 542a58e | Ruta de recolección compacta (probar en juego antes: puede salir demasiado corta) | no | no |
 | 0.30.1 | 6c6e9b7 | Interfaz más fluida con los datos del programa | no | no |
 | 0.31.0 | 08d21a6 | Terreno recorrido: rutas por lo ya pisado y camino en el mapa | no | no |
+| 0.32.0 | a110320 | Ahora: vender ya o esperar (requiere el programa local 0.5.0) | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
