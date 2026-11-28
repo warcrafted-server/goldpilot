@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.37.0] - 2026-11-28
+
+### Añadido
+- Gangas y Mi lista comprueban en la subasta el precio de cada fila visible y lo actualizan cada pocos segundos; las gangas que dejan de serlo desaparecen.
+
 ## [0.36.1] - 2026-11-28
 
 ### Corregido

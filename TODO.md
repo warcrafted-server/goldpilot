@@ -2,6 +2,8 @@
 
 ## Alta
 
+- [ ] Probar en juego el precio en vivo de Gangas y Mi lista
+
 - [ ] Averiguar de dónde salió la referencia de 40 cobres «observado» para la «Gran maza de madera de abedul de poder» (se vende a más de 9 platas): tras vender equipo, mirar `GoldPilotDB.diag.venta` (id, clave, enlace, referencia). Revisar también la referencia del tooltip y de Ahora para equipo con sufijo.
 - [ ] Probar en juego 0.36.1: el asistente de venta lee el mínimo de otros con equipo de sufijo y no sugiere precio sin él.
 - [ ] Programa local (`.agents/plans/goldpilot-app/`): antes de distribuirlo, revisar las condiciones de uso de la API de Blizzard y empaquetarlo.

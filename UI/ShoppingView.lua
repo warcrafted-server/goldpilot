@@ -22,7 +22,15 @@ function View.render(panel, y, openItem)
     local db, house = GoldPilotDB or {}, addon.AuctionHouse.houseKey()
     local entries = addon.Shopping.list(db)
     local now = time()
-    for _, entry in ipairs(entries) do entry.result = addon.Shopping.check(db, house, entry, now) end
+    for _, entry in ipairs(entries) do
+        local live = addon.LiveCheck.get(entry.itemID, now)
+        entry.live = live
+        if live and live.min then
+            entry.result = { state = live.min <= entry.max and "buy" or "wait", price = live.min, source = "live", t = live.t }
+        elseif live and live.gone then
+            entry.result = { state = "wait", source = "live", gone = true, t = live.t }
+        else entry.result = addon.Shopping.check(db, house, entry, now) end
+    end
     table.sort(entries, function(a, b)
         local aBuy = a.result.state == "buy"
         local bBuy = b.result.state == "buy"
@@ -30,6 +38,8 @@ function View.render(panel, y, openItem)
         return a.itemID < b.itemID
     end)
     panel.shopping = panel.shopping or { rows = {} }
+    panel.shopping.liveIDs = {}
+    for index = 1, math.min(10, #entries) do panel.shopping.liveIDs[#panel.shopping.liveIDs + 1] = entries[index].itemID end
     -- Los widgets se reutilizan: se ocultan todos y solo se vuelve a mostrar lo que toca.
     View.hide(panel)
     local view = panel.shopping
@@ -65,7 +75,7 @@ function View.render(panel, y, openItem)
                 row.name:ClearAllPoints(); row.name:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, rowY)
                 row.name:SetText(addon.Widgets.truncate(name or ("#" .. entry.itemID), 22)); row.name:Show()
                 row.now:ClearAllPoints(); row.now:SetPoint("TOPRIGHT", panel, "TOPLEFT", 238, rowY)
-                row.now:SetText(result.state == "unknown" and addon.L.SHOP_NO_DATA or (money(result.price) .. (result.source == "app" and " *" or "")))
+                row.now:SetText(result.gone and addon.L.SHOP_NONE_NOW or result.state == "unknown" and addon.L.SHOP_NO_DATA or (money(result.price) .. (result.source == "app" and " *" or "")))
                 row.now:SetTextColor(unpack(result.state == "buy" and GREEN or result.state == "wait" and RED or GRAY)); row.now:Show()
                 row.max:ClearAllPoints(); row.max:SetPoint("TOPRIGHT", panel, "TOPLEFT", 316, rowY)
                 row.max:SetText(money(entry.max)); row.max:SetTextColor(unpack(GRAY)); row.max:Show()

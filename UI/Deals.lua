@@ -85,6 +85,8 @@ local function createPanel(parent)
     panel.hint:SetTextColor(unpack(GRAY))
     panel.appLegend = label(panel, WIDTH - 16)
     panel.appLegend:SetWordWrap(true); panel.appLegend:SetTextColor(unpack(GRAY))
+    panel.liveLegend = label(panel, WIDTH - 16)
+    panel.liveLegend:SetWordWrap(true); panel.liveLegend:SetTextColor(unpack(GRAY))
     panel.rotationLine = label(panel, ROTATION_WIDTH - 16, "LEFT")
     panel.itemActivityLine = label(panel, WIDTH - 16, "LEFT"); panel.itemActivityLine:SetTextColor(unpack(GRAY))
     panel.itemMarketLine = label(panel, WIDTH - 16, "LEFT"); panel.itemMarketLine:SetTextColor(unpack(GRAY))
@@ -160,7 +162,7 @@ local function compute(now)
         items = affordable
     end
     for _, item in ipairs(items) do if item.source == "app" then fresh = true; break end end
-    return addon.Deals.find(items, { now = now, small = addon.Settings.get("dealsSmall") }), latest, fresh
+    return addon.Deals.find(items, { now = now, small = addon.Settings.get("dealsSmall"), limit = 15 }), latest, fresh
 end
 
 local function itemName(id)
@@ -286,23 +288,47 @@ render = function()
             section.title:Hide(); for _, col in ipairs(section.columns) do col:Hide() end
             section.empty:Hide(); section.rotationColumn:Hide(); for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.rotation:Hide(); row.button:Hide() end
         end
-        panel.stale:Hide(); panel.hint:Hide(); panel.appLegend:Hide()
+        panel.stale:Hide(); panel.hint:Hide(); panel.appLegend:Hide(); panel.liveLegend:Hide()
         y = addon.ShoppingView.render(panel, y, openItem)
+        addon.LiveCheck.watch(panel.shopping and panel.shopping.liveIDs or {})
     else
         addon.ShoppingView.hide(panel)
     end
     if view ~= "list" and not DealsUI.fresh then
+        addon.LiveCheck.watch({})
         for _, section in pairs(panel.sections) do
             section.title:Hide(); for _, col in ipairs(section.columns) do col:Hide() end
             section.empty:Hide(); section.rotationColumn:Hide(); for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.rotation:Hide(); row.button:Hide() end
         end
         panel.stale:ClearAllPoints(); panel.stale:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
         panel.stale:SetText(addon.L.DEALS_STALE); panel.stale:Show(); y = y + 24
-        panel.hint:Hide(); panel.appLegend:Hide()
+        panel.hint:Hide(); panel.appLegend:Hide(); panel.liveLegend:Hide()
     elseif view ~= "list" then
         panel.stale:Hide()
+        local visibleIDs, unchecked = {}, false
+        local visibleLists = {}
         for _, kind in ipairs({ "resale", "vendor" }) do
-            local section, list = panel.sections[kind], rows[kind] or {}
+            local list = {}
+            for _, original in ipairs(rows[kind] or {}) do
+                local deal = {}
+                for key, value in pairs(original) do deal[key] = value end
+                local live = addon.LiveCheck.get(deal.itemID, now)
+                local check = live and live.min and addon.Deals.check(deal, live.min, live.next)
+                if not (live and (live.gone or (check and not check.good))) then
+                    if check and check.good then deal.min, deal.profit, deal.live = live.min, check.gain, true
+                    end
+                    list[#list + 1] = deal
+                end
+            end
+            for index = #list, 7, -1 do table.remove(list, index) end
+            for _, deal in ipairs(list) do
+                if not deal.live then unchecked = true end
+                visibleIDs[#visibleIDs + 1] = deal.itemID
+            end
+            visibleLists[kind] = list
+        end
+        for _, kind in ipairs({ "resale", "vendor" }) do
+            local section, list = panel.sections[kind], visibleLists[kind]
             section.title:SetText(kind == "resale" and addon.L.DEALS_SECTION_RESALE or addon.L.DEALS_SECTION_VENDOR)
             section.title:ClearAllPoints(); section.title:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y); section.title:Show(); y = y + 16
             for index, key in ipairs({ "price", "max", "profit" }) do
@@ -328,10 +354,11 @@ render = function()
                     if deal then
                         local name = itemName(deal.itemID)
                         local rowY = -y
-                        setPoint(widgets.name, 8, rowY); widgets.name:SetText(addon.Widgets.truncate(name or "...", 22)); widgets.name:SetTextColor(unpack(deal.source == "app" and { 0.55, 0.75, 1 } or PALE)); widgets.name:Show()
-                        setPoint(widgets.price, 160, rowY); widgets.price:SetText(money(deal.min, true)); widgets.price:SetTextColor(unpack(PALE)); widgets.price:Show()
-                        setPoint(widgets.max, 238, rowY); widgets.max:SetText(money(deal.maxPay)); widgets.max:SetTextColor(unpack(PALE)); widgets.max:Show()
-                        setPoint(widgets.profit, 316, rowY); widgets.profit:SetText(money(deal.profit)); widgets.profit:SetTextColor(unpack(kind == "resale" and GREEN or GOLD)); widgets.profit:Show()
+                        local color = deal.live and nil or GRAY
+                        setPoint(widgets.name, 8, rowY); widgets.name:SetText(addon.Widgets.truncate(name or "...", 22)); widgets.name:SetTextColor(unpack(color or (deal.source == "app" and { 0.55, 0.75, 1 } or PALE))); widgets.name:Show()
+                        setPoint(widgets.price, 160, rowY); widgets.price:SetText(money(deal.min, true)); widgets.price:SetTextColor(unpack(color or PALE)); widgets.price:Show()
+                        setPoint(widgets.max, 238, rowY); widgets.max:SetText(money(deal.maxPay)); widgets.max:SetTextColor(unpack(color or PALE)); widgets.max:Show()
+                        setPoint(widgets.profit, 316, rowY); widgets.profit:SetText(money(deal.profit)); widgets.profit:SetTextColor(unpack(color or (kind == "resale" and GREEN or GOLD))); widgets.profit:Show()
                         if rotationAvailable then
                             local market = addon.Market.get(houseKey, deal.itemID)
                             local state = market and market.t and now - market.t <= addon.Valuation.maxAge
@@ -340,7 +367,7 @@ render = function()
                                 low = addon.L.DEALS_ROTATION_LOW, none = addon.L.DEALS_ROTATION_NONE, unknown = addon.L.DEALS_ROTATION_UNKNOWN }
                             local colors = { high = GREEN, medium = GOLD, low = RED, none = RED, unknown = GRAY }
                             widgets.rotation:ClearAllPoints(); setPoint(widgets.rotation, 396, rowY)
-                            widgets.rotation:SetText(texts[state]); widgets.rotation:SetTextColor(unpack(colors[state])); widgets.rotation:Show()
+                            widgets.rotation:SetText(texts[state]); widgets.rotation:SetTextColor(unpack(deal.live and colors[state] or GRAY)); widgets.rotation:Show()
                         else widgets.rotation:Hide() end
                         widgets.button:ClearAllPoints(); widgets.button:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, rowY + 2); widgets.button:SetSize(panel:GetWidth() - 8, ROW_HEIGHT)
                         widgets.button:SetScript("OnClick", function() addon.Timer.cancelAll(OPEN_OWNER); DealsUI.opened, DealsUI.live = nil, nil; openItem(deal, 0) end); widgets.button:Show()
@@ -352,9 +379,13 @@ render = function()
         end
         panel.hint:ClearAllPoints(); panel.hint:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
         -- Con un objeto abierto el recuadro ya es alto: la nota deja sitio al formulario de la lista.
-        if DealsUI.activeItem then panel.hint:Hide(); panel.appLegend:Hide()
+        if DealsUI.activeItem then panel.hint:Hide(); panel.appLegend:Hide(); panel.liveLegend:Hide()
         else
             panel.hint:SetText(addon.L.DEALS_HINT); panel.hint:Show(); y = y + 32
+            if unchecked then
+                panel.liveLegend:ClearAllPoints(); panel.liveLegend:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
+                panel.liveLegend:SetText(addon.L.DEALS_UNCHECKED); panel.liveLegend:Show(); y = y + 28
+            else panel.liveLegend:Hide() end
             local hasApp = false
             for _, kind in ipairs({ "resale", "vendor" }) do
                 for _, deal in ipairs(rows[kind] or {}) do if deal.source == "app" then hasApp = true end end
@@ -365,6 +396,7 @@ render = function()
                 panel.appLegend:Show(); y = y + 28
             else panel.appLegend:Hide() end
         end
+        addon.LiveCheck.watch(visibleIDs)
     end
     local active = DealsUI.activeItem
     if not active or not rotationAvailable then panel.rotationLine:Hide() end
@@ -468,15 +500,19 @@ function DealsUI:saveEditor()
     editor.dirty = false; self:refresh(); return true
 end
 
-local function alertShopping()
+local function alertShopping(liveItemID)
     DealsUI.alerted = DealsUI.alerted or {}
     DealsUI.alertCount = DealsUI.alertCount or 0
     local now = time()
     for _, entry in ipairs(addon.Shopping.list(GoldPilotDB or {})) do
         if DealsUI.alertCount >= 5 then break end
         if not DealsUI.alerted[entry.itemID] then
-            local result = addon.Shopping.check(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), entry, now)
-            if result.state == "buy" then
+            local live = liveItemID == entry.itemID and addon.LiveCheck.get(entry.itemID, now)
+            local result
+            if live then
+                if live.min then result = { state = live.min <= entry.max and "buy" or "wait", price = live.min, source = "live", t = live.t } end
+            else result = addon.Shopping.check(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), entry, now) end
+            if result and result.state == "buy" then
                 local name = itemName(entry.itemID) or ("#" .. entry.itemID)
                 local message
                 if result.source == "app" then
@@ -510,31 +546,14 @@ local function recalculate()
     render()
 end
 
-local function liveResults(itemID, isCommodity, itemKey)
-    local listings = {}
-    if isCommodity then
-        local count = math.min(MAX_REQUESTS, tonumber(api("C_AuctionHouse.GetNumCommoditySearchResults", itemID)) or 0)
-        for i = 1, count do
-            local info = api("C_AuctionHouse.GetCommoditySearchResultInfo", itemID, i)
-            if type(info) == "table" then listings[#listings + 1] = { price = info.unitPrice, qty = info.quantity, own = info.numOwnerItems } end
-        end
-    else
-        local count = math.min(MAX_REQUESTS, tonumber(api("C_AuctionHouse.GetNumItemSearchResults", itemKey)) or 0)
-        for i = 1, count do
-            local info = api("C_AuctionHouse.GetItemSearchResultInfo", itemKey, i)
-            if type(info) == "table" then listings[#listings + 1] = { price = info.buyoutAmount, qty = info.quantity, own = info.containsOwnerItem } end
-        end
-    end
-    return addon.Deals.market(listings, isCommodity)
-end
-
 local function updateLive(eventID, eventKey, isCommodity)
     local incoming = type(eventID) == "table" and eventID.itemID or eventID
     if incoming == nil and type(eventKey) == "table" then incoming = eventKey.itemID end
     local auction = _G and _G.AuctionHouseFrame
-    if tonumber(incoming) and (shown(auction and auction.CommoditiesBuyFrame) or shown(auction and auction.ItemBuyFrame)) then
+    if tonumber(incoming) and not ((addon.LiveCheck.pending == tonumber(incoming) or addon.LiveCheck.completed == tonumber(incoming)) and not DealsUI.opened)
+        and (shown(auction and auction.CommoditiesBuyFrame) or shown(auction and auction.ItemBuyFrame)) then
         DealsUI.activeItem, DealsUI.activeWasVisible = tonumber(incoming), true
-        local current = liveResults(tonumber(incoming), isCommodity, eventKey)
+        local current = addon.LiveCheck.read(tonumber(incoming), isCommodity, eventKey)
         DealsUI.activePriceItem, DealsUI.currentPrice = tonumber(incoming), current
         render()
     end
@@ -543,7 +562,7 @@ local function updateLive(eventID, eventKey, isCommodity)
     local eventItemID = type(eventID) == "table" and eventID.itemID or eventID
     if eventItemID == nil and type(eventKey) == "table" then eventItemID = eventKey.itemID end
     if tonumber(eventItemID) ~= tonumber(opened.itemID) then return end
-    local current, nextPrice = liveResults(opened.itemID, isCommodity, opened.key)
+    local current, nextPrice = addon.LiveCheck.read(opened.itemID, isCommodity, opened.key)
     local name = itemName(opened.itemID) or "..."
     if current then
         local result = addon.Deals.check(opened.deal, current, nextPrice)
@@ -594,6 +613,7 @@ function DealsUI:hide()
     if inCombat() then return false end
     addon.Timer.cancelAll(self.owner); addon.Timer.cancelAll(OPEN_OWNER); self.timer = nil; self.active = false
     self.opened, self.live, self.activeItem, self.activeWasVisible, self.alerted = nil, nil, nil, nil, nil
+    addon.LiveCheck.watch({})
     if self.frame then self.frame:Hide() end
     return true
 end
@@ -611,6 +631,10 @@ addon.Modules:register("deals", { onEnable = function()
         alertShopping()
         DealsUI.cacheTime = 0
         if DealsUI.active then recalculate() end
+    end)
+    addon.Events:subscribe("deals", "GOLDPILOT_LIVE_PRICE", function(id)
+        if DealsUI.active then render() end
+        alertShopping(tonumber(id))
     end)
     addon.Events:subscribe("deals", "ITEM_DATA_LOAD_RESULT", function(id)
         if not DealsUI.active then return end

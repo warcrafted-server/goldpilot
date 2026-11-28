@@ -207,9 +207,9 @@ return {
             addon.DealsUI.cacheTime = 0; addon.DealsUI:refresh()
             local panel = addon.DealsUI.frame
             assert(#addon.DealsUI.results.resale == 1 and addon.DealsUI.results.resale[1].itemID == 42)
-            assert(panel.sections.resale.rows[1].name.color[1] == 0.55
-                and panel.sections.resale.rows[1].name.color[2] == 0.75
-                and panel.sections.resale.rows[1].name.color[3] == 1)
+            assert(panel.sections.resale.rows[1].name.color[1] == 0.65
+                and panel.sections.resale.rows[1].name.color[2] == 0.65
+                and panel.sections.resale.rows[1].name.color[3] == 0.65)
             assert(not panel.appLegend.hidden and panel.appLegend:GetText() ==
                 string.format(addon.L.DEALS_APP_LEGEND, addon.Theme.age(now - now)))
             assert(requests == 0)

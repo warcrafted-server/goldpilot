@@ -23,6 +23,8 @@ return {
         C_AuctionHouse = {
             MakeItemKey = function(id) return { itemID = id } end,
             GetItemKeyInfo = function(key) return { itemName = "Item " .. key.itemID, isCommodity = true } end,
+            GetNumCommoditySearchResults = function() return 1 end,
+            GetCommoditySearchResultInfo = function() return { unitPrice = 12000, quantity = 1 } end,
             PlaceBid = function() bought = bought + 1 end,
             StartCommoditiesPurchase = function() bought = bought + 1 end,
             ConfirmCommoditiesPurchase = function() bought = bought + 1 end,

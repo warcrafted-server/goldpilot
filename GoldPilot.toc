@@ -2,7 +2,7 @@
 ## Title: GoldPilot Forever
 ## Notes: Asesoría económica y de subastas para WoW Forever.
 ## Author: WarCrafted
-## Version: 0.36.1
+## Version: 0.37.0
 ## X-Curse-Project-ID: 1827348
 ## IconTexture: Interface/AddOns/GoldPilot/Media/Icon
 ## SavedVariables: GoldPilotDB
@@ -50,6 +50,7 @@ State/RoutePlan.lua
 State/RouteFollow.lua
 State/Trail.lua
 State/AuctionHouse.lua
+State/LiveCheck.lua
 State/FullScan.lua
 UI/Theme.lua
 UI/Widgets.lua

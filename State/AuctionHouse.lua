@@ -47,6 +47,7 @@ end
 
 AuctionHouse.houseKey = houseKey
 function AuctionHouse:isOpen() return isOpen end
+function AuctionHouse:busy() return busy() end
 
 local function validItem(itemID)
     itemID = addon.ItemKey.itemID(itemID)
@@ -232,7 +233,7 @@ function AuctionHouse:_pump()
         end
         return
     end
-    if busy() then
+    if busy() or (addon.LiveCheck and addon.LiveCheck:due()) then
         if not retryScheduled then
             retryScheduled = true
             addon.Timer.after(1, function() retryScheduled = false; AuctionHouse:_pump() end, "ah-pump")
