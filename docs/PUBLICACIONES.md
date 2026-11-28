@@ -52,6 +52,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.32.0 | a110320 | Ahora: vender ya o esperar (requiere el programa local 0.5.0) | no | no |
 | 0.33.0 | 0a9c169 | Gangas sin escanear (requiere el programa local 0.5.0) | no | no |
 | 0.34.0 | 8fb18ba | Mi lista con los precios de la aplicación (requiere el programa local) | no | no |
+| 0.35.0 | cf8a1e1 | Diagnóstico de recetas (/gpilot diag recetas) | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
