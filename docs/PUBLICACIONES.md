@@ -54,6 +54,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.34.0 | 8fb18ba | Mi lista con los precios de la aplicación (requiere el programa local) | no | no |
 | 0.35.0 | cf8a1e1 | Diagnóstico de recetas (/gpilot diag recetas) | no | no |
 | 0.36.0 | d020fb6 | Cita de la API de Blizzard y caducidad a 30 días (publicar junto a las que requieren el programa) | no | no |
+| 0.36.1 | 062312c | URGENTE: asistente de venta sugería precios muy bajos con equipo de sufijo | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
