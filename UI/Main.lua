@@ -81,11 +81,24 @@ local function buildWindow()
                 box:SetChecked(addon.Settings.get(key) == true)
             end
             if page.marketAge then
-                local house = addon.Market.house(addon.AuctionHouse.houseKey())
+                local houseKey = addon.AuctionHouse.houseKey()
+                local house = addon.Market.house(houseKey)
                 local enabled = addon.Settings.get("appPrices") ~= false
                 if not enabled then page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.SETTING_APP_PRICES_DISABLED)
                 elseif house then page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.Theme.age(math.max(0, time() - house.t)))
-                else page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.SETTING_APP_PRICES_NONE) end
+                else
+                    local expired = false
+                    local ok, data = pcall(function() return _G.GoldPilotMarket end)
+                    if ok and type(data) == "table" then
+                        local valid, houseData = pcall(function() return data.houses[houseKey] end)
+                        if valid and type(houseData) == "table" then
+                            local readTime, timestamp = pcall(function() return tonumber(houseData.t) end)
+                            local timeOk, now = addon.Compat.call("time")
+                            expired = readTime and timestamp and timeOk and tonumber(now) and tonumber(now) - timestamp > addon.Market.maxAge
+                        end
+                    end
+                    page.marketAge:SetText(addon.L.MARKET_PRICES_LABEL .. ": " .. (expired and addon.L.MARKET_EXPIRED or addon.L.SETTING_APP_PRICES_NONE))
+                end
                 if house and enabled then page.marketReload:Show() else page.marketReload:Hide() end
             end
         end
@@ -119,11 +132,16 @@ local function buildWindow()
                         page.marketAge = page.marketAge or panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                         page.marketAge:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y - 4)
                         page.marketAge:SetWidth(320); page.marketAge:SetJustifyH("LEFT")
+                        page.marketSource = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                        page.marketSource:SetPoint("TOPLEFT", page.marketAge, "BOTTOMLEFT", 0, -6)
+                        page.marketSource:SetWidth(320); page.marketSource:SetJustifyH("LEFT")
+                        page.marketSource:SetText(addon.L.SETTING_APP_PRICES_SOURCE)
+                        page.marketSource:SetTextColor(0.65, 0.65, 0.65)
                         page.marketReload = page.marketReload or addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
-                        page.marketReload:SetSize(160, 24); page.marketReload:SetPoint("TOPLEFT", page.marketAge, "BOTTOMLEFT", 0, -4)
+                        page.marketReload:SetSize(160, 24); page.marketReload:SetPoint("TOPLEFT", page.marketSource, "BOTTOMLEFT", 0, -4)
                         page.marketReload:SetText(addon.L.MARKET_RELOAD)
                         page.marketReload:SetScript("OnClick", function() addon.Market.reload() end)
-                        y = y - 54
+                        y = y - 94
                     end
                     y = y - 16
                 end

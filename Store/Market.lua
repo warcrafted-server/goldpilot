@@ -3,6 +3,7 @@ local _, addon = ...
 local Market = {}
 addon.Market = Market
 Market.staleAfter = 10800
+Market.maxAge = 2592000
 
 local function read(root, key)
     local ok, value = pcall(function() return root[key] end)
@@ -26,6 +27,8 @@ function Market.house(houseKey)
     if type(house) ~= "table" then return nil end
     local t = tonumber(read(house, "t"))
     if not t then return nil end
+    local ok, now = addon.Compat.call("time")
+    if ok and tonumber(now) and tonumber(now) - t > Market.maxAge then return nil end
     return { t = t, items = read(house, "items") }
 end
 

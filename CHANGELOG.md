@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.36.0] - 2026-11-28
+
+### Añadido
+- Ajustes cita a Blizzard como fuente de los precios de la aplicación.
+
+### Cambiado
+- Los precios de la aplicación se dejan de usar a los 30 días y los textos nombran la API de Blizzard.
+
 ## [0.35.0] - 2026-11-28
 
 ### Añadido

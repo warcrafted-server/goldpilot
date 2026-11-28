@@ -197,7 +197,7 @@ return {
                 mock.items[25] = vendor and { sell = 7, class = 7 } or { class = 7 }
                 local frame = tooltip()
                 addon.Tooltip:add(frame, { id = 25 })
-                assert(find(frame.lines, "Median: 0g 1s 20c") and find(frame.lines, "from app"))
+                assert(find(frame.lines, "Median: 0g 1s 20c") and find(frame.lines, addon.L.SELL_CONF_EXT))
                 assert(not find(frame.lines, "Last seen") and not find(frame.lines, "no auction"))
                 IsShiftKeyDown = function() return true end
                 local expanded = tooltip()
@@ -216,11 +216,11 @@ return {
             GoldPilotDB = { prices = { Horde = { [25] = { last = { t = 1, min = 80, p50 = 100, qty = 1 } } } } }
             local old = tooltip()
             addon.Tooltip:add(old, { id = 25 })
-            assert(find(old.lines, "Median: 0g 1s 20c") and find(old.lines, "from app") and find(old.lines, "Last seen"))
+            assert(find(old.lines, "Median: 0g 1s 20c") and find(old.lines, addon.L.SELL_CONF_EXT) and find(old.lines, "Last seen"))
             GoldPilotDB.prices.Horde[25].last = { t = 299990, min = 80, p50 = 200, qty = 1 }
             local recent = tooltip()
             addon.Tooltip:add(recent, { id = 25 })
-            assert(find(recent.lines, "Median: 0g 2s 0c") and not find(recent.lines, "from app"))
+            assert(find(recent.lines, "Median: 0g 2s 0c") and not find(recent.lines, addon.L.SELL_CONF_EXT))
         end)
     end,
     ["tooltip atenúa precio antiguo de la aplicación y appPrices false conserva ausencia de datos"] = function(addon, mock)
@@ -232,7 +232,7 @@ return {
             GoldPilotDB = nil
             local old = tooltip()
             addon.Tooltip:add(old, { id = 25 })
-            assert(find(old.lines, "old data") and find(old.lines, "from app"))
+            assert(find(old.lines, "old data") and find(old.lines, addon.L.SELL_CONF_EXT))
             GoldPilotDB = { settings = { appPrices = false } }
             local disabled = tooltip()
             addon.Tooltip:add(disabled, { id = 25 })

@@ -35,6 +35,26 @@ return {
         end)
         withMarket(nil, function() assert(addon.Market.house("Alliance") == nil) end)
     end,
+    ["market filtra fotos caducadas y conserva fotos recientes"] = function(addon)
+        local oldMarket, oldTime = _G.GoldPilotMarket, _G.time
+        local ok, err = pcall(function()
+            local now = 4000000
+            _G.time = function() return now end
+            _G.GoldPilotMarket = { format = 1, houses = { Alliance = { t = now - addon.Market.maxAge - 1,
+                items = { [42] = "1:10:5:4:3.5:9" } } } }
+            assert(addon.Market.house("Alliance") == nil)
+            assert(addon.Market.get("Alliance", 42) == nil)
+            _G.GoldPilotMarket.houses.Alliance.t = now - 29 * 86400
+            assert(addon.Market.house("Alliance") ~= nil)
+            assert(addon.Market.get("Alliance", 42) ~= nil)
+            _G.time = nil
+            assert(addon.Market.house("Alliance") ~= nil)
+            _G.time = function() error("time unavailable") end
+            assert(addon.Market.house("Alliance") ~= nil)
+        end)
+        _G.GoldPilotMarket, _G.time = oldMarket, oldTime
+        if not ok then error(err) end
+    end,
     ["market respeta appPrices y status informa aunque este apagado"] = function(addon)
         GoldPilotDB = { settings = { appPrices = false } }
         withMarket({ format = 1, generated = 1, houses = { Alliance = { t = 2, items = { [1] = "1:2:3:4:5:6" } } } }, function()

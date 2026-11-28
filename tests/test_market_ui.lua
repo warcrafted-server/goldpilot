@@ -47,6 +47,10 @@ return {
             local page = addon.Main.pages.settings
             assert(page.marketAge and page.marketReload and not page.marketReload.hidden)
             assert(page.marketAge.value:find(addon.L.MARKET_PRICES_LABEL, 1, true))
+            assert(page.marketSource and page.marketSource.value == addon.L.SETTING_APP_PRICES_SOURCE)
+            GoldPilotMarket.houses.Alliance.t = time() - 31 * 86400
+            addon.Main.selectTab("settings")
+            assert(page.marketAge.value == addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.MARKET_EXPIRED)
             local reloads = 0
             withGlobals({ C_UI = { Reload = function() reloads = reloads + 1 end } }, { "C_UI" }, function()
                 page.marketReload.scripts.OnClick()
@@ -54,6 +58,7 @@ return {
             end)
             GoldPilotMarket = nil; addon.Main.selectTab("settings")
             assert(page.marketReload.hidden)
+            assert(page.marketAge.value == addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.SETTING_APP_PRICES_NONE)
             GoldPilotMarket = { format = 1, houses = { Alliance = { t = time(), items = {} } } }
             addon.Main.selectTab("now")
             assert(addon.NowUI.marketWarning.hidden)
