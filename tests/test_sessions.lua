@@ -257,6 +257,8 @@ return {
     end,
     ["Loot comprueba la caducidad con un único temporizador que se detiene al cerrar"] = function(addon, mock)
         setupLoot(addon, mock)
+        -- Sin el registro de terreno: se cuenta solo el temporizador de caducidad.
+        GoldPilotDB.settings.trail = false
         mock.loot = { itemSlot("Creature-0-1-2-3-779", 1, 100) }
         mock.fire("LOOT_READY")
         assert(GoldPilotCharDB.session and #mock.timers == 1)

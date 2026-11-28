@@ -318,6 +318,7 @@ addon.LocaleRegister("enUS", {
     HUD_OFF = "Session panel hidden. Bring it back with /gpilot hud.",
     SETTING_HUD = "Show the gathering session panel",
     SETTING_WAYPOINT = "Mark the next stop in TomTom",
+    SETTING_TRAIL = "Remember where I walk (routes)",
     SETTING_PRICES = "Prices",
     SETTING_APP_PRICES = "Use prices from the desktop app",
     ROUTE_WAYPOINT = "GoldPilot: stop %d",

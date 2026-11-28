@@ -190,6 +190,7 @@ function RouteFollow:start(plan)
     self.plan = plan
     self.visit = nil
     self.records = {}
+    if addon.TrailRecorder then addon.TrailRecorder:wake() end
     self.generation = (self.generation or 0) + 1
     self.waypointPending = false
     self.aspect = 1

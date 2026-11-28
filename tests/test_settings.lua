@@ -61,7 +61,7 @@ return {
         assert(fields[1].key == "tooltipFields.vendor" and fields[4].key == "tooltipFields.advice")
         local prices = addon.Settings.list("prices")
         assert(#prices == 1 and prices[1].key == "appPrices" and prices[1].default == true)
-        assert(#addon.Settings.list("gathering") == 3)
+        assert(#addon.Settings.list("gathering") == 4)
     end,
     ["/gpilot set lista, cambia y avisa de las claves o valores incorrectos"] = function(addon, mock)
         SlashCmdList.GOLDPILOT("set fullScan off")

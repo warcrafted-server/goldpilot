@@ -173,6 +173,7 @@ local function readLoot()
     }, current)
     schedule()
     if type(Loot.onLoot) == "function" then pcall(Loot.onLoot, GoldPilotCharDB.session) end
+    if addon.TrailRecorder then addon.TrailRecorder:wake() end
 end
 
 addon.Modules:register("loot", {

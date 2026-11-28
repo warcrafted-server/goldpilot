@@ -185,6 +185,13 @@ Settings.define{
 }
 
 Settings.define{
+    key = "trail", type = "toggle", default = true, section = "gathering", label = "SETTING_TRAIL", order = 4,
+    apply = function()
+        if addon.TrailRecorder then addon.TrailRecorder:wake() end
+    end,
+}
+
+Settings.define{
     key = "tooltipFields.vendor", type = "toggle", default = true, section = "fields", label = "SETTING_FIELD_VENDOR", order = 1,
 }
 

@@ -9,7 +9,8 @@ local function setup(addon, mock, x, y)
     UnitOnTaxi = function() return false end
     UnitIsDeadOrGhost = function() return false end
     TomTom = nil
-    GoldPilotDB, GoldPilotCharDB = {}, {}
+    -- Sin el registro de terreno: estas pruebas cuentan el temporizador del seguimiento.
+    GoldPilotDB, GoldPilotCharDB = { settings = { trail = false } }, {}
     return mock
 end
 
