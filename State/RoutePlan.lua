@@ -100,9 +100,20 @@ function RoutePlan.compute(mapID, kind)
             return addon.Visits.factor(db, mapID, kind, x, y)
         end,
     })
-    local route = addon.Routes.build(points, { aspect = aspect, width = width })
+    local walked = addon.Trail.walked(db, mapID)
+    local route = addon.Routes.build(points, { aspect = aspect, width = width, walked = walked })
     local yards
-    if route and route.length and width then yards = math.floor(route.length * width + 0.5) end
+    if route and walked then
+        route.legs = addon.TrailPath.legs(route.stops, walked,
+            { width = width, height = width and width / aspect })
+        if width then
+            yards = 0
+            for _, leg in ipairs(route.legs) do yards = yards + leg.yards end
+            yards = math.floor(yards + 0.5)
+        end
+    elseif route and route.length and width then
+        yards = math.floor(route.length * width + 0.5)
+    end
     return { mapID = mapID, kind = kind, route = route, stats = stats, skills = skills, yards = yards, at = at }
 end
 

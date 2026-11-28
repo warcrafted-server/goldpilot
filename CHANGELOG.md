@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.31.0] - 2026-11-28
+
+### Añadido
+- GoldPilot recuerda por dónde pasas al recolectar o seguir una ruta; las rutas prefieren ese terreno, dibujan el camino y marcan en rojo lo que no has pisado. Hace falta usarlo un tiempo y se puede apagar en Ajustes > Recordar por dónde paso.
+
 ## [0.30.1] - 2026-11-28
 
 ### Corregido

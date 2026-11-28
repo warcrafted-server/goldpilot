@@ -255,6 +255,7 @@ function Routes.build(points, opts)
     local speed = tonumber(opts.speed)
     if not speed or speed <= 0 then speed = defaults.speed end
     local height = width / aspect
+    local walked = type(opts.walked) == "table" and next(opts.walked) and opts.walked or nil
     for _, point in ipairs(list) do point.X, point.Y = point.x * width, point.y * height end
 
     local buckets, rows = {}, {}
@@ -289,6 +290,33 @@ function Routes.build(points, opts)
         local dx, dy = a.X - b.X, a.Y - b.Y
         return math.sqrt(dx * dx + dy * dy)
     end
+    local penalizedDistance = distance
+    if walked then
+        local cache = {}
+        penalizedDistance = function(a, b)
+            local first, second = a.routeIndex, b.routeIndex
+            if first > second then first, second = second, first end
+            local row = cache[first]
+            if not row then row = {}; cache[first] = row end
+            local cached = row[second]
+            if cached then return cached end
+            local actual = distance(a, b)
+            local steps = math.max(1, math.ceil(actual / (width / 100)))
+            local unknown = 0
+            for sample = 0, steps do
+                local t = sample / steps
+                local x = a.X + (b.X - a.X) * t
+                local y = a.Y + (b.Y - a.Y) * t
+                local col = math.min(99, math.max(0, math.floor(x / width * 100)))
+                local rowIndex = math.min(99, math.max(0, math.floor(y / height * 100)))
+                if not walked[rowIndex * 100 + col] then unknown = unknown + 1 end
+            end
+            cached = actual * (1 + 0.5 * unknown / (steps + 1))
+            row[second] = cached
+            return cached
+        end
+    end
+    for index, cell in ipairs(rows) do cell.routeIndex = index end
     local densityRadius2 = defaults.densityYards * defaults.densityYards
     local seeds = {}
     for i, cell in ipairs(rows) do
@@ -315,9 +343,9 @@ function Routes.build(points, opts)
         end
     end
 
-    local function measured(order)
+    local function measured(order, edgeDistance)
         local total = 0
-        for i = 1, #order do total = total + distance(rows[order[i]], rows[order[i % #order + 1]]) end
+        for i = 1, #order do total = total + edgeDistance(rows[order[i]], rows[order[i % #order + 1]]) end
         return total
     end
     local function twoOpt(order)
@@ -329,8 +357,8 @@ function Routes.build(points, opts)
                     if not (i == 1 and j == count) then
                         local prev, first = rows[order[(i - 2) % count + 1]], rows[order[i]]
                         local last, following = rows[order[j]], rows[order[j % count + 1]]
-                        local change = distance(prev, last) + distance(first, following)
-                            - distance(prev, first) - distance(last, following)
+                        local change = penalizedDistance(prev, last) + penalizedDistance(first, following)
+                            - penalizedDistance(prev, first) - penalizedDistance(last, following)
                         if change < bestDelta then bestDelta, bestI, bestJ = change, i, j end
                     end
                 end
@@ -355,7 +383,8 @@ function Routes.build(points, opts)
                         for position = 1, #order + 1 do
                             local previous = rows[order[(position - 2) % #order + 1]]
                             local following = rows[order[(position - 1) % #order + 1]]
-                            local delta = distance(previous, cell) + distance(cell, following) - distance(previous, following)
+                            local delta = penalizedDistance(previous, cell) + penalizedDistance(cell, following)
+                                - penalizedDistance(previous, following)
                             if not bestDelta or delta < bestDelta - 1e-12 then bestDelta, bestPosition = delta, position end
                         end
                     end
@@ -393,7 +422,8 @@ function Routes.build(points, opts)
         end
         if #order >= 3 then
             twoOpt(order)
-            length = measured(order)
+            length = measured(order, distance)
+            local choiceLength = measured(order, penalizedDistance)
             local covered, coveredWeight, coveredCount = {}, 0, 0
             for _, index in ipairs(order) do
                 covered[index] = true
@@ -425,7 +455,8 @@ function Routes.build(points, opts)
                 end
             end
             local time = length / speed + defaults.gatherSeconds * nodeCount + extraTime
-            local score = coveredWeight / math.max(time, defaults.minSeconds)
+            local choiceTime = choiceLength / speed + defaults.gatherSeconds * nodeCount + extraTime
+            local score = coveredWeight / math.max(walked and choiceTime or time, defaults.minSeconds)
             if not bestRoute or score > bestRoute.score + 1e-12 then
                 local output = {}
                 for _, index in ipairs(order) do

@@ -72,6 +72,18 @@ local function addLine(lines, label, right, rightColor)
     lines[#lines + 1] = { text = label, right = right, color = SOFT, rightColor = rightColor }
 end
 
+local function routeTerrain(lines, route)
+    if not route or not route.legs then return false end
+    local unknown = 0
+    for _, leg in ipairs(route.legs) do if leg.unknown then unknown = unknown + 1 end end
+    if unknown > 0 then
+        addLine(lines, string.format(addon.L.ZONES_ROUTE_UNWALKED, unknown, #route.legs))
+    else
+        addLine(lines, addon.L.ZONES_ROUTE_WALKED)
+    end
+    return true
+end
+
 function ZonesUI:routeMatches()
     local plan = addon.RoutePlan and addon.RoutePlan.active
     if not plan or not plan.route then return false end
@@ -98,7 +110,9 @@ function ZonesUI:routeLines(lines, mapID)
             (plan.stats and plan.stats.seed) or 0))
         addLine(lines, string.format(L.ZONES_ROUTE_SKIP, (plan.stats and plan.stats.skill) or 0,
             (plan.stats and plan.stats.unpriced) or 0))
-        lines[#lines + 1] = { text = L.ZONES_ROUTE_NOTE, color = MUTED, size = 11, gap = 6 }
+        local hasLegs = routeTerrain(lines, plan.route)
+        lines[#lines + 1] = { text = hasLegs and L.ZONES_ROUTE_TRAIL_NOTE or L.ZONES_ROUTE_NOTE,
+            color = MUTED, size = 11, gap = 6 }
         if plan.skills and plan.skills.known == false then
             lines[#lines + 1] = { text = L.ZONES_NO_SKILL, color = SOFT, size = 11 }
         end
@@ -113,6 +127,9 @@ function ZonesUI:routeLines(lines, mapID)
             local duration = routeMinutes(last.route)
             if duration then addLine(lines, string.format(L.ZONES_ROUTE_MINUTES, duration)) end
             if last.yards then addLine(lines, string.format(L.ZONES_ROUTE_YARDS, last.yards)) end
+            if routeTerrain(lines, last.route) then
+                lines[#lines + 1] = { text = L.ZONES_ROUTE_TRAIL_NOTE, color = MUTED, size = 11, gap = 6 }
+            end
         else
             lines[#lines + 1] = { text = L.ZONES_NO_ROUTE, color = SOFT, size = 11 }
         end

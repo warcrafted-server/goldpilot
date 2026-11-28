@@ -181,24 +181,44 @@ function RouteMap:draw(plan, rect, width, height)
     local count = #stops
     local follow = addon.RouteFollow
     local nextIndex = follow and follow.plan == plan and tonumber(follow.next) or nil
-    for index = 1, count do
-        local from, pointTo = stops[index], stops[index % count + 1]
-        local fromX, fromY = minX + from.x * spanX, minY + from.y * spanY
-        local toX, toY = minX + pointTo.x * spanX, minY + pointTo.y * spanY
-        local line = lineAt(self, index)
-        if not line then break end
-        if line.SetColorTexture then pcall(line.SetColorTexture, line, 1, 0.82, 0.2, 0.85) end
+    local lineCount = 0
+    local function drawLine(x1, y1, x2, y2, walked)
+        lineCount = lineCount + 1
+        local line = lineAt(self, lineCount)
+        if not line then return false end
+        if line.SetColorTexture then
+            if walked == false then pcall(line.SetColorTexture, line, 1, 0.4, 0.2, 0.75)
+            else pcall(line.SetColorTexture, line, 1, 0.82, 0.2, 0.85) end
+        end
         if line.SetThickness then pcall(line.SetThickness, line, 3 / multiplier) end
         if line.SetStartPoint then
-            local ok, err = pcall(line.SetStartPoint, line, "TOPLEFT", frame, fromX * width, -fromY * height)
+            local ok, err = pcall(line.SetStartPoint, line, "TOPLEFT", frame, x1 * width, -y1 * height)
             if not ok then self.lastError = tostring(err) end
         end
         if line.SetEndPoint then
-            local ok, err = pcall(line.SetEndPoint, line, "TOPLEFT", frame, toX * width, -toY * height)
+            local ok, err = pcall(line.SetEndPoint, line, "TOPLEFT", frame, x2 * width, -y2 * height)
             if not ok then self.lastError = tostring(err) end
         end
         if line.Show then line:Show() end
-
+        return true
+    end
+    if plan.route.legs then
+        for _, leg in ipairs(plan.route.legs) do
+            for _, segment in ipairs(leg.segments or {}) do
+                if not drawLine(minX + segment.x1 * spanX, minY + segment.y1 * spanY,
+                    minX + segment.x2 * spanX, minY + segment.y2 * spanY, segment.walked) then break end
+            end
+        end
+    else
+        for index = 1, count do
+            local from, pointTo = stops[index], stops[index % count + 1]
+            if not drawLine(minX + from.x * spanX, minY + from.y * spanY,
+                minX + pointTo.x * spanX, minY + pointTo.y * spanY, true) then break end
+        end
+    end
+    for index = 1, count do
+        local from = stops[index]
+        local fromX, fromY = minX + from.x * spanX, minY + from.y * spanY
         local dot = dotAt(self, index)
         if dot then
             local marker = index == nextIndex
@@ -221,7 +241,8 @@ function RouteMap:draw(plan, rect, width, height)
             end
         end
     end
-    for index = count + 1, #self.lines do if self.lines[index].Hide then self.lines[index]:Hide() end end
+    for index = lineCount + 1, #self.lines do if self.lines[index].Hide then self.lines[index]:Hide() end end
+    self.drawnLineCount = lineCount
     for index = count + 1, #self.dots do if self.dots[index].Hide then self.dots[index]:Hide() end end
     for index = count + 1, #self.labels do if self.labels[index].Hide then self.labels[index]:Hide() end end
     return true
