@@ -105,6 +105,8 @@ addon.LocaleRegister("enUS", {
     SHOP_UPDATE = "Save price",
     SHOP_REMOVE = "Remove",
     SHOP_ALERT = "My list: %s is at %s (your price: %s).",
+    SHOP_APP_LEGEND = "* app price, from %s ago; opening it checks the real price.",
+    SHOP_ALERT_APP = "My list: %s was at %s %s ago according to the app (your price: %s).",
     DEALS_AGE = "Prices from %s",
     DEALS_SMALL = "Include small profits",
     DEALS_SECTION_RESALE = "Resale at auction",

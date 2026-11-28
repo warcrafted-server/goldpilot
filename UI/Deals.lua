@@ -475,10 +475,16 @@ local function alertShopping()
     for _, entry in ipairs(addon.Shopping.list(GoldPilotDB or {})) do
         if DealsUI.alertCount >= 5 then break end
         if not DealsUI.alerted[entry.itemID] then
-            local result = addon.Shopping.evaluate(entry, addon.Prices.get(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), entry.itemID), now)
+            local result = addon.Shopping.check(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), entry, now)
             if result.state == "buy" then
                 local name = itemName(entry.itemID) or ("#" .. entry.itemID)
-                addon.Log:info(string.format(addon.L.SHOP_ALERT, name, money(result.price, true), money(entry.max)))
+                local message
+                if result.source == "app" then
+                    message = string.format(addon.L.SHOP_ALERT_APP, name, money(result.price, true), addon.Theme.age(now - result.t), money(entry.max))
+                else
+                    message = string.format(addon.L.SHOP_ALERT, name, money(result.price, true), money(entry.max))
+                end
+                addon.Log:info(message)
                 DealsUI.alerted[entry.itemID] = true; DealsUI.alertCount = DealsUI.alertCount + 1
             end
         end

@@ -22,9 +22,10 @@ function View.render(panel, y, openItem)
     local db, house = GoldPilotDB or {}, addon.AuctionHouse.houseKey()
     local entries = addon.Shopping.list(db)
     local now = time()
+    for _, entry in ipairs(entries) do entry.result = addon.Shopping.check(db, house, entry, now) end
     table.sort(entries, function(a, b)
-        local aBuy = addon.Shopping.evaluate(a, addon.Prices.get(db, house, a.itemID), now).state == "buy"
-        local bBuy = addon.Shopping.evaluate(b, addon.Prices.get(db, house, b.itemID), now).state == "buy"
+        local aBuy = a.result.state == "buy"
+        local bBuy = b.result.state == "buy"
         if aBuy ~= bBuy then return aBuy end
         return a.itemID < b.itemID
     end)
@@ -59,13 +60,12 @@ function View.render(panel, y, openItem)
                     view.rows[index] = row
                 end
                 local name = addon.DealsUI.itemName(entry.itemID)
-                local price = addon.Prices.get(db, house, entry.itemID)
-                local result = addon.Shopping.evaluate(entry, price, time())
+                local result = entry.result
                 local rowY = -y
                 row.name:ClearAllPoints(); row.name:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, rowY)
                 row.name:SetText(addon.Widgets.truncate(name or ("#" .. entry.itemID), 22)); row.name:Show()
                 row.now:ClearAllPoints(); row.now:SetPoint("TOPRIGHT", panel, "TOPLEFT", 238, rowY)
-                row.now:SetText(result.state == "unknown" and addon.L.SHOP_NO_DATA or money(result.price))
+                row.now:SetText(result.state == "unknown" and addon.L.SHOP_NO_DATA or (money(result.price) .. (result.source == "app" and " *" or "")))
                 row.now:SetTextColor(unpack(result.state == "buy" and GREEN or result.state == "wait" and RED or GRAY)); row.now:Show()
                 row.max:ClearAllPoints(); row.max:SetPoint("TOPRIGHT", panel, "TOPLEFT", 316, rowY)
                 row.max:SetText(money(entry.max)); row.max:SetTextColor(unpack(GRAY)); row.max:Show()
@@ -83,6 +83,19 @@ function View.render(panel, y, openItem)
             view.more:ClearAllPoints(); view.more:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
             view.more:SetText(string.format(addon.L.SHOP_MORE, #entries - 10)); view.more:Show(); y = y + 18
         elseif view.more then view.more:Hide() end
+        local oldestApp
+        for index = 1, math.min(10, #entries) do
+            local result = entries[index].result
+            if result.source == "app" and result.state ~= "unknown" then
+                oldestApp = math.min(oldestApp or result.t, result.t)
+            end
+        end
+        if oldestApp then
+            view.appLegend = view.appLegend or label(panel, 380)
+            view.appLegend:ClearAllPoints(); view.appLegend:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
+            view.appLegend:SetText(string.format(addon.L.SHOP_APP_LEGEND, addon.Theme.age(now - oldestApp)))
+            view.appLegend:SetTextColor(unpack(GRAY)); view.appLegend:Show(); y = y + 16
+        elseif view.appLegend then view.appLegend:Hide() end
     end
     return y
 end
@@ -94,6 +107,7 @@ function View.hide(panel)
     if view.max then view.max:Hide() end
     if view.empty then view.empty:Hide() end
     if view.more then view.more:Hide() end
+    if view.appLegend then view.appLegend:Hide() end
     for _, row in ipairs(view.rows) do
         row.name:Hide(); row.now:Hide(); row.max:Hide(); row.button:Hide(); row.remove:Hide()
     end

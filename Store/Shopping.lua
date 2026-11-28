@@ -65,4 +65,24 @@ function Shopping.evaluate(entry, observation, now, maxAge)
     return { state = minimum <= amount and "buy" or "wait", price = minimum }
 end
 
+function Shopping.check(db, houseKey, entry, now)
+    local own = addon.Prices.get(db, houseKey, entry.itemID)
+    if own and tonumber(own.t) and tonumber(now) - tonumber(own.t) <= 3600 then
+        local result = Shopping.evaluate(entry, own, now)
+        result.source = "own"
+        result.t = own.t
+        return result
+    end
+    local market = addon.Market and addon.Market.get(houseKey, entry.itemID)
+    if market and tonumber(market.t) and tonumber(now) - tonumber(market.t) <= 7200 and tonumber(market.min) and tonumber(market.min) > 0 then
+        local result = Shopping.evaluate(entry, { min = market.min, t = market.t }, now, 7200)
+        result.source = "app"
+        result.t = market.t
+        return result
+    end
+    local result = Shopping.evaluate(entry, own, now)
+    result.source = "own"
+    return result
+end
+
 return Shopping
