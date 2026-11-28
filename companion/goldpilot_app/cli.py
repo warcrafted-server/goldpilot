@@ -16,7 +16,7 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import diff, houses, market, snapshot, summary
+from . import cuenta, diff, houses, market, snapshot, summary
 from .api import ApiClient, ApiError
 from .store import Store
 
@@ -271,7 +271,7 @@ def _detect(home, config, api, logger):
     if not missing:
         return {}, {}, False
     try:
-        addon_prices = houses.read_addon_prices(houses.find_saved_variables(config["game"]))
+        addon_prices = houses.read_addon_prices(cuenta.find_saved_variables(config["game"]))
         missing = [faction for faction in missing if addon_prices.get(faction)]
         if not missing:
             return {}, {}, False

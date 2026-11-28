@@ -53,6 +53,8 @@ El programa guarda poco a poco el nombre y los datos básicos de los objetos que
 
 Si una facción no tiene casa, `once` la busca comparando la subasta con los precios que el addon ha guardado. Una facción sin precios o sin una coincidencia clara se queda sin casa: se puede fijar con `casa`.
 
+El programa lee, sin modificarlos, los datos guardados del addon (libro de operaciones, sesiones, Mi lista, personajes y nombres) desde las SavedVariables del juego.
+
 ## Uso diario
 
 Ejecuta `python crear_accesos.py` para instalar en el escritorio los accesos **Iniciar GoldPilot**, **Parar GoldPilot** y **Estado de GoldPilot**. Usa `--quitar` para eliminarlos. Inicia GoldPilot antes de jugar y páralo al terminar. Los datos nuevos aparecen en el juego con `/reload` o con el botón «Actualizar precios». El programa no se instala como servicio ni arranca con Windows.

@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.8.0] - 2026-11-28
+
+### Añadido
+
+- El programa lee los datos guardados del addon (libro de operaciones, sesiones, Mi lista, personajes y nombres) sin modificarlos, para la futura interfaz.
+
 ## [0.7.0] - 2026-11-28
 
 ### Añadido
