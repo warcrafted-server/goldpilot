@@ -23,6 +23,16 @@ def escribir_nota(raiz, version):
 
 
 class NotasReleaseTests(unittest.TestCase):
+    def test_todas_las_notas_del_repositorio_son_validas(self):
+        # El CI de publicación falla si una nota no tiene título y las dos secciones.
+        carpeta = os.path.join(ROOT, "docs", "notas")
+        original, notas_release.ROOT = notas_release.ROOT, ROOT
+        self.addCleanup(setattr, notas_release, "ROOT", original)
+        for nombre in sorted(os.listdir(carpeta)):
+            if nombre.endswith(".md"):
+                with self.subTest(nota=nombre):
+                    notas_release.leer_nota(nombre[:-3])
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
