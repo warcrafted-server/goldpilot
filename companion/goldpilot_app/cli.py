@@ -8,6 +8,7 @@ from io import StringIO
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -161,6 +162,98 @@ def _write_snapshot(path, data):
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def _market_folder(config):
+    game = config.get("game")
+    if not isinstance(game, str) or not game:
+        return None
+    game_path = Path(game)
+    if not game_path.is_absolute():
+        return None
+    return game_path / "Interface" / "AddOns" / "GoldPilot_Market"
+
+
+def _expire(home, config, now):
+    cutoff = now - 30 * 86400
+    def log_error(message, error):
+        logger = logging.getLogger("goldpilot_app")
+        temporary = not logger.handlers
+        if temporary:
+            try:
+                logger = _logger(home)
+            except OSError:
+                return
+        logger.error("%s: %s", message, type(error).__name__)
+        if temporary:
+            _close(logger)
+
+    database = home / "goldpilot.sqlite"
+    if database.exists():
+        store = None
+        try:
+            store = Store(database)
+            store.purge(now)
+        except Exception as error:
+            log_error("caducidad de base de datos", error)
+        finally:
+            if store:
+                try:
+                    store.close()
+                except Exception as error:
+                    log_error("cierre de base de datos", error)
+    try:
+        for path in home.glob("ultima-*.json.gz"):
+            try:
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
+            except OSError as error:
+                log_error("caducidad de foto", error)
+    except OSError as error:
+        log_error("caducidad de fotos", error)
+    addon = _market_folder(config)
+    if addon is None:
+        return
+    market_lua = addon / "Market.lua"
+    try:
+        if market_lua.is_file() and market_lua.stat().st_mtime < cutoff:
+            market_lua.unlink()
+            (addon / "GoldPilot_Market.toc").unlink(missing_ok=True)
+            try:
+                addon.rmdir()
+            except OSError:
+                pass
+    except OSError as error:
+        log_error("caducidad del addon", error)
+
+
+def _delete_data(home, config, confirm):
+    paths = [home / "goldpilot.sqlite", *home.glob("ultima-*.json.gz"),
+             home / "deteccion.json", home / "registro.log"]
+    addon = _market_folder(config)
+    if addon is not None and addon.exists():
+        paths.append(addon)
+    paths = [path for path in paths if path.exists()]
+    if not confirm:
+        _print("Se borrarían: " + (", ".join(str(path) for path in paths) if paths else "nada"))
+        _print("Para hacerlo, añade --si.")
+        return 0
+    if is_running(home):
+        _print("Para antes el programa con `parar`.")
+        return 1
+    deleted = []
+    for path in paths:
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+            deleted.append(path)
+        except OSError as error:
+            logging.getLogger("goldpilot_app").error("borrado: %s", type(error).__name__)
+    _print("Borrado: " + (", ".join(str(path) for path in deleted) if deleted else "nada"))
+    _print("Se conservan api.env y config.json; bórralos a mano si ya no vas a usar el programa.")
+    return 0
 
 
 def _format_time(timestamp):
@@ -353,6 +446,7 @@ def _state(home, config):
     path = home / "goldpilot.sqlite"
     if not path.exists():
         _print("Sin base de datos todavía.")
+        _print("Datos de la casa de subastas: API de Blizzard Entertainment (se borran a los 30 días).")
         return 0
     store = Store(path)
     try:
@@ -372,6 +466,7 @@ def _state(home, config):
     finally:
         store.close()
     _print(f"Base de datos: {path.stat().st_size / (1024 * 1024):.2f} MB")
+    _print("Datos de la casa de subastas: API de Blizzard Entertainment (se borran a los 30 días).")
     return 0
 
 
@@ -439,6 +534,7 @@ def _watch(home, api_factory, clock, sleep, interval=600):
         while not signal.exists():
             try:
                 config = load_config(home)
+                _expire(home, config, clock())
                 with _once_lock(home) as acquired:
                     if acquired:
                         client_id, secret = load_credentials(home)
@@ -506,6 +602,10 @@ def _stop(home, sleep):
 
 def _dispatch(args, home, api_factory, launcher, sleep, clock):
     config = load_config(home)
+    if args.command != "parar":
+        _expire(home, config, clock())
+    if args.command == "borrar":
+        return _delete_data(home, config, args.si)
     if args.command == "estado":
         return _state(home, config)
     if args.command in ("iniciar", "parar"):
@@ -534,10 +634,12 @@ def _dispatch(args, home, api_factory, launcher, sleep, clock):
 def main(argv=None, api_factory=None, home=None, launcher=None, sleep=time.sleep, clock=time.time):
     parser = argparse.ArgumentParser(prog="goldpilot_app")
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("once", "iniciar", "parar", "estado", "casa", "vigilar"):
+    for command in ("once", "iniciar", "parar", "estado", "casa", "vigilar", "borrar"):
         sub = commands.add_parser(command)
         if command != "vigilar":
             sub.add_argument("--aviso", action="store_true", help="muestra el resultado en una ventana")
+        if command == "borrar":
+            sub.add_argument("--si", action="store_true", help="borra los datos locales")
         if command == "casa":
             sub.add_argument("faction", nargs="?", choices=FACTIONS)
             sub.add_argument("house_id", nargs="?")

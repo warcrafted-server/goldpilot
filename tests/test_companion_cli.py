@@ -279,6 +279,71 @@ class CliTests(unittest.TestCase):
             self.assertEqual(self.command("estado"), 0)
         self.assertIn("Programa en marcha.", self.output.getvalue())
 
+    def test_state_expires_old_files_but_keeps_recent_files_and_reports_source(self):
+        self.configure({"Alliance": 2})
+        addon = self.game / "Interface" / "AddOns" / "GoldPilot_Market"
+        addon.mkdir(parents=True)
+        market = addon / "Market.lua"
+        toc = addon / "GoldPilot_Market.toc"
+        market.write_text("-- old", encoding="utf-8")
+        toc.write_text("old", encoding="utf-8")
+        photo = self.home / "ultima-1-objetos.json.gz"
+        photo.write_bytes(b"photo")
+        now = cli.time.time()
+        for age in (31,):
+            old = now - age * 86400
+            os.utime(market, (old, old)); os.utime(photo, (old, old))
+        self.assertEqual(self.command("estado", clock=lambda: now), 0)
+        self.assertFalse(market.exists())
+        self.assertFalse(toc.exists())
+        self.assertFalse(photo.exists())
+        addon.mkdir(parents=True)
+        market.write_text("-- new", encoding="utf-8")
+        toc.write_text("new", encoding="utf-8")
+        photo.write_bytes(b"photo")
+        recent = now - 29 * 86400
+        for path in (market, toc, photo): os.utime(path, (recent, recent))
+        self.assertEqual(self.command("estado", clock=lambda: now), 0)
+        self.assertTrue(market.exists())
+        self.assertTrue(toc.exists())
+        self.assertTrue(photo.exists())
+        self.assertIn("Datos de la casa de subastas: API de Blizzard Entertainment", self.output.getvalue())
+
+    def test_delete_preview_confirm_running_and_missing_game_safety(self):
+        self.configure({"Alliance": 2})
+        addon = self.game / "Interface" / "AddOns" / "GoldPilot_Market"
+        addon.mkdir(parents=True)
+        for path in (self.home / "goldpilot.sqlite", self.home / "ultima-1-objetos.json.gz",
+                     self.home / "deteccion.json", self.home / "registro.log",
+                     self.home / "api.env", self.home / "config.json", addon / "Market.lua"):
+            path.touch()
+        names = ("goldpilot.sqlite", "ultima-1-objetos.json.gz", "deteccion.json", "registro.log")
+        self.assertEqual(self.command("borrar"), 0)
+        self.assertTrue(all((self.home / name).exists() for name in names))
+        self.assertIn("Se borrarían", self.output.getvalue())
+        with cli._watch_lock(self.home) as acquired:
+            self.assertTrue(acquired)
+            self.assertEqual(self.run_cli("borrar", "--si"), 1)
+        self.assertTrue((self.home / "goldpilot.sqlite").exists())
+        self.assertEqual(self.run_cli("borrar", "--si"), 0)
+        self.assertTrue(all((self.home / name).exists() for name in ("api.env", "config.json")))
+        self.assertTrue(all(not (self.home / name).exists() for name in names))
+        self.assertFalse(addon.exists())
+
+        original = Path.cwd()
+        temporary = tempfile.TemporaryDirectory(prefix="goldpilot-cwd-")
+        try:
+            cli.save_config(self.home, {"region": "eu", "houses": {}})
+            os.chdir(temporary.name)
+            unrelated = Path("Interface/AddOns/GoldPilot_Market")
+            unrelated.mkdir(parents=True)
+            (unrelated / "Market.lua").touch()
+            self.assertEqual(self.run_cli("borrar", "--si"), 0)
+            self.assertTrue((unrelated / "Market.lua").exists())
+        finally:
+            os.chdir(original)
+            temporary.cleanup()
+
     def test_start_launches_once_and_confirms(self):
         self.pythonw()
         held, calls = [], []

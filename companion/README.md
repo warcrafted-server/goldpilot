@@ -28,9 +28,11 @@ python -m goldpilot_app estado
 python -m goldpilot_app iniciar
 python -m goldpilot_app parar
 python -m goldpilot_app vigilar
+python -m goldpilot_app borrar
+python -m goldpilot_app borrar --si
 ```
 
-`once` consulta las casas configuradas y guarda las fotos nuevas. `casa` lista las candidatas, fija una casa o vuelve a la detección automática. `estado` indica si está en marcha y muestra las últimas fotos y las horas observadas sin conectarse a la red. `iniciar` y `parar` arrancan y detienen el programa en segundo plano; `vigilar` hace lo mismo en la propia consola (se sale con Ctrl+C). Añade `--aviso` a una orden (salvo `vigilar`) para mostrar su resultado en una ventana.
+`once` consulta las casas configuradas y guarda las fotos nuevas. `casa` lista las candidatas, fija una casa o vuelve a la detección automática. `estado` indica si está en marcha y muestra las últimas fotos y las horas observadas sin conectarse a la red. `iniciar` y `parar` arrancan y detienen el programa en segundo plano; `vigilar` hace lo mismo en la propia consola (se sale con Ctrl+C). `borrar` muestra qué datos eliminaría; añade `--si` para borrarlos (no elimina `api.env` ni `config.json`). Añade `--aviso` a una orden (salvo `vigilar`) para mostrar su resultado en una ventana.
 
 ## Datos y configuración
 
@@ -52,4 +54,8 @@ Si una facción no tiene casa, `once` la busca comparando la subasta con los pre
 
 Ejecuta `python crear_accesos.py` para instalar en el escritorio los accesos **Iniciar GoldPilot**, **Parar GoldPilot** y **Estado de GoldPilot**. Usa `--quitar` para eliminarlos. Inicia GoldPilot antes de jugar y páralo al terminar. Los datos nuevos aparecen en el juego con `/reload` o con el botón «Actualizar precios». El programa no se instala como servicio ni arranca con Windows.
 
-Se guardan 30 días de ventas y 7 de precios diarios; lo anterior se borra solo. Las horas observadas se cuentan mientras GoldPilot está en marcha; la primera foto de cada sesión no cuenta como tiempo observado. La actividad y los errores quedan en `%USERPROFILE%\.goldpilot\registro.log` (o en la carpeta `GOLDPILOT_HOME`).
+Los datos obtenidos de la API se borran a los 30 días aunque el programa haya estado parado; se guardan 7 días de precios diarios. Las horas observadas se cuentan mientras GoldPilot está en marcha; la primera foto de cada sesión no cuenta como tiempo observado. La actividad y los errores quedan en `%USERPROFILE%\.goldpilot\registro.log` (o en la carpeta `GOLDPILOT_HOME`).
+
+## Condiciones de la API de Blizzard
+
+Al crear el cliente aceptas las [condiciones de la API de Blizzard](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use). La credencial es tuya y no se comparte. Los datos son para tu uso personal: no compartas `Market.lua` ni la base de datos. El programa es gratuito y no envía nada fuera de tu equipo. Consulta la [política de privacidad](../docs/PRIVACIDAD.md).

@@ -7,6 +7,25 @@ from goldpilot_app.store import Store
 
 
 class StoreTests(unittest.TestCase):
+    def test_purge_uses_supplied_clock_and_reports_changes(self):
+        store = Store(":memory:")
+        try:
+            now = 500 * 86400
+            store.connection.execute("INSERT INTO hourly VALUES (1, 'old', ?, 'objects', 1, 1, 1, 0, 0)", (now - 31 * 86400,))
+            store.connection.execute("INSERT INTO hourly VALUES (1, 'new', ?, 'objects', 1, 1, 1, 0, 0)", (now - 29 * 86400,))
+            store.connection.execute("INSERT INTO snapshot VALUES (1, 'objects', ?, 0)", (now - 31 * 86400,))
+            store.connection.execute("INSERT INTO snapshot VALUES (1, 'objects', ?, 0)", (now - 29 * 86400,))
+            store.connection.execute("INSERT INTO daily VALUES (1, 'old', ?, 1, 1, 1, 0, 0)", (now // 86400 - 8,))
+            store.connection.execute("INSERT INTO daily VALUES (1, 'new', ?, 1, 1, 1, 0, 0)", (now // 86400 - 6,))
+            store.connection.commit()
+            self.assertTrue(store.purge(now))
+            self.assertFalse(store.purge(now))
+            self.assertEqual(store.connection.execute("SELECT key FROM hourly").fetchall(), [("new",)])
+            self.assertEqual(store.connection.execute("SELECT t FROM snapshot").fetchall(), [(now - 29 * 86400,)])
+            self.assertEqual(store.connection.execute("SELECT key FROM daily").fetchall(), [("new",)])
+        finally:
+            store.close()
+
     def test_idempotence_daily_aggregation_rates_and_pruning(self):
         store = Store(":memory:")
         try:

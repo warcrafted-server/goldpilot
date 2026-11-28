@@ -85,8 +85,9 @@ def write_market(game, config, store, generated):
     folder = addons / "GoldPilot_Market"
     folder.mkdir(exist_ok=True)
     toc_text = (f"## Interface: {interface}\n## Title: GoldPilot Market (datos)\n"
-                f"## Notes: generado por el programa de GoldPilot; no editar\n## Version: {__version__}\nMarket.lua\n")
-    lines = [f"GoldPilotMarket = {{ format = 1, generated = {int(generated)}, app = {_lua_string(__version__)}, houses = {{}} }}"]
+                f"## Notes: datos de la API de Blizzard Entertainment generados por el programa de GoldPilot; solo para uso personal, no compartir\n## Version: {__version__}\nMarket.lua\n")
+    lines = ["-- Datos de la API de Blizzard Entertainment. Blizzard no avala GoldPilot. Solo para uso personal: no compartas este archivo.",
+             f"GoldPilotMarket = {{ format = 1, generated = {int(generated)}, app = {_lua_string(__version__)}, houses = {{}} }}"]
     for faction, (timestamp, items) in houses.items():
         lines.append(f"  GoldPilotMarket.houses.{faction} = (function() return {{ t = {timestamp}, items = {{")
         for key, value in items.items():

@@ -65,6 +65,15 @@ class Store:
             db.rollback()
             raise
 
+    def purge(self, now):
+        cutoff = now - SALES_DAYS * 86400
+        day_cutoff = now // 86400 - DAILY_DAYS
+        cursor_hourly = self.connection.execute("DELETE FROM hourly WHERE t < ?", (cutoff,))
+        cursor_snapshot = self.connection.execute("DELETE FROM snapshot WHERE t < ?", (cutoff,))
+        cursor_daily = self.connection.execute("DELETE FROM daily WHERE day <= ?", (day_cutoff,))
+        self.connection.commit()
+        return any(cursor.rowcount for cursor in (cursor_hourly, cursor_snapshot, cursor_daily))
+
     def rates(self, house, now):
         rows = self.connection.execute("""
             SELECT h.key, h.flow, SUM(h.sold + h.likely),

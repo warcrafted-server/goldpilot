@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## [0.6.0] - 2026-11-28
+
+### Añadido
+
+- Orden `borrar` para eliminar los datos locales y cita de Blizzard como fuente.
+
+### Cambiado
+
+- Los datos caducan a los 30 días según el reloj real, también al arrancar.
+
 ## [0.5.0] - 2026-11-28
 
 ### Cambiado
