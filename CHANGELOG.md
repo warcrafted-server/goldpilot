@@ -84,6 +84,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Precios del programa opcional (`GoldPilot_Market`): se usan cuando no hay un precio observado reciente, y el tooltip los marca como «de la aplicación».
 - `/gpilot diag` indica si los datos del programa están cargados, su formato, su antigüedad y los objetos por casa.
 
+## [0.25.4] - 2026-11-28
+
+### Corregido
+- Asistente de venta: con equipo de sufijo (por ejemplo «de poder») no leía los anuncios de la subasta y sugería a ciegas un precio guardado que podía ser muy inferior al real. Ahora lee la lista con la clave completa del objeto y nunca sugiere precio sin el mínimo actual de la subasta; si no lo tiene, lo avisa y desactiva «Usar este precio». Publicada aparte sobre la 0.25.3; el mismo arreglo está en la 0.36.1.
+
 ## [0.25.3] - 2026-11-27
 
 ### Corregido

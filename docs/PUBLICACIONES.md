@@ -39,7 +39,8 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.25.0 | 40ef396 | Mi lista de la compra con precio máximo y avisos | sí | 2026-11-27 (en v0.25.2) |
 | 0.25.1 | 64795c2 | Mi lista: botones visibles | sí | 2026-11-27 (en v0.25.2) |
 | 0.25.2 | f07257e | Mi lista: sin restos al quitar el último objeto | no | 2026-11-27 (incluye desde la 0.16.2) |
-| 0.25.3 | c47d023 | Mis subastas: nombres estables durante el escaneo y mínimo sin cortar | no | no |
+| 0.25.3 | c47d023 | Mis subastas: nombres estables durante el escaneo y mínimo sin cortar | no | 2026-11-28 (en v0.25.4) |
+| 0.25.4 | c5a52db | URGENTE: asistente de venta sin sugerencias a ciegas con equipo de sufijo (aparte, sobre 0.25.3) | no | 2026-11-28 |
 | 0.26.0 | 8437e40 | Precios del programa local opcional en tooltip, valoración y diagnóstico | no | no |
 | 0.27.0 | df92a69 | Gangas: columna de rotación y salidas estimadas (requiere el programa local) | no | no |
 | 0.28.0 | 65abe6f | Botón «Actualizar precios» y antigüedad de los datos (requiere el programa local) | no | no |
