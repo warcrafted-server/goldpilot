@@ -144,6 +144,7 @@ addon.LocaleRegister("esES", {
     MYAUCTIONS_OK = "bien",
     MYAUCTIONS_SOLD = "vendida",
     MYAUCTIONS_UNKNOWN = "sin datos",
+    MYAUCTIONS_CHECKING = "comprobando…",
     MYAUCTIONS_MORE = "y %d más",
     MYAUCTIONS_CANCEL = "Cancelar",
     MYAUCTIONS_CONFIRM = "¿Seguro?",

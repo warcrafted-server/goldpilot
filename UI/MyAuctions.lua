@@ -15,6 +15,11 @@ end
 
 local function shown(object) return object and call(object, "IsShown") == true end
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
+-- Gangas y Mis subastas comparten el comprobador en vivo: ocultar una no debe retirar los ids de la otra.
+local function clearLive()
+    if addon.DealsUI and addon.DealsUI.active then return end
+    addon.LiveCheck.watch({})
+end
 local function api(path, ...)
     local ok, a, b = addon.Compat.call(path, ...)
     if ok then return a, b end
@@ -90,7 +95,7 @@ local function ownedAuctions()
 end
 
 local function converted()
-    local result, enqueued = {}, {}
+    local result = {}
     for _, info in ipairs(ownedAuctions()) do
         local id, buyout = tonumber(info.itemKey and info.itemKey.itemID), tonumber(info.buyoutAmount)
         local keyInfo = api("C_AuctionHouse.GetItemKeyInfo", info.itemKey)
@@ -102,11 +107,7 @@ local function converted()
             local name = itemName(info, keyInfo)
             result[#result + 1] = { auctionID = info.auctionID, itemID = id, key = key, name = name,
                 quantity = quantity, unitPrice = isCommodity and buyout or math.floor(buyout / quantity),
-                status = info.status, timeLeft = info.timeLeftSeconds }
-            if tonumber(info.status) ~= 1 and not enqueued[id] then
-                enqueued[id] = true
-                addon.AuctionHouse:enqueue(id, true)
-            end
+                commodity = isCommodity, status = info.status, timeLeft = info.timeLeftSeconds }
         end
     end
     return result
@@ -120,13 +121,30 @@ local function render()
     if not panel then return end
     local frame = auction and auction.AuctionsFrame
     if addon.Settings.get("myAuctions") == false or not shown(frame) then MyAuctions:hide(); return end
-    local rows, summary = addon.Owned.review(converted(), function(key)
+    local auctions = converted()
+    local ids = {}
+    for _, entry in ipairs(auctions) do
+        if tonumber(entry.status) ~= 1 and #ids < 25 then ids[#ids + 1] = entry.itemID end
+    end
+    addon.LiveCheck.watch(ids)
+    local rows, summary = addon.Owned.review(auctions, function(key, auction)
         local db = GoldPilotDB or {}
         local houseKey = addon.AuctionHouse:houseKey()
-        local price = addon.Prices.get(db, houseKey, key)
         local value = addon.Valuation.value(db, houseKey, key, time())
-        return price and { min = price.min, t = price.t, ref = value.ref and value.ref.price,
-            vendor = value.vendor and value.vendor.price } or nil
+        local data = { ref = value.ref and value.ref.price, vendor = value.vendor and value.vendor.price }
+        local live = addon.LiveCheck.get(auction.itemID, time())
+        -- Una consulta sin respuesta deja fecha pero ni precio ni «sin anuncios»: no cuenta como comprobada.
+        if not live or not (live.min or live.gone) then data.checking = true; return data end
+        data.live, data.t = true, live.t
+        if auction.commodity == false and type(key) == "string" and string.find(key, ":", 1, true) then
+            -- Cada sufijo del equipo es un mercado aparte: un anuncio de otro sufijo no te rebaja el tuyo.
+            local variant = live.variants and live.variants[key]
+            if variant then data.min = variant.min else data.gone = true end
+        else
+            data.min, data.gone = live.min, live.gone
+        end
+        if not data.min and not data.gone then data.checking = true end
+        return data
     end, time())
     panel.summary:SetText(string.format(addon.L.MYAUCTIONS_SUMMARY, summary.undercut, summary.ok, summary.sold))
     panel.summary:SetTextColor(unpack(summary.undercut > 0 and RED or PALE))
@@ -144,6 +162,7 @@ local function render()
                 string.format(addon.L.MYAUCTIONS_UNDERCUT, addon.Theme.shortMoney(row.min))
             elseif row.state == "ok" then state, color, text = addon.L.MYAUCTIONS_OK, GREEN, ""
             elseif row.state == "sold" then state, color, text = addon.L.MYAUCTIONS_SOLD, GOLD, addon.L.MYAUCTIONS_SOLD
+            elseif row.state == "checking" then state, color, text = addon.L.MYAUCTIONS_CHECKING, GRAY, addon.L.MYAUCTIONS_CHECKING
             else state, color, text = addon.L.MYAUCTIONS_UNKNOWN, GRAY, addon.L.MYAUCTIONS_UNKNOWN end
             widgets.value:SetText(addon.Theme.shortMoney(row.auction.unitPrice))
             widgets.value:SetTextColor(unpack(PALE)); widgets.value:Show()
@@ -202,6 +221,7 @@ function MyAuctions:hide()
     if inCombat() then return false end
     addon.Timer.cancelAll(self.owner); self.timer = nil; self.active = false; self.queried = false
     if self.frame then self.frame:Hide() end
+    clearLive()
     return true
 end
 
@@ -212,8 +232,10 @@ local function poll()
     if not visible then
         if addon.Settings.get("myAuctions") == false then MyAuctions:hide()
         else
+            local wasActive = MyAuctions.active
             if MyAuctions.frame then MyAuctions.frame:Hide() end
             MyAuctions.active, MyAuctions.queried = false, false
+            if wasActive then clearLive() end
         end
         return true
     end
@@ -236,6 +258,7 @@ addon.Modules:register("my-auctions", {
         end)
         addon.Events:subscribe("my-auctions", "AUCTION_HOUSE_CLOSED", function() MyAuctions:hide() end)
         addon.Events:subscribe("my-auctions", "OWNED_AUCTIONS_UPDATED", function() if MyAuctions.active then render() end end)
+        addon.Events:subscribe("my-auctions", "GOLDPILOT_LIVE_PRICE", function() if MyAuctions.active then render() end end)
         addon.Events:subscribe("my-auctions", "COMMODITY_SEARCH_RESULTS_UPDATED", function() if MyAuctions.active then render() end end)
         addon.Events:subscribe("my-auctions", "ITEM_SEARCH_RESULTS_UPDATED", function() if MyAuctions.active then render() end end)
         addon.Events:subscribe("my-auctions", "PLAYER_REGEN_ENABLED", poll)

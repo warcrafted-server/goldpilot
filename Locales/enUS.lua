@@ -144,6 +144,7 @@ addon.LocaleRegister("enUS", {
     MYAUCTIONS_OK = "fine",
     MYAUCTIONS_SOLD = "sold",
     MYAUCTIONS_UNKNOWN = "no data",
+    MYAUCTIONS_CHECKING = "checking…",
     MYAUCTIONS_MORE = "and %d more",
     MYAUCTIONS_CANCEL = "Cancel",
     MYAUCTIONS_CONFIRM = "Sure?",

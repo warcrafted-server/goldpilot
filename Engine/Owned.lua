@@ -3,20 +3,22 @@ local _, addon = ...
 local Owned = {}
 addon.Owned = Owned
 
-local rank = { undercut = 1, unknown = 2, ok = 3, sold = 4 }
+local rank = { undercut = 1, checking = 2, unknown = 3, ok = 4, sold = 5 }
 
 function Owned.review(auctions, lookup, now)
     local rows = {}
-    local summary = { undercut = 0, ok = 0, sold = 0, unknown = 0 }
+    local summary = { undercut = 0, checking = 0, ok = 0, sold = 0, unknown = 0 }
     for _, auction in ipairs(auctions or {}) do
         local min, age, suggestion
-        local data = lookup and lookup(auction.key)
+        local data = lookup and lookup(auction.key, auction)
         if data then
             min = tonumber(data.min)
             if data.t then age = math.max(0, (tonumber(now) or 0) - (tonumber(data.t) or 0)) end
         end
         local state
         if tonumber(auction.status) == 1 then state = "sold"
+        elseif data and data.checking then state = "checking"
+        elseif data and data.gone then state = "ok"
         elseif not min then state = "unknown"
         elseif min < (tonumber(auction.unitPrice) or 0) then state = "undercut"
         else state = "ok" end

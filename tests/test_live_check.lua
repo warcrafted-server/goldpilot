@@ -120,4 +120,24 @@ return {
             oldAuction, oldFrame, oldDB, oldTime, oldFaction
         if not ok then error(err) end
     end,
+    ["live checker groups equipment listings by variant"] = function(addon)
+        local oldApi = C_AuctionHouse
+        local key = { itemID = 60 }
+        C_AuctionHouse = {
+            GetNumItemSearchResults = function() return 3 end,
+            GetItemSearchResultInfo = function(_, index)
+                if index == 1 then return { buyoutAmount = 200, quantity = 1, containsOwnerItem = false, itemLink = "|Hitem:60::::::::::::1:111|h[Gear]|h" } end
+                if index == 2 then return { buyoutAmount = 150, quantity = 1, containsOwnerItem = false, itemLink = "|Hitem:60::::::::::::1:222|h[Gear]|h" } end
+                return { buyoutAmount = 150, quantity = 1, containsOwnerItem = true, itemLink = "|Hitem:60::::::::::::1:111|h[Gear]|h" }
+            end,
+        }
+        local ok, err = pcall(function()
+            local current, nextPrice, variants = addon.LiveCheck.read(60, false, key)
+            assert(current == 150 and nextPrice == 200)
+            assert(variants["60:111"].min == 200 and variants["60:111"].next == nil)
+            assert(variants["60:222"].min == 150)
+        end)
+        C_AuctionHouse = oldApi
+        if not ok then error(err) end
+    end,
 }

@@ -24,15 +24,33 @@ function LiveCheck.read(itemID, isCommodity, itemKey)
             local info = api("C_AuctionHouse.GetCommoditySearchResultInfo", itemID, i)
             if type(info) == "table" then listings[#listings + 1] = { price = info.unitPrice, qty = info.quantity, own = info.numOwnerItems } end
         end
-    else
-        local countValue = api("C_AuctionHouse.GetNumItemSearchResults", itemKey)
-        local count = math.min(50, tonumber(countValue or 0) or 0)
-        for i = 1, count do
-            local info = api("C_AuctionHouse.GetItemSearchResultInfo", itemKey, i)
-            if type(info) == "table" then listings[#listings + 1] = { price = info.buyoutAmount, qty = info.quantity, own = info.containsOwnerItem } end
+        return addon.Deals.market(listings, isCommodity)
+    end
+    local countValue = api("C_AuctionHouse.GetNumItemSearchResults", itemKey)
+    local count = math.min(50, tonumber(countValue or 0) or 0)
+    local groups = {}
+    for i = 1, count do
+        local info = api("C_AuctionHouse.GetItemSearchResultInfo", itemKey, i)
+        if type(info) == "table" then
+            local listing = { price = info.buyoutAmount, qty = info.quantity, own = info.containsOwnerItem }
+            listings[#listings + 1] = listing
+            local variant = info.itemLink and addon.ItemKey.fromLink(info.itemLink, true)
+            if type(variant) == "string" and string.find(variant, ":", 1, true) then
+                groups[variant] = groups[variant] or {}
+                groups[variant][#groups[variant] + 1] = listing
+            end
         end
     end
-    return addon.Deals.market(listings, isCommodity)
+    local current, nextPrice = addon.Deals.market(listings, isCommodity)
+    local variants
+    for variant, group in pairs(groups) do
+        local min, nextMin = addon.Deals.market(group, false)
+        if min then
+            variants = variants or {}
+            variants[variant] = { min = min, next = nextMin }
+        end
+    end
+    return current, nextPrice, variants
 end
 
 function LiveCheck.get(itemID, at)
@@ -112,8 +130,8 @@ local function receive(id, key, commodity)
     local wanted = false
     for _, value in ipairs(LiveCheck.wanted) do if value == id then wanted = true; break end end
     if not wanted then return end
-    local current, nextPrice = LiveCheck.read(id, commodity, key)
-    local result = current and { t = now(), min = current, next = nextPrice } or { t = now(), gone = true }
+    local current, nextPrice, variants = LiveCheck.read(id, commodity, key)
+    local result = current and { t = now(), min = current, next = nextPrice, variants = variants } or { t = now(), gone = true }
     LiveCheck.results[id] = result
     addon.Events:send("GOLDPILOT_LIVE_PRICE", id)
     if LiveCheck.pending == id then

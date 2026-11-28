@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.38.0] - 2026-11-28
+
+### Cambiado
+- Mis subastas comprueba en la subasta el precio actual de cada una de tus subastas, también por variante del equipo, y avisa al momento si te han rebajado y a cuánto volver a ponerla.
+
 ## [0.37.0] - 2026-11-28
 
 ### Añadido
