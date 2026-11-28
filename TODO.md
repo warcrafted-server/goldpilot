@@ -4,6 +4,8 @@
 
 - [ ] Probar en juego el precio en vivo de Gangas y Mi lista
 
+- [ ] Probar en juego el tope de compra de Gangas
+
 - [ ] Probar en juego Mis subastas en vivo, también con equipo de sufijo
 
 - [ ] Averiguar de dónde salió la referencia de 40 cobres «observado» para la «Gran maza de madera de abedul de poder» (se vende a más de 9 platas): tras vender equipo, mirar `GoldPilotDB.diag.venta` (id, clave, enlace, referencia). Revisar también la referencia del tooltip y de Ahora para equipo con sufijo.

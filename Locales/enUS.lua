@@ -126,6 +126,8 @@ addon.LocaleRegister("enUS", {
     DEALS_ROTATION_LINE_RATE = "About %s sold per day (estimated, %d h observed)",
     DEALS_ROTATION_LINE_NONE = "No sales seen (estimated, %d h observed)",
     DEALS_ROTATION_LINE_UNKNOWN = "Sales: not enough data (%d h observed)",
+    DEALS_CAP = "up to %d",
+    DEALS_CAP_LINE = "Buy at most %d: about %s sell per day and you already have %d.",
     DEALS_ITEM_ACTIVITY = "Yours in 30 days: %d sold, %d returned",
     DEALS_ITEM_MARKET = "For sale when seen: %d units (%s)",
     DEALS_NONE = "none now",

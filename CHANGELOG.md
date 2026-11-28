@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.39.0] - 2026-11-28
+
+### Añadido
+- Gangas dice cuántas unidades comprar como mucho en cada reventa, según lo que se vende en dos días y lo que ya tienes; si ya tienes bastantes, la ganga no sale.
+
 ## [0.38.0] - 2026-11-28
 
 ### Cambiado

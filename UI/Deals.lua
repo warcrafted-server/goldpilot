@@ -36,6 +36,17 @@ local function money(copper, up)
     return addon.Theme.money(value)
 end
 
+-- Existencias de un objeto simple en todos los personajes: la clave de las bolsas y del banco es su id.
+local function ownedCount(db, itemID)
+    local total = 0
+    for _, char in pairs(db.chars or {}) do
+        for _, inventory in ipairs({ char.bags or {}, char.bank or {} }) do
+            total = total + (tonumber(inventory[itemID]) or 0)
+        end
+    end
+    return total
+end
+
 local function createPanel(parent)
     if DealsUI.frame or not parent or inCombat() then return DealsUI.frame end
     local panel = addon.Widgets.sidePanel(parent, addon.L.DEALS_TITLE, WIDTH)
@@ -88,6 +99,7 @@ local function createPanel(parent)
     panel.liveLegend = label(panel, WIDTH - 16)
     panel.liveLegend:SetWordWrap(true); panel.liveLegend:SetTextColor(unpack(GRAY))
     panel.rotationLine = label(panel, ROTATION_WIDTH - 16, "LEFT")
+    panel.capLine = label(panel, WIDTH - 16, "LEFT"); panel.capLine:SetTextColor(unpack(GRAY))
     panel.itemActivityLine = label(panel, WIDTH - 16, "LEFT"); panel.itemActivityLine:SetTextColor(unpack(GRAY))
     panel.itemMarketLine = label(panel, WIDTH - 16, "LEFT"); panel.itemMarketLine:SetTextColor(unpack(GRAY))
     panel.shoppingRows = {}
@@ -317,7 +329,18 @@ render = function()
                 if not (live and (live.gone or (check and not check.good))) then
                     if check and check.good then deal.min, deal.profit, deal.live = live.min, check.gain, true
                     end
-                    list[#list + 1] = deal
+                    -- El vendedor compra sin límite; en reventa se topa con lo que se vende en unos días.
+                    local cap
+                    if kind == "resale" then
+                        local market = addon.Market.get(houseKey, deal.itemID)
+                        if market and market.t and now - market.t <= addon.Valuation.maxAge then
+                            cap = addon.Deals.buyCap(market.rate, market.cover, ownedCount(GoldPilotDB or {}, deal.itemID))
+                        end
+                    end
+                    if cap ~= 0 then
+                        if cap then deal.cap = cap end
+                        list[#list + 1] = deal
+                    end
                 end
             end
             for index = #list, 7, -1 do table.remove(list, index) end
@@ -366,8 +389,9 @@ render = function()
                             local texts = { high = addon.L.DEALS_ROTATION_HIGH, medium = addon.L.DEALS_ROTATION_MEDIUM,
                                 low = addon.L.DEALS_ROTATION_LOW, none = addon.L.DEALS_ROTATION_NONE, unknown = addon.L.DEALS_ROTATION_UNKNOWN }
                             local colors = { high = GREEN, medium = GOLD, low = RED, none = RED, unknown = GRAY }
+                            local text = kind == "resale" and deal.cap and string.format(addon.L.DEALS_CAP, deal.cap) or texts[state]
                             widgets.rotation:ClearAllPoints(); setPoint(widgets.rotation, 396, rowY)
-                            widgets.rotation:SetText(texts[state]); widgets.rotation:SetTextColor(unpack(deal.live and colors[state] or GRAY)); widgets.rotation:Show()
+                            widgets.rotation:SetText(text); widgets.rotation:SetTextColor(unpack(deal.live and colors[state] or GRAY)); widgets.rotation:Show()
                         else widgets.rotation:Hide() end
                         widgets.button:ClearAllPoints(); widgets.button:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, rowY + 2); widgets.button:SetSize(panel:GetWidth() - 8, ROW_HEIGHT)
                         widgets.button:SetScript("OnClick", function() addon.Timer.cancelAll(OPEN_OWNER); DealsUI.opened, DealsUI.live = nil, nil; openItem(deal, 0) end); widgets.button:Show()
@@ -399,8 +423,8 @@ render = function()
         addon.LiveCheck.watch(visibleIDs)
     end
     local active = DealsUI.activeItem
-    if not active or not rotationAvailable then panel.rotationLine:Hide() end
-    if not active then panel.itemActivityLine:Hide(); panel.itemMarketLine:Hide() end
+    if not active or not rotationAvailable then panel.rotationLine:Hide(); panel.capLine:Hide() end
+    if not active then panel.itemActivityLine:Hide(); panel.itemMarketLine:Hide(); panel.capLine:Hide() end
     if active then
         local name = itemName(active)
         local entry = addon.Shopping.get(GoldPilotDB or {}, active)
@@ -426,6 +450,25 @@ render = function()
             panel.rotationLine:ClearAllPoints(); panel.rotationLine:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
             panel.rotationLine:SetText(line); panel.rotationLine:Show(); y = y + 14
         end
+        local cap, capRate, capOwned
+        if rotationAvailable then
+            local isResale = false
+            for _, deal in ipairs((DealsUI.results or {}).resale or {}) do
+                if deal.itemID == active then isResale = true; break end
+            end
+            local market = addon.Market.get(houseKey, active)
+            if isResale and market and market.t and now - market.t <= addon.Valuation.maxAge then
+                capOwned = ownedCount(GoldPilotDB or {}, active)
+                cap = addon.Deals.buyCap(market.rate, market.cover, capOwned)
+                if cap == 0 then cap = nil else capRate = market.rate end
+            end
+        end
+        if cap then
+            local rate = capRate >= 10 and string.format("%.0f", capRate) or string.format("%.1f", capRate)
+            panel.capLine:ClearAllPoints(); panel.capLine:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
+            panel.capLine:SetText(string.format(addon.L.DEALS_CAP_LINE, cap, rate, capOwned))
+            panel.capLine:Show(); y = y + 14
+        else panel.capLine:Hide() end
         local db = GoldPilotDB or {}
         local activity = addon.Ledger.itemActivity(db, active, name, now - 30 * 86400)
         if activity.sold + activity.returned > 0 then

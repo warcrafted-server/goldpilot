@@ -4,7 +4,7 @@ local Deals = {}
 addon.Deals = Deals
 
 Deals.defaults = { maxAge = 3600, discount = 0.7, minProfit = 100, vendorMinProfit = 50, minDays = 2, minQty = 3, limit = 6,
-    rotationCover = 4, rotationHigh = 20, rotationMedium = 3 }
+    rotationCover = 4, rotationHigh = 20, rotationMedium = 3, buyDays = 2 }
 
 function Deals.rotation(rate, cover)
     rate, cover = tonumber(rate), tonumber(cover)
@@ -13,6 +13,12 @@ function Deals.rotation(rate, cover)
     if rate >= Deals.defaults.rotationMedium then return "medium" end
     if rate > 0 then return "low" end
     return "none"
+end
+
+-- Cuántas unidades conviene comprar: lo que se vende en unos días menos lo que ya hay en la cuenta.
+function Deals.buyCap(rate, cover, owned)
+    if Deals.rotation(rate, cover) == "unknown" then return nil end
+    return math.max(0, math.floor((tonumber(rate) or 0) * Deals.defaults.buyDays) - (tonumber(owned) or 0))
 end
 
 local function options(opts)

@@ -263,4 +263,80 @@ return {
         for key, value in pairs(old.ui) do addon.DealsUI[key] = value end
         if not ok then error(err) end
     end,
+    ["deals buy cap is two days of sales minus what is owned"] = function(addon)
+        assert(addon.Deals.buyCap(6.5, 12, 4) == 9)
+        assert(addon.Deals.buyCap(6.5, 3, 0) == nil)
+        assert(addon.Deals.buyCap(1, 12, 10) == 0)
+        assert(addon.Deals.buyCap(0, 12, 0) == 0)
+        assert(addon.Deals.buyCap(nil, 12, 0) == nil)
+        assert(addon.Deals.buyCap("bad", 12, 0) == nil)
+    end,
+    ["deals UI caps resale units by turnover and what the account already owns"] = function(addon, mock)
+        local old = { auction = _G.AuctionHouseFrame, api = C_AuctionHouse, db = GoldPilotDB, charDB = GoldPilotCharDB,
+            market = _G.GoldPilotMarket, money = _G.GetMoney, vendor = addon.Valuation.vendor,
+            faction = _G.UnitFactionGroup, ui = {} }
+        for key, value in pairs(addon.DealsUI) do old.ui[key] = value end
+        local ok, err = pcall(function()
+            local auction, browse = CreateFrame("Frame"), CreateFrame("Frame")
+            browse:Show(); auction.BrowseResultsFrame = browse
+            _G.AuctionHouseFrame = auction
+            _G.UnitFactionGroup = function() return "Alliance" end
+            _G.GetMoney = function() return 100000000 end
+            C_AuctionHouse = {
+                MakeItemKey = function(id) return { itemID = id } end,
+                GetItemKeyInfo = function(key) return { itemName = "Bargain " .. key.itemID, isCommodity = true } end,
+                SendSearchQuery = function() end,
+                GetNumCommoditySearchResults = function() return 0 end,
+            }
+            addon.Valuation.vendor = function(id) if id == 43 then return { price = 100 } end end
+            local house, now, today = addon.AuctionHouse.houseKey(), time(), math.floor(time() / 86400)
+            GoldPilotDB = { settings = { appPrices = true, deals = true, dealsAffordable = false },
+                prices = { [house] = {
+                    [43] = tostring(now) .. ":50:80:5||",
+                    [45] = string.format("%.0f:120:1000:5|%d:900:1000:5;%d:800:1000:5|", now, today - 2, today - 1) } },
+                chars = { Uno = { bags = { [42] = 10 }, bank = { [42] = 10 } },
+                    Dos = { bags = { [42] = 5, [44] = 3 }, bank = {} } } }
+            _G.GoldPilotMarket = { format = 1, houses = { [house] = { t = now, items = {
+                [42] = "50:1000:5:1000:10:12", [43] = "50:1000:5:1000:20:12",
+                [44] = "50:1000:5:1000:10:12", [45] = "50:1000:5:1000:6.5:12" } } } }
+            addon.Modules:enableAll(); addon.Events:send("GOLDPILOT_SCAN_PROGRESS", nil)
+            mock.fire("AUCTION_HOUSE_SHOW"); mock.flushTimers()
+            local panel = addon.DealsUI.frame
+            assert(panel:GetWidth() == 466)
+            assert(#addon.DealsUI.results.resale == 3, "el tope no toca los resultados guardados")
+            local resale = panel.sections.resale
+            assert(resale.rows[1].name:GetText():find("Bargain 44", 1, true), "con 25 unidades la ganga no sale y entra la siguiente")
+            assert(resale.rows[1].rotation:GetText() == string.format(addon.L.DEALS_CAP, 17))
+            assert(resale.rows[2].rotation:GetText() == string.format(addon.L.DEALS_CAP, 13))
+            assert(resale.rows[3].name.hidden, "solo quedan dos reventas")
+            local vendor = panel.sections.vendor
+            assert(vendor.rows[1].rotation:GetText() == addon.L.DEALS_ROTATION_HIGH, "las de vendedor no tienen tope")
+            addon.DealsUI.activeItem = 44; addon.DealsUI:refresh()
+            assert(panel.capLine:GetText() == string.format(addon.L.DEALS_CAP_LINE, 17, "10", 3))
+            assert(not panel.capLine.hidden)
+            addon.DealsUI.activeItem = 43; addon.DealsUI:refresh()
+            assert(panel.capLine.hidden, "sin tope no hay línea")
+            addon.DealsUI.activeItem = 45
+            GoldPilotDB.settings.appPrices = false
+            addon.DealsUI.cacheTime = 0; addon.DealsUI:refresh()
+            assert(panel:GetWidth() == 400 and panel.sections.resale.rotationColumn.hidden)
+            assert(panel.capLine.hidden)
+            GoldPilotDB.settings.appPrices = true
+            GoldPilotDB.chars = nil
+            _G.GoldPilotMarket.houses[house].items = { [42] = "50:1000:5:1000:10:12", [43] = "50:1000:5:1000:20:12",
+                [44] = "50:1000:5:1000:10:12" }
+            addon.DealsUI.cacheTime = 0; addon.DealsUI:refresh()
+            resale = panel.sections.resale
+            assert(resale.rows[1].rotation:GetText() == string.format(addon.L.DEALS_CAP, 20))
+            assert(resale.rows[3].rotation:GetText() == addon.L.DEALS_ROTATION_UNKNOWN, "sin datos de la aplicación, como antes")
+            addon.DealsUI:refresh()
+            assert(panel.capLine.hidden)
+        end)
+        _G.AuctionHouseFrame, C_AuctionHouse, GoldPilotDB, GoldPilotCharDB, _G.GoldPilotMarket, _G.GetMoney, _G.UnitFactionGroup =
+            old.auction, old.api, old.db, old.charDB, old.market, old.money, old.faction
+        addon.Valuation.vendor = old.vendor
+        for key in pairs(addon.DealsUI) do addon.DealsUI[key] = nil end
+        for key, value in pairs(old.ui) do addon.DealsUI[key] = value end
+        if not ok then error(err) end
+    end,
 }
