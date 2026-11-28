@@ -38,16 +38,23 @@ function Deals.evaluate(item, opts)
         local profit = vendor - min
         if profit >= config.vendorMinProfit then
             return { itemID = item.itemID, kind = "vendor", min = min, ref = vendor, profit = profit,
-                maxPay = vendor - config.vendorMinProfit, percent = math.floor((1 - min / vendor) * 100 + 0.5), t = stamp }
+                maxPay = vendor - config.vendorMinProfit, percent = math.floor((1 - min / vendor) * 100 + 0.5), t = stamp,
+                source = item.source }
         end
     end
-    local today, medians = math.floor(now / 86400), {}
-    for _, entry in ipairs(item.history or {}) do
-        local day, p50 = tonumber(entry[1]), tonumber(entry[3])
-        if day and day < today and p50 and p50 > 0 then medians[#medians + 1] = p50 end
+    local d7, ref = tonumber(item.d7), nil
+    if d7 and d7 > 0 then
+        if (tonumber(item.qty) or 0) < config.minQty then return nil end
+        ref = d7
+    else
+        local today, medians = math.floor(now / 86400), {}
+        for _, entry in ipairs(item.history or {}) do
+            local day, p50 = tonumber(entry[1]), tonumber(entry[3])
+            if day and day < today and p50 and p50 > 0 then medians[#medians + 1] = p50 end
+        end
+        if #medians < config.minDays or (tonumber(item.qty) or 0) < config.minQty then return nil end
+        ref = lowerMedian(medians)
     end
-    if #medians < config.minDays or (tonumber(item.qty) or 0) < config.minQty then return nil end
-    local ref = lowerMedian(medians)
     -- Si el mercado ya ha bajado, revender al precio de otros días es imposible: manda el precio de hoy.
     local current = tonumber(item.p50)
     if current and current < ref then ref = current end
@@ -57,7 +64,7 @@ function Deals.evaluate(item, opts)
     if profit < config.minProfit then return nil end
     return { itemID = item.itemID, kind = "resale", min = min, ref = ref, profit = profit,
         maxPay = math.min(math.floor(ref * config.discount), afterCut - config.minProfit), minProfit = config.minProfit,
-        percent = math.floor((1 - min / ref) * 100 + 0.5), t = stamp }
+        percent = math.floor((1 - min / ref) * 100 + 0.5), t = stamp, source = item.source }
 end
 
 function Deals.find(items, opts)

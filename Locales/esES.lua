@@ -129,6 +129,7 @@ addon.LocaleRegister("esES", {
     DEALS_LIVE_RIVAL = "%s: no compensa, hay otro a %s",
     DEALS_LIVE_GONE = "%s: ya no queda ninguno",
     DEALS_HINT = "Clic para abrirlo. No pagues más de «Paga hasta»: el precio puede haber cambiado desde el escaneo.",
+    DEALS_APP_LEGEND = "En azul: precios de la aplicación (de hace %s); al abrirlo se comprueba el precio real.",
     DEALS_STALE = "Precios antiguos: espera al próximo escaneo.",
     DEALS_SEARCH = "Nombre puesto en el buscador: pulsa Buscar.",
     MYAUCTIONS_TITLE = "Mis subastas",

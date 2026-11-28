@@ -3,9 +3,9 @@
 ## Alta
 
 - [ ] Programa local (`.agents/plans/goldpilot-app/`): antes de distribuirlo, revisar las condiciones de uso de la API de Blizzard y empaquetarlo.
-- [ ] Probar en juego los precios del programa: tooltip de un objeto sin escanear, `/gpilot diag`, botón y antigüedad, y rotación en Gangas.
+- [ ] Probar en juego los precios del programa: tooltip de un objeto sin escanear, `/gpilot diag`, botón y antigüedad.
 - [ ] Blackwater: el programa local no baja la casa neutral porque el addon no guarda precios con esa clave.
-- [ ] Rotación en Gangas: calibrar los niveles con una semana de datos.
+- [ ] Probar en juego Gangas con precios de la aplicación sin escaneo y comprobar el precio al abrir cada oferta.
 - [ ] Probar en juego: Comercio, ventas a vendedor, «Cancelar» en Mis subastas y quitar objetos de Mi lista.
 
 - [ ] Probar en juego las tarjetas de Ahora para vender ya o esperar con varios días de datos de la aplicación.

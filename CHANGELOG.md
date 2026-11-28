@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.33.0] - 2026-11-28
+
+### Añadido
+- Gangas encuentra ofertas con los precios de la aplicación de escritorio aunque no hayas escaneado; salen en azul y se comprueban al abrirlas.
+
+
 ## [0.32.0] - 2026-11-28
 
 ### Añadido

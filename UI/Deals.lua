@@ -83,6 +83,8 @@ local function createPanel(parent)
     panel.hint = label(panel, WIDTH - 16)
     panel.hint:SetWordWrap(true)
     panel.hint:SetTextColor(unpack(GRAY))
+    panel.appLegend = label(panel, WIDTH - 16)
+    panel.appLegend:SetWordWrap(true); panel.appLegend:SetTextColor(unpack(GRAY))
     panel.rotationLine = label(panel, ROTATION_WIDTH - 16, "LEFT")
     panel.itemActivityLine = label(panel, WIDTH - 16, "LEFT"); panel.itemActivityLine:SetTextColor(unpack(GRAY))
     panel.itemMarketLine = label(panel, WIDTH - 16, "LEFT"); panel.itemMarketLine:SetTextColor(unpack(GRAY))
@@ -113,7 +115,7 @@ end
 local function compute(now)
     local db, houseKey = GoldPilotDB or {}, addon.AuctionHouse.houseKey()
     local house = db.prices and db.prices[houseKey] or {}
-    local items, latest, fresh = {}, nil, false
+    local items, latest, fresh, own = {}, nil, false, {}
     local budget = { left = MAX_REQUESTS }
     for key in pairs(house) do
         if type(key) == "number" then
@@ -124,7 +126,29 @@ local function compute(now)
                 local history = addon.Prices.history(db, houseKey, key)
                 items[#items + 1] = { itemID = key, min = price.min, p50 = price.p50, qty = price.qty,
                     t = price.t, history = history.daily, vendor = vendorPrice(key, budget) }
+                own[key] = true
             end
+        end
+    end
+    local marketHouse = addon.Settings.get("appPrices") ~= false and addon.Market.house(houseKey) or nil
+    if marketHouse and marketHouse.t and now - marketHouse.t <= 7200 then
+        local cache = DealsUI.marketCandidates
+        if not cache or cache.houseKey ~= houseKey or cache.t ~= marketHouse.t or cache.items ~= marketHouse.items then
+            local list = {}
+            for key in pairs(marketHouse.items or {}) do
+                -- Las variantes de equipo no se pueden abrir por su id: solo entran objetos simples.
+                local value = type(key) == "number" and addon.Market.get(houseKey, key)
+                if value and (tonumber(value.d7) or 0) > 0 and (tonumber(value.qty) or 0) >= addon.Deals.defaults.minQty
+                    and tonumber(value.min) and tonumber(value.min) <= tonumber(value.d7) * addon.Deals.defaults.discount then
+                    list[#list + 1] = { itemID = tonumber(key) or key, min = value.min, p50 = value.p50,
+                        qty = value.qty, d7 = value.d7, t = marketHouse.t, source = "app" }
+                end
+            end
+            cache = { houseKey = houseKey, t = marketHouse.t, items = marketHouse.items, list = list }
+            DealsUI.marketCandidates = cache
+        end
+        for _, item in ipairs(cache.list) do
+            if not own[item.itemID] then items[#items + 1] = item end
         end
     end
     local moneyOK, money = addon.Compat.call("GetMoney")
@@ -135,6 +159,7 @@ local function compute(now)
         end
         items = affordable
     end
+    for _, item in ipairs(items) do if item.source == "app" then fresh = true; break end end
     return addon.Deals.find(items, { now = now, small = addon.Settings.get("dealsSmall") }), latest, fresh
 end
 
@@ -217,6 +242,7 @@ render = function()
     local view = GoldPilotCharDB.dealsView
     local houseKey = addon.AuctionHouse.houseKey()
     local rotationAvailable = addon.Settings.get("appPrices") ~= false and addon.Market.house(houseKey) ~= nil
+    local appHouse = addon.Market.house(houseKey)
     panel:SetWidth(rotationAvailable and ROTATION_WIDTH or WIDTH)
     panel.age:SetText(DealsUI.latest and string.format(addon.L.DEALS_AGE, addon.Theme.age(math.max(0, now - DealsUI.latest))) or "")
     panel.age:ClearAllPoints(); panel.age:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -panel.contentTop); panel.age:Show()
@@ -260,7 +286,7 @@ render = function()
             section.title:Hide(); for _, col in ipairs(section.columns) do col:Hide() end
             section.empty:Hide(); section.rotationColumn:Hide(); for _, row in ipairs(section.rows) do row.name:Hide(); row.price:Hide(); row.max:Hide(); row.profit:Hide(); row.rotation:Hide(); row.button:Hide() end
         end
-        panel.stale:Hide(); panel.hint:Hide()
+        panel.stale:Hide(); panel.hint:Hide(); panel.appLegend:Hide()
         y = addon.ShoppingView.render(panel, y, openItem)
     else
         addon.ShoppingView.hide(panel)
@@ -272,7 +298,7 @@ render = function()
         end
         panel.stale:ClearAllPoints(); panel.stale:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
         panel.stale:SetText(addon.L.DEALS_STALE); panel.stale:Show(); y = y + 24
-        panel.hint:Hide()
+        panel.hint:Hide(); panel.appLegend:Hide()
     elseif view ~= "list" then
         panel.stale:Hide()
         for _, kind in ipairs({ "resale", "vendor" }) do
@@ -302,7 +328,7 @@ render = function()
                     if deal then
                         local name = itemName(deal.itemID)
                         local rowY = -y
-                        setPoint(widgets.name, 8, rowY); widgets.name:SetText(addon.Widgets.truncate(name or "...", 22)); widgets.name:SetTextColor(unpack(PALE)); widgets.name:Show()
+                        setPoint(widgets.name, 8, rowY); widgets.name:SetText(addon.Widgets.truncate(name or "...", 22)); widgets.name:SetTextColor(unpack(deal.source == "app" and { 0.55, 0.75, 1 } or PALE)); widgets.name:Show()
                         setPoint(widgets.price, 160, rowY); widgets.price:SetText(money(deal.min, true)); widgets.price:SetTextColor(unpack(PALE)); widgets.price:Show()
                         setPoint(widgets.max, 238, rowY); widgets.max:SetText(money(deal.maxPay)); widgets.max:SetTextColor(unpack(PALE)); widgets.max:Show()
                         setPoint(widgets.profit, 316, rowY); widgets.profit:SetText(money(deal.profit)); widgets.profit:SetTextColor(unpack(kind == "resale" and GREEN or GOLD)); widgets.profit:Show()
@@ -326,8 +352,19 @@ render = function()
         end
         panel.hint:ClearAllPoints(); panel.hint:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
         -- Con un objeto abierto el recuadro ya es alto: la nota deja sitio al formulario de la lista.
-        if DealsUI.activeItem then panel.hint:Hide()
-        else panel.hint:SetText(addon.L.DEALS_HINT); panel.hint:Show(); y = y + 32 end
+        if DealsUI.activeItem then panel.hint:Hide(); panel.appLegend:Hide()
+        else
+            panel.hint:SetText(addon.L.DEALS_HINT); panel.hint:Show(); y = y + 32
+            local hasApp = false
+            for _, kind in ipairs({ "resale", "vendor" }) do
+                for _, deal in ipairs(rows[kind] or {}) do if deal.source == "app" then hasApp = true end end
+            end
+            if hasApp and appHouse and appHouse.t then
+                panel.appLegend:ClearAllPoints(); panel.appLegend:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -y)
+                panel.appLegend:SetText(string.format(addon.L.DEALS_APP_LEGEND, addon.Theme.age(now - appHouse.t)))
+                panel.appLegend:Show(); y = y + 28
+            else panel.appLegend:Hide() end
+        end
     end
     local active = DealsUI.activeItem
     if not active or not rotationAvailable then panel.rotationLine:Hide() end
