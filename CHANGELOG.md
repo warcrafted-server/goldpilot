@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.40.0] - 2026-11-29
+
+### Corregido
+- Gangas: las subastas de la aplicación (programa) nunca salían en «Vender al vendedor (seguro)».
+
+### Añadido
+- Gangas guarda el precio de vendedor del juego de cada objeto para reutilizarlo y para que lo lea el programa local.
+
 ## [0.39.0] - 2026-11-28
 
 ### Añadido

@@ -198,6 +198,7 @@ return {
             }
             local requests = 0
             C_Item.RequestLoadItemDataByID = function() requests = requests + 1 end
+            mock.items[42] = { sell = 0 }
             local house, now = addon.AuctionHouse.houseKey(), time()
             local appItems = { [42] = "100:1000:5:1000:3:12" }
             GoldPilotDB = { settings = { appPrices = true, deals = true, dealsAffordable = false }, prices = { [house] = {} } }

@@ -11,16 +11,30 @@ local function vendorPrice(key)
     if ItemData.cache[key] ~= nil then return ItemData.cache[key] end
     local itemID = addon.ItemKey.itemID(key)
     if not itemID then return nil end
+    local stored = type(GoldPilotDB) == "table" and type(GoldPilotDB.vendorPrices) == "table"
+        and tonumber(GoldPilotDB.vendorPrices[itemID]) or nil
     local lookup = itemID
     if type(key) == "string" and string.find(key, ":", 1, true) then
         lookup = GoldPilotDB and GoldPilotDB.links and GoldPilotDB.links[key] or itemID
     end
     local values = pack(addon.Compat.call("C_Item.GetItemInfo", lookup))
     if not values[1] then values = pack(addon.Compat.call("GetItemInfo", lookup)) end
-    local price = values[1] and tonumber(values[12]) or nil
-    if price ~= nil then
-        ItemData.cache[key] = price
+    if values[1] and values[2] ~= nil then
+        local price = tonumber(values[12])
+        if price ~= nil then
+            ItemData.cache[key] = price
+            -- El precio de vendedor no cambia: se guarda para reutilizarlo y para que el programa lo lea.
+            if price > 0 and type(GoldPilotDB) == "table" then
+                if type(GoldPilotDB.vendorPrices) ~= "table" then GoldPilotDB.vendorPrices = {} end
+                GoldPilotDB.vendorPrices[itemID] = price
+            end
+        end
         return price
+    end
+    -- Sin datos del objeto no se pide nada: el precio guardado hace de caché.
+    if stored then
+        ItemData.cache[key] = stored
+        return stored
     end
     if not ItemData.requested[itemID] then
         ItemData.requested[itemID] = true

@@ -114,8 +114,21 @@ end
 
 -- Pedir el precio de vendedor de un objeto sin cargar lanza una consulta al servidor: con miles a la vez
 -- puede cortar la conexión, así que se piden pocos en cada cálculo.
-local function vendorPrice(id, budget)
-    if addon.Compat.has("C_Item.IsItemDataCachedByID") and not api("C_Item.IsItemDataCachedByID", id) then
+local NO_BUDGET = { left = 0 }
+
+-- La comprobación de caché se resuelve una vez por cálculo: con miles de ids, preguntarla con Compat en cada uno es lento.
+local function cacheCheck()
+    local item = type(_G.C_Item) == "table" and _G.C_Item or nil
+    local isCached = item and item.IsItemDataCachedByID
+    return type(isCached) == "function" and isCached or false
+end
+
+local function vendorPrice(id, budget, isCached)
+    local db = GoldPilotDB
+    local stored = type(db) == "table" and type(db.vendorPrices) == "table" and tonumber(db.vendorPrices[id])
+    if stored then return stored end
+    if isCached == nil then isCached = cacheCheck() end
+    if isCached and not isCached(id) then
         if budget.left > 0 then
             budget.left = budget.left - 1
             addon.Compat.call("C_Item.RequestLoadItemDataByID", id)
@@ -123,14 +136,81 @@ local function vendorPrice(id, budget)
         return nil
     end
     local vendor = addon.Valuation.vendor(id)
-    return vendor and vendor.price
+    if vendor then return vendor.price end
+    -- Datos cargados sin precio de vendedor: el objeto no se vende y no se vuelve a pedir.
+    if isCached then return 0 end
+    local ok, name = addon.Compat.call("C_Item.GetItemInfo", id)
+    if not ok then ok, name = addon.Compat.call("GetItemInfo", id) end
+    if ok and name then return 0 end
+end
+
+local function vendorMinProfit()
+    return addon.Settings.get("dealsSmall") and 1 or addon.Deals.defaults.vendorMinProfit
+end
+
+local function marketCandidates(marketHouse, houseKey, minProfit)
+    local cache = DealsUI.marketCandidates
+    if cache and cache.houseKey == houseKey and cache.t == marketHouse.t and cache.items == marketHouse.items
+        and cache.minProfit == minProfit then
+        return cache
+    end
+    local list, rows, pending = {}, {}, {}
+    for key in pairs(marketHouse.items or {}) do
+        -- Las variantes de equipo no se pueden abrir por su id: solo entran objetos simples.
+        local value = type(key) == "number" and addon.Market.get(houseKey, key)
+        if value and tonumber(value.min) then
+            local itemID = tonumber(key) or key
+            pending[#pending + 1] = itemID
+            if (tonumber(value.d7) or 0) > 0 and (tonumber(value.qty) or 0) >= addon.Deals.defaults.minQty
+                and tonumber(value.min) <= tonumber(value.d7) * addon.Deals.defaults.discount then
+                local row = { itemID = itemID, min = value.min, p50 = value.p50, qty = value.qty,
+                    d7 = value.d7, t = marketHouse.t, source = "app" }
+                list[#list + 1] = row
+                rows[itemID] = row
+            end
+        end
+    end
+    cache = { houseKey = houseKey, t = marketHouse.t, items = marketHouse.items, list = list,
+        rows = rows, pending = pending, requested = {}, vendor = {}, minProfit = minProfit }
+    DealsUI.marketCandidates = cache
+    return cache
+end
+
+-- Los precios de vendedor se descubren poco a poco: los que aún no se conocen quedan para el siguiente cálculo.
+-- Se recorren todos los pendientes porque los que ya están guardados o en caché no cuestan peticiones.
+local function resolveVendorCandidates(cache, budget, isCached)
+    local minProfit = cache.minProfit
+    local kept = {}
+    for _, id in ipairs(cache.pending) do
+        local vendor
+        if cache.requested[id] then
+            vendor = vendorPrice(id, NO_BUDGET, isCached)
+        elseif isCached or budget.left > 0 then
+            -- Sin comprobación de caché solo se mira lo pedido: saber si hay datos exige pedirlos.
+            local left = budget.left
+            vendor = vendorPrice(id, budget, isCached)
+            if budget.left < left then cache.requested[id] = true end
+        end
+        if vendor == nil then
+            kept[#kept + 1] = id
+        else
+            local row = cache.rows[id]
+            if row then row.vendor = vendor end
+            local value = addon.Market.get(cache.houseKey, id)
+            if value and tonumber(value.min) and tonumber(value.min) <= vendor - minProfit and not row then
+                cache.vendor[#cache.vendor + 1] = { itemID = id, min = value.min, p50 = value.p50,
+                    qty = value.qty, d7 = value.d7, t = cache.t, source = "app", vendor = vendor }
+            end
+        end
+    end
+    cache.pending = kept
 end
 
 local function compute(now)
     local db, houseKey = GoldPilotDB or {}, addon.AuctionHouse.houseKey()
     local house = db.prices and db.prices[houseKey] or {}
     local items, latest, fresh, own = {}, nil, false, {}
-    local budget = { left = MAX_REQUESTS }
+    local budget, isCached = { left = MAX_REQUESTS }, cacheCheck()
     for key in pairs(house) do
         if type(key) == "number" then
             local price = addon.Prices.get(db, houseKey, key)
@@ -139,29 +219,19 @@ local function compute(now)
                 latest = math.max(latest or 0, price.t)
                 local history = addon.Prices.history(db, houseKey, key)
                 items[#items + 1] = { itemID = key, min = price.min, p50 = price.p50, qty = price.qty,
-                    t = price.t, history = history.daily, vendor = vendorPrice(key, budget) }
+                    t = price.t, history = history.daily, vendor = vendorPrice(key, budget, isCached) }
                 own[key] = true
             end
         end
     end
     local marketHouse = addon.Settings.get("appPrices") ~= false and addon.Market.house(houseKey) or nil
     if marketHouse and marketHouse.t and now - marketHouse.t <= 7200 then
-        local cache = DealsUI.marketCandidates
-        if not cache or cache.houseKey ~= houseKey or cache.t ~= marketHouse.t or cache.items ~= marketHouse.items then
-            local list = {}
-            for key in pairs(marketHouse.items or {}) do
-                -- Las variantes de equipo no se pueden abrir por su id: solo entran objetos simples.
-                local value = type(key) == "number" and addon.Market.get(houseKey, key)
-                if value and (tonumber(value.d7) or 0) > 0 and (tonumber(value.qty) or 0) >= addon.Deals.defaults.minQty
-                    and tonumber(value.min) and tonumber(value.min) <= tonumber(value.d7) * addon.Deals.defaults.discount then
-                    list[#list + 1] = { itemID = tonumber(key) or key, min = value.min, p50 = value.p50,
-                        qty = value.qty, d7 = value.d7, t = marketHouse.t, source = "app" }
-                end
-            end
-            cache = { houseKey = houseKey, t = marketHouse.t, items = marketHouse.items, list = list }
-            DealsUI.marketCandidates = cache
-        end
+        local cache = marketCandidates(marketHouse, houseKey, vendorMinProfit())
+        resolveVendorCandidates(cache, budget, isCached)
         for _, item in ipairs(cache.list) do
+            if not own[item.itemID] then items[#items + 1] = item end
+        end
+        for _, item in ipairs(cache.vendor) do
             if not own[item.itemID] then items[#items + 1] = item end
         end
     end
