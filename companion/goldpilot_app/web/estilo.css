@@ -1,0 +1,277 @@
+:root {
+  --fondo: #14110c;
+  --panel: #1e1a12;
+  --borde: #3a3020;
+  --dorado: #e6b84a;
+  --texto: #ecdcb8;
+  --gris: #9a9080;
+  --verde: #66e066;
+  --rojo: #ff5040;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.cabecera,
+.pestanas,
+.contenido {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 24px;
+  padding-bottom: 16px;
+}
+
+.cabecera h1 {
+  margin: 0;
+  color: var(--dorado);
+  font-size: 28px;
+  letter-spacing: 0.5px;
+}
+
+.campo-casa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gris);
+}
+
+select {
+  background: var(--panel);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+}
+
+select:focus-visible,
+.boton:focus-visible,
+.pestana:focus-visible {
+  outline: 2px solid var(--dorado);
+  outline-offset: 2px;
+}
+
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--borde);
+  padding-bottom: 0;
+}
+
+.pestana {
+  background: transparent;
+  color: var(--gris);
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: 10px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pestana:hover {
+  color: var(--texto);
+  background: var(--panel);
+}
+
+.pestana.activa {
+  color: var(--dorado);
+  background: var(--panel);
+  border-color: var(--borde);
+}
+
+.contenido {
+  padding-top: 20px;
+  padding-bottom: 48px;
+}
+
+.panel {
+  display: none;
+}
+
+.panel.activo {
+  display: block;
+}
+
+.proximamente {
+  margin: 0;
+  padding: 60px 0;
+  text-align: center;
+  color: var(--gris);
+  font-size: 18px;
+}
+
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.tarjeta {
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 16px 18px;
+}
+
+.tarjeta h2,
+.titulo-seccion {
+  margin: 0 0 8px;
+  color: var(--dorado);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.titulo-seccion {
+  margin-top: 24px;
+  font-size: 16px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.valor {
+  margin: 0;
+  font-size: 19px;
+}
+
+.detalle {
+  margin: 6px 0 0;
+  color: var(--gris);
+  font-size: 13px;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lista li {
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: 8px 14px;
+}
+
+.lista .vacia {
+  color: var(--gris);
+  background: transparent;
+  border-style: dashed;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.tabla th,
+.tabla td {
+  text-align: left;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.tabla th {
+  color: var(--gris);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tabla tr:last-child td {
+  border-bottom: none;
+}
+
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.boton {
+  background: var(--dorado);
+  color: #1a1408;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.boton:hover {
+  filter: brightness(1.08);
+}
+
+.boton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.aviso {
+  color: var(--gris);
+}
+
+.en-marcha {
+  color: var(--verde);
+}
+
+.parado {
+  color: var(--rojo);
+}
+
+.grafico {
+  width: 100%;
+  height: auto;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.grafico .rejilla {
+  stroke: var(--borde);
+  stroke-width: 1;
+}
+
+.grafico .eje {
+  stroke: var(--gris);
+  stroke-width: 1;
+}
+
+.grafico .etiqueta-grafico {
+  fill: var(--gris);
+  font-size: 11px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}

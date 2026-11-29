@@ -5,7 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-SHORTCUTS = (("Iniciar GoldPilot", "iniciar"), ("Parar GoldPilot", "parar"), ("Estado de GoldPilot", "estado"))
+SHORTCUTS = (("Iniciar GoldPilot", "iniciar"), ("Parar GoldPilot", "parar"),
+             ("Estado de GoldPilot", "estado"), ("Panel de GoldPilot", "panel"))
+# El panel se queda abierto hasta cerrar la consola, así que no lleva el aviso en una ventana.
+NO_AVISO = ("panel",)
 
 
 def desktop_path():
@@ -46,7 +49,8 @@ def main(argv=None, desktop=None, runner=subprocess.run, executable=None):
     folder = Path(__file__).resolve().parent
     for name, command in SHORTCUTS:
         link = desktop / f"{name}.lnk"
-        script = shortcut_script(link, pythonw, f"-m goldpilot_app {command} --aviso", folder)
+        arguments = f"-m goldpilot_app {command}" + ("" if command in NO_AVISO else " --aviso")
+        script = shortcut_script(link, pythonw, arguments, folder)
         runner(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
                check=True, capture_output=True)
         print(f"Creado {link}")

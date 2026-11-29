@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## [0.9.0] - 2026-11-28
+
+### Añadido
+
+- Panel web local con `python -m goldpilot_app panel`, con pestañas y la pestaña Programa ya funcionando: estado, casas, últimas fotos, nombres guardados, tamaño de la base y archivo de datos del addon.
+- Acceso directo «Panel de GoldPilot».
+
 ## [0.8.0] - 2026-11-28
 
 ### Añadido

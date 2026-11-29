@@ -28,11 +28,14 @@ python -m goldpilot_app estado
 python -m goldpilot_app iniciar
 python -m goldpilot_app parar
 python -m goldpilot_app vigilar
+python -m goldpilot_app panel
 python -m goldpilot_app borrar
 python -m goldpilot_app borrar --si
 ```
 
-`once` consulta las casas configuradas y guarda las fotos nuevas. `casa` lista las candidatas, fija una casa o vuelve a la detección automática. `estado` indica si está en marcha y muestra las últimas fotos y las horas observadas sin conectarse a la red. `iniciar` y `parar` arrancan y detienen el programa en segundo plano; `vigilar` hace lo mismo en la propia consola (se sale con Ctrl+C). `borrar` muestra qué datos eliminaría; añade `--si` para borrarlos (no elimina `api.env` ni `config.json`). Añade `--aviso` a una orden (salvo `vigilar`) para mostrar su resultado en una ventana.
+`once` consulta las casas configuradas y guarda las fotos nuevas. `casa` lista las candidatas, fija una casa o vuelve a la detección automática. `estado` indica si está en marcha y muestra las últimas fotos y las horas observadas sin conectarse a la red. `iniciar` y `parar` arrancan y detienen el programa en segundo plano; `vigilar` hace lo mismo en la propia consola (se sale con Ctrl+C). `borrar` muestra qué datos eliminaría; añade `--si` para borrarlos (no elimina `api.env` ni `config.json`). Añade `--aviso` a una orden (salvo `vigilar` y `panel`) para mostrar su resultado en una ventana.
+
+`panel` abre en el navegador un panel de GoldPilot con pestañas. Solo se puede ver desde tu propio PC: el programa escucha únicamente en `127.0.0.1` y no acepta peticiones de otras máquinas. La pestaña Programa muestra el estado, las últimas fotos, los nombres guardados, el tamaño de la base y el archivo de datos del addon, y tiene un botón para lanzar una actualización. Se cierra con Ctrl+C en la consola. Usa `--puerto` para elegir el puerto (por defecto 8765; si está ocupado prueba los diez siguientes) y `--sin-navegador` para no abrir el navegador.
 
 ## Datos y configuración
 
@@ -57,7 +60,7 @@ El programa lee, sin modificarlos, los datos guardados del addon (libro de opera
 
 ## Uso diario
 
-Ejecuta `python crear_accesos.py` para instalar en el escritorio los accesos **Iniciar GoldPilot**, **Parar GoldPilot** y **Estado de GoldPilot**. Usa `--quitar` para eliminarlos. Inicia GoldPilot antes de jugar y páralo al terminar. Los datos nuevos aparecen en el juego con `/reload` o con el botón «Actualizar precios». El programa no se instala como servicio ni arranca con Windows.
+Ejecuta `python crear_accesos.py` para instalar en el escritorio los accesos **Iniciar GoldPilot**, **Parar GoldPilot**, **Estado de GoldPilot** y **Panel de GoldPilot**. Usa `--quitar` para eliminarlos. Inicia GoldPilot antes de jugar y páralo al terminar. Los datos nuevos aparecen en el juego con `/reload` o con el botón «Actualizar precios». El programa no se instala como servicio ni arranca con Windows.
 
 Los datos obtenidos de la API se borran a los 30 días aunque el programa haya estado parado; se guardan 7 días de precios diarios. Las horas observadas se cuentan mientras GoldPilot está en marcha; la primera foto de cada sesión no cuenta como tiempo observado. La actividad y los errores quedan en `%USERPROFILE%\.goldpilot\registro.log` (o en la carpeta `GOLDPILOT_HOME`).
 

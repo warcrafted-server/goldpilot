@@ -4,15 +4,18 @@ import argparse
 import copy
 import contextlib
 import gzip
+import http.client
 from io import StringIO
 import json
 import logging
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import time
+import webbrowser
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -634,7 +637,80 @@ def _stop(home, sleep):
     return 1, f"GoldPilot sigue en marcha; consulta {home / 'registro.log'}."
 
 
-def _dispatch(args, home, api_factory, launcher, sleep, clock):
+def _read_panel(home):
+    try:
+        value = json.loads((home / "panel.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    port = value.get("puerto") if isinstance(value, dict) else None
+    if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        return None
+    return value
+
+
+def _panel_alive(port):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        connection.request("GET", "/api/estado")
+        return connection.getresponse().status == 200
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def _port_busy(port):
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.settimeout(0.25)
+    try:
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+    finally:
+        probe.close()
+
+
+def _panel(home, port, sin_navegador, launcher, opener):
+    # La importación va aquí para que panel.py pueda usar cli sin un ciclo al cargar.
+    from . import panel
+
+    running = _read_panel(home)
+    if running is not None and _panel_alive(running["puerto"]):
+        url = f"http://127.0.0.1:{running['puerto']}/"
+        if not sin_navegador:
+            opener(url)
+        _print(f"El panel ya está en marcha en {url}")
+        return 0
+    server = chosen = None
+    for candidate in range(port, port + 11):
+        if candidate > 65535 or _port_busy(candidate):
+            continue
+        try:
+            server = panel.make_server(home, candidate, launcher)
+        except OSError:
+            continue
+        chosen = candidate
+        break
+    if server is None:
+        _print(f"No hay ningún puerto libre a partir del {port}.")
+        return 1
+    url = f"http://127.0.0.1:{chosen}/"
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        (home / "panel.json").write_text(
+            json.dumps({"puerto": chosen, "pid": os.getpid()}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8")
+        if not sin_navegador:
+            opener(url)
+        _print(f"Panel de GoldPilot en {url} (Ctrl+C para salir).")
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        (home / "panel.json").unlink(missing_ok=True)
+        server.server_close()
+    return 0
+
+
+def _dispatch(args, home, api_factory, launcher, sleep, clock, opener):
     config = load_config(home)
     if args.command != "parar":
         _expire(home, config, clock())
@@ -648,6 +724,8 @@ def _dispatch(args, home, api_factory, launcher, sleep, clock):
         return code
     if args.command == "vigilar":
         return _run_watch(home, api_factory, clock, sleep)
+    if args.command == "panel":
+        return _panel(home, args.puerto, args.sin_navegador, launcher, opener)
     if args.command == "casa":
         if args.faction:
             return _house(home, config, None, args.faction, args.house_id)
@@ -665,18 +743,22 @@ def _dispatch(args, home, api_factory, launcher, sleep, clock):
         _close(logger)
 
 
-def main(argv=None, api_factory=None, home=None, launcher=None, sleep=time.sleep, clock=time.time):
+def main(argv=None, api_factory=None, home=None, launcher=None, sleep=time.sleep, clock=time.time, opener=None):
     parser = argparse.ArgumentParser(prog="goldpilot_app")
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("once", "iniciar", "parar", "estado", "casa", "vigilar", "borrar"):
+    for command in ("once", "iniciar", "parar", "estado", "casa", "vigilar", "borrar", "panel"):
         sub = commands.add_parser(command)
-        if command != "vigilar":
+        if command not in ("vigilar", "panel"):
             sub.add_argument("--aviso", action="store_true", help="muestra el resultado en una ventana")
         if command == "borrar":
             sub.add_argument("--si", action="store_true", help="borra los datos locales")
         if command == "casa":
             sub.add_argument("faction", nargs="?", choices=FACTIONS)
             sub.add_argument("house_id", nargs="?")
+        if command == "panel":
+            sub.add_argument("--puerto", type=int, default=8765,
+                             help="puerto local del panel (si está ocupado se prueba el siguiente)")
+            sub.add_argument("--sin-navegador", action="store_true", help="no abre el navegador")
     args = parser.parse_args(argv)
     if args.command == "casa" and ((args.faction is None) != (args.house_id is None)):
         parser.error("casa requiere facción e id, o ningún argumento")
@@ -686,11 +768,13 @@ def main(argv=None, api_factory=None, home=None, launcher=None, sleep=time.sleep
                 raise ValueError
         except ValueError:
             parser.error("el id de casa debe ser un entero positivo o auto")
+    if args.command == "panel" and not 1 <= args.puerto <= 65535:
+        parser.error("el puerto debe estar entre 1 y 65535")
     home = Path(home) if home is not None else data_home()
 
     def run():
         try:
-            return _dispatch(args, home, api_factory, launcher, sleep, clock)
+            return _dispatch(args, home, api_factory, launcher, sleep, clock, opener or webbrowser.open)
         except ApiError as error:
             _fail(home, str(error))
         except Exception as error:

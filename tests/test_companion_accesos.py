@@ -10,7 +10,7 @@ import crear_accesos
 
 
 class ShortcutTests(unittest.TestCase):
-    def test_creates_three_shortcuts_with_escaped_paths(self):
+    def test_creates_four_shortcuts_with_escaped_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "carpeta d'Ana"
             root.mkdir()
@@ -19,11 +19,12 @@ class ShortcutTests(unittest.TestCase):
             with redirect_stdout(StringIO()):
                 crear_accesos.main([], desktop=root, runner=lambda arguments, **kwargs: calls.append(arguments),
                                    executable=root / "python.exe")
-            self.assertEqual(len(calls), 3)
+            self.assertEqual(len(calls), 4)
             self.assertEqual(len(calls[0]), 5)
             script = calls[0][-1]
             self.assertIn("carpeta d''Ana", script)
             self.assertIn("$s.Arguments='-m goldpilot_app iniciar --aviso'", script)
+            self.assertIn("$s.Arguments='-m goldpilot_app panel'", calls[-1][-1])
 
     def test_remove_deletes_only_its_shortcuts(self):
         with tempfile.TemporaryDirectory() as directory:

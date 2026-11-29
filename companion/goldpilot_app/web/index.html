@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoldPilot</title>
+  <link rel="stylesheet" href="/web/estilo.css">
+</head>
+<body>
+  <header class="cabecera">
+    <h1>GoldPilot</h1>
+    <label class="campo-casa">
+      <span>Casa de subastas</span>
+      <select id="selector-casa">
+        <option value="Alliance">Alianza</option>
+        <option value="Horde">Horda</option>
+      </select>
+    </label>
+  </header>
+
+  <nav class="pestanas" id="pestanas">
+    <button type="button" class="pestana activa" data-panel="resumen">Resumen</button>
+    <button type="button" class="pestana" data-panel="precios">Precios</button>
+    <button type="button" class="pestana" data-panel="mercado">Mercado</button>
+    <button type="button" class="pestana" data-panel="comercio">Mi comercio</button>
+    <button type="button" class="pestana" data-panel="programa">Programa</button>
+  </nav>
+
+  <main class="contenido">
+    <section id="panel-resumen" class="panel activo">
+      <p class="proximamente">Próximamente</p>
+    </section>
+    <section id="panel-precios" class="panel">
+      <p class="proximamente">Próximamente</p>
+    </section>
+    <section id="panel-mercado" class="panel">
+      <p class="proximamente">Próximamente</p>
+    </section>
+    <section id="panel-comercio" class="panel">
+      <p class="proximamente">Próximamente</p>
+    </section>
+
+    <section id="panel-programa" class="panel">
+      <div class="tarjetas">
+        <article class="tarjeta">
+          <h2>Estado del programa</h2>
+          <p id="estado-programa" class="valor">Cargando…</p>
+        </article>
+        <article class="tarjeta">
+          <h2>Tamaño de la base</h2>
+          <p id="tamano-base" class="valor">—</p>
+        </article>
+        <article class="tarjeta">
+          <h2>Nombres guardados</h2>
+          <p id="nombres-guardados" class="valor">—</p>
+        </article>
+        <article class="tarjeta">
+          <h2>Datos del addon</h2>
+          <p id="archivo-addon" class="valor">—</p>
+          <p id="fecha-addon" class="detalle"></p>
+        </article>
+      </div>
+
+      <h2 class="titulo-seccion">Casas</h2>
+      <ul id="lista-casas" class="lista"></ul>
+
+      <h2 class="titulo-seccion">Últimas fotos</h2>
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Casa</th>
+            <th>Datos</th>
+            <th>Fecha</th>
+            <th>Horas observadas</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-fotos"></tbody>
+      </table>
+      <p id="sin-fotos" class="detalle">Todavía no hay fotos guardadas.</p>
+
+      <div class="acciones">
+        <button type="button" id="boton-actualizar" class="boton">Actualizar ahora</button>
+        <span id="aviso-actualizar" class="aviso"></span>
+      </div>
+
+      <p class="detalle">
+        Versión <span id="version">—</span>. Los datos de la casa de subastas proceden del
+        servicio de datos de Blizzard Entertainment y se borran a los 30 días.
+      </p>
+    </section>
+  </main>
+
+  <script src="/web/app.js"></script>
+</body>
+</html>
