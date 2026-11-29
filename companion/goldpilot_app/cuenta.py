@@ -57,10 +57,32 @@ def _section_list(value):
     return result
 
 
+def _names_by_id(item_names):
+    # itemNames va como {nombre: id}; se invierte y el orden alfabético fija qué nombre gana.
+    names = {}
+    for name in sorted(item_names, key=str):
+        item_id = item_names[name]
+        if isinstance(name, str) and isinstance(item_id, int) and not isinstance(item_id, bool):
+            names.setdefault(item_id, name)
+    return names
+
+
+def _vendor_prices(value):
+    prices = {}
+    if not isinstance(value, dict):
+        return prices
+    for item_id, price in value.items():
+        if (isinstance(item_id, int) and not isinstance(item_id, bool)
+                and isinstance(price, int) and not isinstance(price, bool) and price > 0):
+            prices[item_id] = price
+    return prices
+
+
 def _data(path, mtime, values):
     database = values.get("GoldPilotDB")
     if not isinstance(database, dict):
         database = {}
+    item_names = _section_dict(database.get("itemNames"))
     return {
         "path": str(path),
         "mtime": float(mtime),
@@ -68,7 +90,9 @@ def _data(path, mtime, values):
         "sessions": database.get("sessions"),
         "shopping": _section_dict(database.get("shopping")),
         "chars": _section_dict(database.get("chars")),
-        "itemNames": _section_dict(database.get("itemNames")),
+        "itemNames": item_names,
+        "namesById": _names_by_id(item_names),
+        "vendorPrices": _vendor_prices(database.get("vendorPrices")),
         "personal": database.get("personal"),
         "houses": _section_dict(database.get("houses")),
     }

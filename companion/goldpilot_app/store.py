@@ -189,6 +189,25 @@ class Store:
             f"SELECT id, name FROM items WHERE name IS NOT NULL AND id IN ({marks})", ids).fetchall()
         return dict(rows)
 
+    def vendor_prices(self, ids, addon=None):
+        """Precio de vendedor por unidad: el del addon manda sobre el de la API."""
+        ids = list(dict.fromkeys(int(item_id) for item_id in ids))
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        values = dict(self.connection.execute(
+            f"SELECT id, vendor FROM items WHERE vendor IS NOT NULL AND vendor > 0 AND id IN ({marks})",
+            ids).fetchall())
+        addon = addon if isinstance(addon, dict) else {}
+        result = {}
+        for item_id in ids:
+            price = addon.get(item_id)
+            if not (isinstance(price, int) and not isinstance(price, bool) and price > 0):
+                price = values.get(item_id)
+            if isinstance(price, int) and not isinstance(price, bool) and price > 0:
+                result[item_id] = price
+        return result
+
     def rates(self, house, now):
         rows = self.connection.execute("""
             SELECT h.key, h.flow, SUM(h.sold + h.likely),

@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## [0.14.0] - 2026-11-29
+
+### Añadido
+
+- Nombres y precio de vendedor del addon para los objetos que la API de Blizzard no conoce.
+
+### Corregido
+
+- La reserva de nombres del addon se leía al revés.
+
 ## [0.13.0] - 2026-11-29
 
 ### Añadido

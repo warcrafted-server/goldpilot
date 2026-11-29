@@ -145,6 +145,24 @@ class StoreTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_vendor_prices_prefer_addon_and_fall_back_to_api(self):
+        store = Store(":memory:")
+        try:
+            store.save_item(1, {"name": "Uno", "quality": None, "class": None,
+                                "subclass": None, "vendor": 30}, 100)
+            store.save_item(2, {"name": "Dos", "quality": None, "class": None,
+                                "subclass": None, "vendor": 0}, 100)
+            store.save_item(3, None, 100)
+            addon = {1: 50, 2: 20, 4: 10, 5: 0, "6": 10, 7: True}
+            self.assertEqual(store.vendor_prices([1, 2, 3, 4, 5, "6", 7], addon),
+                             {1: 50, 2: 20, 4: 10})
+            self.assertEqual(store.vendor_prices([1, 2, 3]), {1: 30})
+            self.assertEqual(store.vendor_prices([1], None), {1: 30})
+            self.assertEqual(store.vendor_prices([]), {})
+            self.assertEqual(store.vendor_prices([1, 1], {1: 50}), {1: 50})
+        finally:
+            store.close()
+
     def test_database_without_folded_column_is_migrated(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "old.sqlite"

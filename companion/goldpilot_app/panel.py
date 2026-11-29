@@ -87,17 +87,17 @@ def _buscar(home, text):
             store.close()
     # Los nombres que el addon guarda cubren objetos que aún no se han pedido a la API.
     account = _account(home) if len(resultados) < 30 else None
-    names = account.get("itemNames") if account is not None else None
+    names = account.get("namesById") if account is not None else None
     if isinstance(names, dict):
         needle = fold(text)
-        for key in sorted(names, key=str):
-            name = names[key]
-            if not isinstance(name, str) or not str(key).isdigit() or str(key) in vistos:
+        for item_id in sorted(names, key=str):
+            name = names[item_id]
+            if not isinstance(name, str) or not isinstance(item_id, int) or str(item_id) in vistos:
                 continue
             if needle not in fold(name):
                 continue
-            resultados.append({"id": int(key), "nombre": name, "calidad": None})
-            vistos.add(str(key))
+            resultados.append({"id": item_id, "nombre": name, "calidad": None})
+            vistos.add(str(item_id))
             if len(resultados) >= 30:
                 break
     return {"resultados": resultados}
@@ -114,6 +114,7 @@ def _objeto(home, config, clave, casa):
     now = int(time.time())
     nombre = calidad = vendedor = None
     actual, rotacion, horas, dias, variantes = None, None, [], [], []
+    account = _account(home)
     database = home / "goldpilot.sqlite"
     if database.is_file():
         store = Store(database)
@@ -121,7 +122,9 @@ def _objeto(home, config, clave, casa):
             row = store.connection.execute(
                 "SELECT name, quality, vendor FROM items WHERE id=?", (item_id,)).fetchone()
             if row is not None:
-                nombre, calidad, vendedor = row
+                nombre, calidad, _vendor = row
+            prices = account.get("vendorPrices") if account is not None else None
+            vendedor = store.vendor_prices([item_id], prices).get(item_id)
             latest = store.item_latest(house, clave)
             if latest is not None:
                 actual = {"t": latest[0], "min": latest[1], "mediana": latest[2], "cantidad": latest[3]}
@@ -142,13 +145,17 @@ def _objeto(home, config, clave, casa):
                 (house, clave, str(item_id))).fetchall()]
         finally:
             store.close()
-    if nombre is None:
-        account = _account(home)
-        names = account.get("itemNames") if account is not None else None
-        if isinstance(names, dict):
-            nombre = names.get(str(item_id)) or names.get(item_id) or names.get(clave)
+    if nombre is None or vendedor is None:
+        names = account.get("namesById") if account is not None else None
+        if nombre is None and isinstance(names, dict):
+            nombre = names.get(item_id)
             if not isinstance(nombre, str):
                 nombre = None
+        if vendedor is None:
+            prices = account.get("vendorPrices") if account is not None else None
+            price = prices.get(item_id) if isinstance(prices, dict) else None
+            if isinstance(price, int) and not isinstance(price, bool) and price > 0:
+                vendedor = price
     return {
         "clave": clave,
         "id": item_id,
@@ -189,7 +196,7 @@ def _mercado(home, config, casa, now):
         finally:
             store.close()
     account = _account(home) if len(names) < len(ids) else None
-    addon_names = account.get("itemNames") if account is not None else None
+    addon_names = account.get("namesById") if account is not None else None
     if not isinstance(addon_names, dict):
         addon_names = {}
     for rows in result.values():
@@ -197,7 +204,7 @@ def _mercado(home, config, casa, now):
             item_id = row["id"]
             name = names.get(item_id)
             if not isinstance(name, str) and item_id is not None:
-                name = addon_names.get(str(item_id)) or addon_names.get(item_id)
+                name = addon_names.get(item_id)
             row["nombre"] = name if isinstance(name, str) else None
     return result
 
@@ -223,7 +230,7 @@ def _lista(account, prices):
         entries = [(None, entry) for entry in shopping]
     else:
         entries = []
-    names = account.get("itemNames")
+    names = account.get("namesById")
     names = names if isinstance(names, dict) else {}
     rows = []
     for key, entry in entries:
@@ -235,9 +242,7 @@ def _lista(account, prices):
         maximo = _positivo(entry.get("max"))
         if item_id is None or maximo is None:
             continue
-        name = names.get(str(item_id))
-        if not isinstance(name, str):
-            name = names.get(item_id)
+        name = names.get(item_id)
         price = prices.get(str(item_id))
         if price is None:
             price = prices.get(item_id)

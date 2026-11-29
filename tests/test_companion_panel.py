@@ -118,7 +118,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.13.0")
+        self.assertEqual(state["version"], "0.14.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -148,7 +148,7 @@ class PanelServerTests(unittest.TestCase):
         saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
         saved.mkdir(parents=True)
         (saved / "GoldPilot.lua").write_text(
-            'GoldPilotDB = { itemNames = { [4471] = "Paño de lino fino", [4470] = "Otro nombre" } }\n',
+            'GoldPilotDB = { itemNames = { ["Paño de lino fino"] = 4471, ["Otro nombre"] = 4470 } }\n',
             encoding="utf-8")
         for text in ("pano", "PAÑO", "Paño de Lino"):
             response = self.get("/api/buscar?q=" + quote(text))
@@ -177,6 +177,64 @@ class PanelServerTests(unittest.TestCase):
         self.assertIsNone(card["vendedor"])
         self.assertIsNone(card["actual"])
         self.assertEqual(card["variantes"], [])
+
+    def test_search_finds_item_that_only_the_addon_knows(self):
+        saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        (saved / "GoldPilot.lua").write_text(
+            'GoldPilotDB = { itemNames = { ["Bocanegra graso"] = 6358 } }\n', encoding="utf-8")
+        response = self.get("/api/buscar?q=bocanegra")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.read().decode("utf-8")),
+                         {"resultados": [{"id": 6358, "nombre": "Bocanegra graso",
+                                          "calidad": None}]})
+
+    def test_item_card_uses_addon_name_and_vendor_when_api_has_404(self):
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(6358, None, START)
+        finally:
+            store.close()
+        saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        (saved / "GoldPilot.lua").write_text(
+            'GoldPilotDB = {\n'
+            '  itemNames = { ["Bocanegra graso"] = 6358 },\n'
+            '  vendorPrices = { [6358] = 125 },\n'
+            '}\n', encoding="utf-8")
+        response = self.get("/api/objeto?clave=6358&casa=Alliance")
+        self.assertEqual(response.status, 200)
+        card = json.loads(response.read().decode("utf-8"))
+        self.assertEqual(card["nombre"], "Bocanegra graso")
+        self.assertEqual(card["vendedor"], 125)
+        self.assertIsNone(card["calidad"])
+        self.assertIsNone(card["actual"])
+
+    def test_item_card_prefers_addon_vendor_price_over_api(self):
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(123, {"name": "Espada", "quality": "RARE", "class": 2,
+                                  "subclass": 7, "vendor": 42}, START)
+        finally:
+            store.close()
+        saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        (saved / "GoldPilot.lua").write_text(
+            'GoldPilotDB = { vendorPrices = { [123] = 77 } }\n', encoding="utf-8")
+        card = json.loads(self.get("/api/objeto?clave=123&casa=Alliance")
+                          .read().decode("utf-8"))
+        self.assertEqual(card["nombre"], "Espada")
+        self.assertEqual(card["vendedor"], 77)
+
+    def test_routes_work_without_account(self):
+        for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance",
+                     "/api/mercado?casa=Alliance", "/api/comercio?periodo=7",
+                     "/api/resumen?casa=Alliance"):
+            response = self.get(path)
+            self.assertEqual(response.status, 200, path)
+            response.read()
+        self.assertEqual(json.loads(self.get("/api/comercio?periodo=7")
+                                    .read().decode("utf-8")), {"sin_datos": True})
 
     def test_item_card_with_current_price_days_variants_and_rotation(self):
         now = int(time.time())
@@ -252,7 +310,7 @@ class PanelServerTests(unittest.TestCase):
         saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
         saved.mkdir(parents=True)
         (saved / "GoldPilot.lua").write_text(
-            'GoldPilotDB = { itemNames = { [3] = "Tela" } }\n', encoding="utf-8")
+            'GoldPilotDB = { itemNames = { Tela = 3 } }\n', encoding="utf-8")
 
         response = self.get("/api/mercado?casa=Alliance")
         self.assertEqual(response.status, 200)
@@ -411,7 +469,7 @@ class PanelServerTests(unittest.TestCase):
     [456] = { itemID = 456, max = 400 },
     [789] = { itemID = 789, max = 10 },
   },
-  itemNames = { [123] = "Hierba", [456] = "Espada", [789] = "Rara" },
+  itemNames = { Hierba = 123, Espada = 456, Rara = 789 },
 }
 """ % (now - 10000, now - 9000, now - 8000, now - 40 * 86400), encoding="utf-8")
 
