@@ -39,7 +39,7 @@ python -m goldpilot_app borrar --si
 
 - **Resumen**: estado del programa y antigüedad de los datos, balance de los últimos 30 días, los objetos que más te han dado, Mi lista con el precio actual y las mejores reventas.
 - **Precios**: busca un objeto por nombre o id y muestra su ficha con el precio actual, gráficos de 30 días de precio y cantidad, la mediana diaria y la rotación.
-- **Mercado**: mayores subidas y bajadas de precio, lo más vendido en 24 horas y las mejores reventas de toda la subasta.
+- **Mercado**: mayores subidas y bajadas de precio, lo más vendido en 24 horas, las mejores reventas de toda la subasta y las oportunidades que siguen ahí varias horas, con lo que suele durar una ganga de cada objeto.
 - **Vendedor**: lo que queda en la subasta por debajo del precio de vendedor, cada cuánto aparece en las últimas 30 horas y tus ventas que valían más en la subasta o menos que el vendedor.
 - **Mi comercio**: tus ventas, compras, beneficio por objeto, movimiento por día y por personaje y las sesiones de recolección con oro por hora.
 - **Programa**: estado, últimas fotos, nombres guardados, tamaño de la base y archivo de datos del addon, con un botón para lanzar una actualización.

@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.16.0] - 2026-11-29
+
+### Añadido
+
+- Pestaña Mercado del panel: «Oportunidades que duran», gangas que siguieron al menos dos fotos horarias seguidas en las últimas 48 horas con su mínimo, ganancia por unidad y si siguen ahora, y «Cuánto duran las gangas», la duración media y máxima por objeto.
+
 ## [0.15.0] - 2026-11-29
 
 ### Añadido

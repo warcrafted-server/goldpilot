@@ -226,6 +226,38 @@ class StoreTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_hourly_since_groups_prices_and_photo_times_are_distinct_and_sorted(self):
+        store = Store(":memory:")
+        try:
+            now = 300 * 86400
+            rows = [
+                (1, "a", now - 7200, "objects", 10, 1, 1, 0, 0),
+                (1, "a", now - 3600, "objects", 12, 1, 1, 0, 0),
+                (1, "b", now - 3600, "objects", 5, 1, 1, 0, 0),
+                (1, "a", now - 50 * 3600, "objects", 1, 1, 1, 0, 0),
+                (2, "a", now - 3600, "objects", 7, 1, 1, 0, 0),
+            ]
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            store.connection.executemany("INSERT INTO snapshot VALUES (?, ?, ?, 0)", [
+                (1, "objects", now - 7200), (1, "commodities", now - 7200),
+                (1, "objects", now - 3600), (1, "objects", now - 50 * 3600),
+                (2, "objects", now - 3600)])
+            store.connection.commit()
+            since = now - 48 * 3600
+            self.assertEqual(store.hourly_since(1, since),
+                             {"a": ("objects", [(now - 7200, 10, 1), (now - 3600, 12, 1)]),
+                              "b": ("objects", [(now - 3600, 5, 1)])})
+            self.assertEqual(store.hourly_since(2, since), {"a": ("objects", [(now - 3600, 7, 1)])})
+            self.assertEqual(store.hourly_since(1, now + 1), {})
+            self.assertEqual(store.photo_times(1, since), [now - 7200, now - 3600])
+            self.assertEqual(store.photo_times(1, since, "objects"), [now - 7200, now - 3600])
+            self.assertEqual(store.photo_times(1, since, "commodities"), [now - 7200])
+            self.assertEqual(store.photo_times(2, now), [])
+            self.assertEqual(store.photo_times(2, now, "objects"), [])
+        finally:
+            store.close()
+
     def test_item_history_daily_and_latest(self):
         store = Store(":memory:")
         try:

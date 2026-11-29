@@ -120,7 +120,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.15.0")
+        self.assertEqual(state["version"], "0.16.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -332,6 +332,86 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(data["reventas"][0]["unidades"], 25, "limitadas a las que hay en venta")
         self.assertEqual(data["reventas"][1]["ganancia"], 35)
         self.assertEqual(data["reventas"][1]["unidades"], 12)
+        self.assertEqual(data["duran"], [])
+        self.assertEqual(data["duracion"], [])
+
+    def test_market_endpoint_adds_lasting_bargains_and_durations(self):
+        now = 500 * 86400
+        self.server.clock = lambda: now
+        day = now // 86400
+        photos = [now - 3 * 3600, now - 2 * 3600, now - 3600, now]
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(1, {"name": "Paño rúnico", "quality": "UNCOMMON", "class": 7,
+                                "subclass": 0, "vendor": 1}, now)
+            store.save_item(2, {"name": "Tela", "quality": "COMMON", "class": 7,
+                                "subclass": 0, "vendor": 1}, now)
+            store.connection.executemany(
+                "INSERT INTO snapshot VALUES (2, 'objects', ?, 3600)",
+                [(timestamp,) for timestamp in photos])
+            hourly = [
+                ("1", photos[0], 60, 1), ("1", photos[1], 65, 1), ("1", photos[2], 70, 1),
+                ("2", photos[0], 50, 1), ("2", photos[1], 75, 1),
+                ("2", photos[2], 60, 1), ("2", photos[3], 65, 1),
+                ("3", photos[3], 40, 0),
+                ("4", photos[2], 50, 0), ("4", photos[3], 50, 0),
+            ]
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'objects', ?, 100, 10, ?, 0)", hourly)
+            store.connection.executemany(
+                "INSERT INTO daily VALUES (2, ?, ?, 50, 100, 1, 0, 0)",
+                [(key, day - offset) for key in ("1", "2", "3") for offset in (3, 2, 1)])
+            store.connection.executemany(
+                "INSERT INTO daily VALUES (2, ?, ?, 50, 100, 1, 0, 0)",
+                [("4", day - offset) for offset in (3, 2)])
+            store.connection.commit()
+        finally:
+            store.close()
+
+        response = self.get("/api/mercado?casa=Alliance")
+        self.assertEqual(response.status, 200)
+        data = json.loads(response.read().decode("utf-8"))
+        self.assertEqual(data["duran"], [
+            {"clave": "2", "id": 2, "nombre": "Tela", "horas": 2, "desde": photos[2],
+             "hasta": photos[3], "sigue": True, "mejor_min": 60, "habitual": 100,
+             "ganancia": 35, "ventas_dia": 24.0, "unidades": 48},
+            {"clave": "1", "id": 1, "nombre": "Paño rúnico", "horas": 3, "desde": photos[0],
+             "hasta": photos[2], "sigue": False, "mejor_min": 60, "habitual": 100,
+             "ganancia": 35, "ventas_dia": 18.0, "unidades": 36},
+        ])
+        self.assertEqual(data["duracion"], [
+            {"clave": "2", "id": 2, "nombre": "Tela", "rachas": 2,
+             "media_horas": 1.5, "max_horas": 2},
+        ])
+
+    def test_market_endpoint_with_7000_keys_and_48_photos_answers_in_two_seconds(self):
+        now = 500 * 86400
+        self.server.clock = lambda: now
+        day = now // 86400
+        keys = [str(number) for number in range(7000)]
+        photos = [now - (47 - index) * 3600 for index in range(48)]
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.connection.executemany(
+                "INSERT INTO snapshot VALUES (2, 'objects', ?, 3600)",
+                [(timestamp,) for timestamp in photos])
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'objects', 60, 120, 10, 1, 0)",
+                ((key, timestamp) for key in keys for timestamp in photos))
+            store.connection.executemany(
+                "INSERT INTO daily VALUES (2, ?, ?, 90, 100, 1, 0, 0)",
+                ((key, day - offset) for key in keys for offset in (3, 2, 1)))
+            store.connection.commit()
+        finally:
+            store.close()
+        start = time.perf_counter()
+        response = self.get("/api/mercado?casa=Alliance")
+        data = json.loads(response.read().decode("utf-8"))
+        elapsed = time.perf_counter() - start
+        self.assertEqual(response.status, 200)
+        self.assertLess(elapsed, 2.0)
+        self.assertEqual(len(data["duran"]), 50)
+        self.assertEqual(data["duran"][0]["horas"], 48)
 
     def test_market_endpoint_rejects_unconfigured_house(self):
         for path in ("/api/mercado?casa=Horde", "/api/mercado?casa=Otra", "/api/mercado"):

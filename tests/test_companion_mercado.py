@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
-from goldpilot_app.mercado import market
+from goldpilot_app.mercado import lasting, market, usuales
 
 USUAL = [100, 100, 100]
 
@@ -113,6 +113,119 @@ class MercadoTests(unittest.TestCase):
         self.assertLess(elapsed, 1.0)
         self.assertEqual(len(result["subidas"]), 50)
         self.assertEqual(len(result["reventas"]), 50)
+
+
+class LastingTests(unittest.TestCase):
+    def test_racha_que_sigue_suma_fotos_consecutivas(self):
+        now = 100 * 86400
+        photos = [now - 3 * 3600, now - 2 * 3600, now - 3600, now]
+        rows = {"1": ("objects", [(photos[0], 60, 60), (photos[1], 65, 65),
+                                  (photos[2], 70, 70), (photos[3], 55, 55)])}
+        result = lasting(rows, {"1": 100}, {"objects": photos}, {"1": (2.0, 4.0)}, now)
+        self.assertEqual(result, {"duran": [{
+            "clave": "1", "id": 1, "horas": 4, "desde": photos[0], "hasta": photos[3],
+            "sigue": True, "mejor_min": 55, "habitual": 100, "ganancia": 40,
+            "ventas_dia": 2.0, "unidades": 4,
+        }], "duracion": []})
+
+    def test_una_foto_sin_la_clave_corta_la_racha_y_sigue_va_primero(self):
+        now = 100 * 86400
+        photos = [now - 3 * 3600, now - 2 * 3600, now - 3600, now]
+        rows = {
+            "1": ("objects", [(photos[0], 60, 60), (photos[1], 60, 60)]),
+            "2": ("objects", [(photos[0], 50, 50), (photos[2], 50, 50)]),
+            "3": ("objects", [(photos[2], 65, 65), (photos[3], 65, 65)]),
+        }
+        rates = {key: (2.0, 4.0) for key in rows}
+        result = lasting(rows, {"1": 100, "2": 100, "3": 100}, {"objects": photos}, rates, now)
+        self.assertEqual([(row["clave"], row["horas"], row["sigue"]) for row in result["duran"]],
+                         [("3", 2, True), ("1", 2, False)])
+        self.assertEqual([(row["clave"], row["rachas"], row["media_horas"], row["max_horas"])
+                          for row in result["duracion"]],
+                         [("2", 2, 1.0, 1)])
+
+    def test_umbral_del_setenta_por_ciento(self):
+        now = 100 * 86400
+        photos = [now - 3600, now]
+        rows = {"1": ("objects", [(photos[0], 70, 70), (photos[1], 70, 70)]),
+                "2": ("objects", [(photos[0], 71, 71), (photos[1], 71, 71)])}
+        rates = {"1": (2.0, 4.0), "2": (2.0, 4.0)}
+        result = lasting(rows, {"1": 100, "2": 100}, {"objects": photos}, rates, now)
+        self.assertEqual([row["clave"] for row in result["duran"]], ["1"])
+        self.assertEqual(result["duracion"], [])
+
+    def test_duran_exige_rotacion_conocida_ventas_y_una_unidad_minima(self):
+        now = 100 * 86400
+        photos = [now - 3 * 3600, now - 2 * 3600, now - 3600, now]
+        prices = [(photos[0], 50, 50), (photos[1], 50, 50),
+                  (photos[2], 90, 90), (photos[3], 50, 50)]
+        rows = {key: ("objects", prices) for key in ("1", "2", "3", "4", "5")}
+        usual = {key: 100 for key in rows}
+        # 1: pocas horas observadas; 2: sin ventas; 3: rotación desconocida; 5: ventas muy bajas.
+        rates = {"1": (2.0, 3.9), "2": (0.0, 4.0), "4": (2.0, 4.0), "5": (0.1, 4.0)}
+        result = lasting(rows, usual, {"objects": photos}, rates, now)
+        self.assertEqual([(row["clave"], row["ventas_dia"], row["unidades"])
+                          for row in result["duran"]],
+                         [("4", 2.0, 4), ("5", 0.1, 1)])
+        self.assertEqual(sorted(row["clave"] for row in result["duracion"]),
+                         ["1", "2", "3", "4", "5"], "duracion no depende de las ventas")
+
+    def test_menos_de_tres_dias_de_historia_no_entra(self):
+        now = 100 * 86400
+        photos = [now - 3600, now]
+        rows = {"1": ("objects", [(photos[0], 50, 50), (photos[1], 50, 50)])}
+        self.assertEqual(usuales({"1": [90, 100], "2": [90, 100, 100], "3": [0, 0, 0]}),
+                         {"2": 100})
+        self.assertEqual(lasting(rows, {}, {"objects": photos}, {"1": (2.0, 4.0)}, now),
+                         {"duran": [], "duracion": []})
+
+    def test_fotos_de_flujos_con_un_segundo_de_diferencia_no_cortan_la_racha(self):
+        now = 100 * 86400
+        objects = [now - 7200, now - 3600]
+        commodities = [now - 7199, now - 3599]
+        rows = {
+            "1": ("objects", [(objects[0], 50, 50), (objects[1], 50, 50)]),
+            "2": ("commodities", [(commodities[0], 50, 50), (commodities[1], 50, 50)]),
+        }
+        result = lasting(rows, {"1": 100, "2": 100},
+                         {"objects": objects, "commodities": commodities},
+                         {"1": (2.0, 4.0), "2": (2.0, 4.0)}, now)
+        self.assertEqual([(row["clave"], row["horas"], row["sigue"]) for row in result["duran"]],
+                         [("1", 2, True), ("2", 2, True)])
+
+    def test_habitual_de_reserva_con_veinticuatro_fotos(self):
+        now = 100 * 86400
+        photos = [now - (23 - index) * 3600 for index in range(24)]
+        rows = {"1": ("objects", [(timestamp, 50, 90 if index % 2 else 110)
+                                  for index, timestamp in enumerate(photos)])}
+        result = lasting(rows, {}, {"objects": photos}, {"1": (2.0, 4.0)}, now)
+        self.assertEqual(result["duran"], [{
+            "clave": "1", "id": 1, "horas": 24, "desde": photos[0], "hasta": photos[-1],
+            "sigue": True, "mejor_min": 50, "habitual": 100, "ganancia": 45,
+            "ventas_dia": 2.0, "unidades": 4, "reserva": True,
+        }])
+        self.assertEqual(result["duracion"], [])
+
+    def test_habitual_de_reserva_con_veintitres_fotos_no_entra(self):
+        now = 100 * 86400
+        photos = [now - (22 - index) * 3600 for index in range(23)]
+        rows = {"1": ("objects", [(timestamp, 50, 100) for timestamp in photos])}
+        self.assertEqual(lasting(rows, {}, {"objects": photos}, {"1": (2.0, 4.0)}, now),
+                         {"duran": [], "duracion": []})
+
+    def test_listas_limitadas_a_cincuenta(self):
+        now = 100 * 86400
+        photos = [now - 3 * 3600, now - 2 * 3600, now - 3600, now]
+        rows, usual = {}, {}
+        for number in range(60):
+            key = str(number)
+            rows[key] = ("objects", [(photos[0], 50, 50), (photos[1], 50, 50),
+                                     (photos[2], 80, 80), (photos[3], 50, 50)])
+            usual[key] = 100
+        rates = {key: (1.0, 4.0) for key in rows}
+        result = lasting(rows, usual, {"objects": photos}, rates, now)
+        self.assertEqual(len(result["duran"]), 50)
+        self.assertEqual(len(result["duracion"]), 50)
 
 
 if __name__ == "__main__":

@@ -58,6 +58,76 @@
       },
       pintar: botonNombre
     },
+    horas: {
+      titulo: "Horas",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.horas) ? Number(fila.horas) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.horas) ? formatoNumero(fila.horas) + " h" : "—";
+      }
+    },
+    desde: {
+      titulo: "Desde",
+      orden: function (fila) {
+        return hayNumero(fila.desde) ? Number(fila.desde) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.desde) ? GoldPilot.fechaLocal(Number(fila.desde)) : "—";
+      }
+    },
+    hasta: {
+      titulo: "Hasta",
+      orden: function (fila) {
+        return hayNumero(fila.hasta) ? Number(fila.hasta) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.hasta) ? GoldPilot.fechaLocal(Number(fila.hasta)) : "—";
+      }
+    },
+    sigue: {
+      titulo: "Ahora sigue",
+      orden: function (fila) {
+        return fila.sigue ? 1 : 0;
+      },
+      clase: function (fila) {
+        return fila.sigue ? "positivo" : "";
+      },
+      pintar: function (fila) {
+        return fila.sigue ? "Sí" : "No";
+      }
+    },
+    rachas: {
+      titulo: "Veces",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.rachas) ? Number(fila.rachas) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.rachas) ? formatoNumero(fila.rachas) : "—";
+      }
+    },
+    media: {
+      titulo: "Media de horas",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.media_horas) ? Number(fila.media_horas) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.media_horas) ? formatoNumero(fila.media_horas, 1) + " h" : "—";
+      }
+    },
+    maximo: {
+      titulo: "Máximo",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.max_horas) ? Number(fila.max_horas) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.max_horas) ? formatoNumero(fila.max_horas, 1) + " h" : "—";
+      }
+    },
     minimo: {
       titulo: "Precio mínimo",
       numerica: true,
@@ -75,7 +145,8 @@
         return hayNumero(fila.habitual) ? Number(fila.habitual) : null;
       },
       pintar: function (fila) {
-        return textoOro(fila.habitual);
+        var texto = textoOro(fila.habitual);
+        return fila.reserva ? texto + " (48 h)" : texto;
       }
     },
     cambio: {
@@ -121,6 +192,16 @@
         return hayNumero(fila.unidades) ? formatoNumero(Math.round(Number(fila.unidades))) : "—";
       }
     },
+    comprar: {
+      titulo: "Comprar como mucho",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.unidades) ? Number(fila.unidades) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.unidades) ? formatoNumero(Math.round(Number(fila.unidades))) : "—";
+      }
+    },
     valor: {
       titulo: "Valor",
       numerica: true,
@@ -131,7 +212,55 @@
     }
   };
 
+  var panelMercado = document.querySelector("#panel-mercado");
+  var primerBloque = panelMercado ? panelMercado.querySelector(".mercado-bloque") : null;
+
+  function montarBloque(titulo, ayuda, id, vacioTexto) {
+    if (!panelMercado) {
+      return;
+    }
+    var bloque = document.createElement("div");
+    bloque.className = "mercado-bloque";
+    var cabecera = document.createElement("h3");
+    cabecera.className = "titulo-seccion";
+    cabecera.textContent = titulo;
+    bloque.appendChild(cabecera);
+    if (ayuda) {
+      var detalle = document.createElement("p");
+      detalle.className = "detalle";
+      detalle.textContent = ayuda;
+      bloque.appendChild(detalle);
+    }
+    var caja = document.createElement("div");
+    caja.className = "tabla-caja";
+    var tabla = document.createElement("table");
+    tabla.className = "tabla";
+    tabla.id = id;
+    tabla.appendChild(document.createElement("thead"));
+    tabla.appendChild(document.createElement("tbody"));
+    caja.appendChild(tabla);
+    bloque.appendChild(caja);
+    var vacio = document.createElement("p");
+    vacio.id = id + "-vacio";
+    vacio.className = "detalle";
+    vacio.textContent = vacioTexto;
+    vacio.hidden = true;
+    bloque.appendChild(vacio);
+    panelMercado.insertBefore(bloque, primerBloque);
+  }
+
+  montarBloque("Oportunidades que duran",
+    "Gangas que siguieron en la subasta al menos dos fotos horarias seguidas: aquí no compites con los bots en velocidad.",
+    "mercado-duran", "Sin gangas que duren dos fotos horarias seguidas.");
+  montarBloque("Cuánto duran las gangas", "",
+    "mercado-duracion", "Todavía no hay gangas repetidas con las que medir una duración.");
+
   var BLOQUES = [
+    { id: "mercado-duran", datos: "duran",
+      columnas: ["nombre", "horas", "desde", "hasta", "sigue", "minimo", "habitual",
+        "ventas", "comprar", "ganancia"] },
+    { id: "mercado-duracion", datos: "duracion",
+      columnas: ["nombre", "rachas", "media", "maximo"] },
     { id: "mercado-reventas", datos: "reventas",
       columnas: ["nombre", "minimo", "habitual", "ventas", "ganancia", "unidades", "valor"] },
     { id: "mercado-vendidos", datos: "vendidos",

@@ -11,6 +11,7 @@ DESCUENTO_REVENTA = 0.7
 COMISION = 0.95
 COBERTURA_MINIMA = 4
 DIAS_DE_VENTA = 2
+FOTOS_DE_RESERVA = 24
 
 
 def _base(key):
@@ -25,6 +26,17 @@ def _nombre(names, item_id):
     if name is None:
         name = names.get(str(item_id))
     return name if isinstance(name, str) else None
+
+
+def usuales(medians):
+    """Mediana habitual por clave: solo con al menos 3 días de historia y precio positivo."""
+    result = {}
+    for key, values in (medians or {}).items():
+        if len(values) >= DIAS_MINIMOS:
+            usual = statistics.median(values)
+            if usual > 0:
+                result[key] = usual
+    return result
 
 
 def _fila(key, latest, names, usual=None, cambio=None, ventas_dia=None,
@@ -57,15 +69,10 @@ def _fila(key, latest, names, usual=None, cambio=None, ventas_dia=None,
 def market(latest, medians, rates, sold24, names):
     """Listas de subidas, bajadas, lo más vendido y reventas para una casa."""
     names = names or {}
-    usuales = {}
-    for key, values in medians.items():
-        if len(values) >= DIAS_MINIMOS:
-            usual = statistics.median(values)
-            if usual > 0:
-                usuales[key] = usual
+    habituales = usuales(medians)
 
     subidas, bajadas = [], []
-    for key, usual in usuales.items():
+    for key, usual in habituales.items():
         price = latest.get(key)
         if price is None or (price[2] or 0) < CANTIDAD_MINIMA or price[1] is None:
             continue
@@ -86,7 +93,7 @@ def market(latest, medians, rates, sold24, names):
     vendidos.sort(key=lambda row: (-row["unidades"], str(row["clave"])))
 
     reventas = []
-    for key, usual in usuales.items():
+    for key, usual in habituales.items():
         price = latest.get(key)
         rate = rates.get(key)
         if price is None or rate is None:
@@ -114,3 +121,76 @@ def market(latest, medians, rates, sold24, names):
         "vendidos": vendidos[:LIMITE],
         "reventas": reventas[:LIMITE],
     }
+
+
+def lasting(rows, usual, photos, rates, now):
+    """Gangas que aguantaron varias fotos horarias seguidas y cuánto suelen durar.
+
+    Cada clave se compara solo con las fotos de su flujo: objetos y materiales se
+    fotografían con un segundo de diferencia y mezclar ambos cortaría las rachas.
+    Una racha son fotos consecutivas en las que el mínimo de la clave está al menos
+    un 30 % por debajo de su precio habitual; una foto sin la clave (o por encima del
+    umbral) corta la racha. Sin tres días de historia se usa la mediana de los p50 de
+    la ventana como habitual de reserva, si la clave aparece en 24 fotos o más.
+    Solo entra en duran lo que además se vende (misma rotación que las reventas).
+    """
+    rows = rows or {}
+    usual = usual or {}
+    rates = rates or {}
+    photos = {flow: [timestamp for timestamp in (times or ()) if timestamp <= now]
+              for flow, times in (photos or {}).items()}
+    duran, duracion = [], []
+    for key in set(usual) | set(rows):
+        flow, prices = rows.get(key, (None, ()))
+        habitual = usual.get(key)
+        reserva = habitual is None
+        if reserva:
+            medianas = [p50 for _t, _min, p50 in prices if p50 is not None]
+            if len(prices) < FOTOS_DE_RESERVA or not medianas:
+                continue
+            habitual = statistics.median(medianas)
+            if habitual <= 0:
+                continue
+        prices = {timestamp: minimum for timestamp, minimum, _p50 in prices}
+        times = photos.get(flow, ())
+        rachas = []
+        inicio = None
+        minimo = None
+        for index, timestamp in enumerate(times):
+            price = prices.get(timestamp)
+            if price is not None and price <= habitual * DESCUENTO_REVENTA:
+                if inicio is None:
+                    inicio, minimo = index, price
+                else:
+                    minimo = min(minimo, price)
+            elif inicio is not None:
+                rachas.append((index - inicio, times[inicio], times[index - 1], False, minimo))
+                inicio = None
+        if inicio is not None:
+            rachas.append((len(times) - inicio, times[inicio], times[-1], True, minimo))
+        if not rachas:
+            continue
+        rate = rates.get(key)
+        sold_day, observed_hours = rate if rate is not None else (0, 0)
+        larga = max(rachas, key=lambda racha: (racha[0], racha[1]))
+        if larga[0] >= 2 and observed_hours >= COBERTURA_MINIMA and sold_day > 0:
+            horas, desde, hasta, sigue, mejor = larga
+            fila = {
+                "clave": key, "id": _base(key), "horas": horas, "desde": desde,
+                "hasta": hasta, "sigue": sigue, "mejor_min": mejor, "habitual": habitual,
+                "ganancia": math.floor(habitual * COMISION) - mejor,
+                "ventas_dia": sold_day,
+                "unidades": max(1, math.floor(sold_day * DIAS_DE_VENTA)),
+            }
+            if reserva:
+                fila["reserva"] = True
+            duran.append(fila)
+        if len(rachas) >= 2:
+            duracion.append({
+                "clave": key, "id": _base(key), "rachas": len(rachas),
+                "media_horas": sum(racha[0] for racha in rachas) / len(rachas),
+                "max_horas": max(racha[0] for racha in rachas),
+            })
+    duran.sort(key=lambda row: (not row["sigue"], -row["ganancia"], str(row["clave"])))
+    duracion.sort(key=lambda row: (-row["media_horas"], -row["max_horas"], str(row["clave"])))
+    return {"duran": duran[:LIMITE], "duracion": duracion[:LIMITE]}

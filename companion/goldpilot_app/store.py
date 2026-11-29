@@ -254,6 +254,31 @@ class Store:
             result.setdefault(key, []).append(price)
         return result
 
+    def hourly_since(self, house, since):
+        """Flujo, mínimos y medianas por clave desde un instante, ordenados por hora."""
+        rows = self.connection.execute(
+            "SELECT key, flow, t, min, p50 FROM hourly WHERE house=? AND t>=? ORDER BY key, t",
+            (house, since)).fetchall()
+        result = {}
+        for key, flow, timestamp, minimum, median in rows:
+            entry = result.get(key)
+            if entry is None:
+                entry = result[key] = (flow, [])
+            entry[1].append((timestamp, minimum, median))
+        return result
+
+    def photo_times(self, house, since, flow=None):
+        """Instantes distintos de las fotos de la casa; con flujo, solo las de ese flujo."""
+        if flow is None:
+            rows = self.connection.execute(
+                "SELECT DISTINCT t FROM snapshot WHERE house=? AND t>=? ORDER BY t",
+                (house, since)).fetchall()
+        else:
+            rows = self.connection.execute(
+                "SELECT DISTINCT t FROM snapshot WHERE house=? AND flow=? AND t>=? ORDER BY t",
+                (house, flow, since)).fetchall()
+        return [timestamp for timestamp, in rows]
+
     def status(self):
         rows = self.connection.execute("SELECT house, flow, MAX(t) FROM snapshot GROUP BY house, flow ORDER BY house, flow").fetchall()
         result = []

@@ -181,7 +181,7 @@ def _mercado(home, config, casa, now):
     if casa not in cli.FACTIONS or houses.get(casa) is None:
         return None
     house = houses[casa]
-    latest, medians, rates, sold24 = {}, {}, {}, {}
+    latest, medians, rates, sold24, history, photos = {}, {}, {}, {}, {}, []
     database = home / "goldpilot.sqlite"
     if database.is_file():
         store = Store(database)
@@ -190,9 +190,14 @@ def _mercado(home, config, casa, now):
             medians = store.market_daily_medians(house, now // 86400)
             rates = store.rates(house, now)
             sold24 = store.sold_since(house, now - 86400)
+            since = now - 48 * 3600
+            history = store.hourly_since(house, since)
+            photos = {flow: store.photo_times(house, since, flow)
+                      for flow in {flow for flow, _rows in history.values()}}
         finally:
             store.close()
     result = mercado.market(latest, medians, rates, sold24, {})
+    result.update(mercado.lasting(history, mercado.usuales(medians), photos, rates, now))
     ids = {row["id"] for rows in result.values() for row in rows if row["id"] is not None}
     names = {}
     if ids and database.is_file():
