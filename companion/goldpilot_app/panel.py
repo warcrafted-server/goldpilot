@@ -202,6 +202,57 @@ def _mercado(home, config, casa, now):
     return result
 
 
+def _positivo(value):
+    """Entero positivo, como validan Shopping.list y Shopping.add del addon."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number <= 0 or not number.is_integer():
+        return None
+    return int(number)
+
+
+def _lista(account, prices):
+    shopping = account.get("shopping")
+    if isinstance(shopping, dict):
+        entries = list(shopping.items())
+    elif isinstance(shopping, list):
+        entries = [(None, entry) for entry in shopping]
+    else:
+        entries = []
+    names = account.get("itemNames")
+    names = names if isinstance(names, dict) else {}
+    rows = []
+    for key, entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        item_id = _positivo(entry.get("itemID"))
+        if item_id is None:
+            item_id = _positivo(key)
+        maximo = _positivo(entry.get("max"))
+        if item_id is None or maximo is None:
+            continue
+        name = names.get(str(item_id))
+        if not isinstance(name, str):
+            name = names.get(item_id)
+        price = prices.get(str(item_id))
+        if price is None:
+            price = prices.get(item_id)
+        ahora = price[0] if price is not None else None
+        rows.append({
+            "id": item_id,
+            "nombre": name if isinstance(name, str) else None,
+            "max": maximo,
+            "ahora": ahora,
+            "comprar": ahora is not None and ahora <= maximo,
+        })
+    rows.sort(key=lambda row: (0 if row["comprar"] else 1, row["nombre"] or "", row["id"]))
+    return rows
+
+
 def _tiempo(entry):
     try:
         return float(entry.get("t"))
@@ -261,6 +312,51 @@ def _comercio(home, periodo, pj, casa, now):
         "devoluciones": resumen["returns"],
         "recoleccion": comercio.sessions(
             sessions_data if isinstance(sessions_data, list) else [], prices, vendor),
+    }
+
+
+def _resumen(home, config, casa, now):
+    """Portada del panel: estado, balance de 30 días, mejores objetos, Mi lista y reventas."""
+    estado = _estado(home)
+    account = _account(home)
+    houses = config.get("houses") if isinstance(config.get("houses"), dict) else {}
+    house = houses.get(casa) if casa in cli.FACTIONS else None
+    latest = {}
+    database = home / "goldpilot.sqlite"
+    if house is not None and database.is_file():
+        store = Store(database)
+        try:
+            latest = store.latest_prices(house)
+        finally:
+            store.close()
+    balance = None
+    mejores = []
+    if account is not None:
+        ledger = account.get("ledger")
+        ledger = ledger if isinstance(ledger, list) else []
+        since = max(0.0, now - 30 * 86400)
+        balance = comercio.summary(ledger, since)
+        mejores = [{"nombre": item["name"], "itemID": item["itemID"], "balance": item["balance"]}
+                   for item in comercio.items(ledger, since) if item["balance"] > 0][:5]
+        lista = _lista(account, latest)
+    else:
+        lista = []
+    reventas = None
+    if house is not None:
+        market = _mercado(home, config, casa, now)
+        if market is not None:
+            reventas = market["reventas"][:5]
+    foto = None
+    if house is not None:
+        fotos = [entrada["t"] for entrada in estado["fotos"] if entrada["casa"] == house]
+        foto = max(fotos) if fotos else None
+    return {
+        "estado": estado,
+        "balance_30": balance,
+        "mejores": mejores,
+        "lista": lista,
+        "reventas": reventas,
+        "foto": foto,
     }
 
 
@@ -367,6 +463,14 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 result = _comercio(self.server.home, periodo, query.get("pj", [""])[0],
                                    query.get("casa", [""])[0], self.server.clock())
+            except Exception:
+                return self._json(500, {"error": "interno"})
+            return self._json(200, result)
+        if path == "/api/resumen":
+            try:
+                config = cli.load_config(self.server.home)
+                result = _resumen(self.server.home, config, query.get("casa", [""])[0],
+                                  self.server.clock())
             except Exception:
                 return self._json(500, {"error": "interno"})
             return self._json(200, result)

@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.13.0] - 2026-11-29
+
+### Añadido
+
+- Pestaña Resumen del panel: estado del programa y antigüedad de los datos, balance de los últimos 30 días, los objetos que más te han dado, Mi lista con el precio actual y las mejores reventas.
+
 ## [0.12.0] - 2026-11-29
 
 ### Añadido

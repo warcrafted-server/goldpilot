@@ -28,7 +28,50 @@
 
   <main class="contenido">
     <section id="panel-resumen" class="panel activo">
-      <p class="proximamente">Próximamente</p>
+      <p id="resumen-aviso" class="aviso"></p>
+
+      <div class="tarjetas">
+        <article class="tarjeta">
+          <h2>Estado del programa</h2>
+          <p id="resumen-estado" class="valor">Cargando…</p>
+          <p id="resumen-foto" class="detalle"></p>
+          <p id="resumen-aviso-foto" class="aviso negativo" hidden>Los datos son antiguos: inicia el programa</p>
+        </article>
+        <article class="tarjeta">
+          <h2>Últimos 30 días</h2>
+          <p class="detalle">Ventas netas: <span id="resumen-ventas">—</span></p>
+          <p class="detalle">Gastado: <span id="resumen-gastado">—</span></p>
+          <p class="detalle">Balance</p>
+          <p id="resumen-balance" class="valor">—</p>
+          <p id="resumen-sin-datos" class="detalle" hidden>No se encuentran los datos del addon.</p>
+        </article>
+      </div>
+
+      <div class="resumen-bloque">
+        <div class="resumen-cabecera">
+          <h2 class="titulo-seccion">Lo que más te ha dado</h2>
+          <button type="button" class="enlace-pestana" data-panel="comercio">Ver más</button>
+        </div>
+        <ul id="resumen-mejores" class="lista resumen-filas"></ul>
+        <p id="resumen-mejores-vacio" class="detalle" hidden>Sin ventas en los últimos 30 días.</p>
+      </div>
+
+      <div class="resumen-bloque">
+        <div class="resumen-cabecera">
+          <h2 class="titulo-seccion">Mi lista</h2>
+        </div>
+        <ul id="resumen-lista" class="lista resumen-filas"></ul>
+        <p id="resumen-lista-vacia" class="detalle" hidden>No hay nada en Mi lista.</p>
+      </div>
+
+      <div class="resumen-bloque">
+        <div class="resumen-cabecera">
+          <h2 class="titulo-seccion">Mejores reventas ahora</h2>
+          <button type="button" class="enlace-pestana" data-panel="mercado">Ver más</button>
+        </div>
+        <ul id="resumen-reventas" class="lista resumen-filas"></ul>
+        <p id="resumen-reventas-vacio" class="detalle" hidden>Sin reventas ahora.</p>
+      </div>
     </section>
     <section id="panel-precios" class="panel">
       <div class="buscador">
@@ -285,5 +328,6 @@
   <script src="/web/precios.js"></script>
   <script src="/web/mercado.js"></script>
   <script src="/web/comercio.js"></script>
+  <script src="/web/resumen.js"></script>
 </body>
 </html>

@@ -479,3 +479,73 @@ select:focus-visible,
 .negativo {
   color: var(--rojo);
 }
+
+.positivo {
+  color: var(--verde);
+}
+
+.resumen-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.enlace-pestana {
+  background: transparent;
+  color: var(--dorado);
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.enlace-pestana:hover {
+  color: var(--texto);
+}
+
+.enlace-pestana:focus-visible {
+  outline: 2px solid var(--dorado);
+  outline-offset: 2px;
+}
+
+.resumen-filas {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.resumen-filas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.resumen-nombre {
+  font-weight: 600;
+}
+
+.resumen-precios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--gris);
+  font-size: 13px;
+}
+
+.resumen-importe {
+  font-variant-numeric: tabular-nums;
+}
+
+.resumen-fila.comprar .resumen-nombre,
+.resumen-compra {
+  color: var(--verde);
+}
+
+.resumen-compra {
+  font-weight: 600;
+}
