@@ -2,6 +2,10 @@
 
 ## Alta
 
+- [ ] Unir a master el addon 0.40.0 y 0.41.0 (worktree `wt-addon`, commits 7a0f216-68d7425) cuando el autor no esté jugando, y reiniciar el juego (hay un archivo Lua nuevo).
+- [ ] Probar en juego el botón «Comprar siguiente» (0.41.0) con un material barato y con un objeto: que cada compra pida su clic, que cancele si el precio sube y que no compre variantes de equipo.
+- [ ] Probar en juego «Vender al vendedor» con las subastas del programa (0.40.0) y que `GoldPilotDB.vendorPrices` se rellene.
+
 - [ ] Probar en juego el precio en vivo de Gangas y Mi lista
 
 - [ ] Probar en juego el tope de compra de Gangas
@@ -42,6 +46,7 @@
 
 - Tiempos de reaparición de nodos: la observación propia no los predice con muchos jugadores por capa (D8).
 - Escaneo de resumen como el de Auctionator: el completo da también la mediana, en 30-40 s sin tirones.
-- Automatizar acciones de subasta: requiere clic del jugador y rozaría las normas.
+- Automatizar acciones de subasta: requiere clic del jugador y rozaría las normas. Lo permitido es una compra por clic (botón «Comprar siguiente», 0.41.0); nunca un bot fuera del juego.
+- Comprar en la subasta para vender al vendedor como fuente de oro: medido el 2026-11-29, los bots lo dejan a 1 cobre del precio de vendedor (≈0,15 o por casa). Se mantiene la sección, pero no se invierte más en ella.
 - Base de precios empaquetada en el addon: datos viejos presentados como actuales.
 - Rotación estimada con la API de Blizzard y un recolector en un VPS: haría depender el addon de un servidor privado y no serviría a quien lo descargue.
