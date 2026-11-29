@@ -1,4 +1,6 @@
+import sqlite3
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -115,6 +117,69 @@ class StoreTests(unittest.TestCase):
             store.add(1, "objects", now - 3600, {"ore": {"min": 10, "p50": 10, "qty": 5}}, {"ore": [0, 0]}, 0)
             store.add(1, "objects", now, {"ore": {"min": 12, "p50": 12, "qty": 3}}, {"ore": [0, 0]}, 3600)
             self.assertEqual(store.rates(1, now)["ore"], (0, 1))
+        finally:
+            store.close()
+
+    def test_search_items_by_name_without_accents_case_digits_and_limit(self):
+        store = Store(":memory:")
+        try:
+            for item_id, name in ((1, "Paño de lino"), (2, "Paño de seda"), (3, "Madera simple")):
+                store.save_item(item_id, {"name": name, "quality": "COMMON", "class": 7,
+                                          "subclass": 0, "vendor": 3}, 100)
+            self.assertEqual([row["id"] for row in store.search_items("pano")], [1, 2])
+            self.assertEqual([row["id"] for row in store.search_items("PAÑO")], [1, 2])
+            self.assertEqual([row["id"] for row in store.search_items("Paño de Lino")], [1])
+            self.assertEqual(store.search_items("pano")[0],
+                             {"id": 1, "name": "Paño de lino", "quality": "COMMON"})
+            self.assertEqual(len(store.search_items("paño", limit=1)), 1)
+            self.assertEqual(store.search_items("paño", limit=0), [])
+            self.assertEqual(store.search_items("3"), [{"id": 3, "name": "Madera simple",
+                                                        "quality": "COMMON"}])
+            self.assertEqual(store.search_items("999"), [])
+            self.assertEqual(store.search_items(""), [])
+            self.assertEqual(store.search_items("%"), [])
+            self.assertEqual(store.search_items("_"), [])
+            store.connection.execute("INSERT INTO hourly VALUES (1, '77:1-2', 100, 'objects', 1, 2, 3, 0, 0)")
+            store.connection.commit()
+            self.assertEqual(store.search_items("77"), [{"id": 77, "name": None, "quality": None}])
+        finally:
+            store.close()
+
+    def test_database_without_folded_column_is_migrated(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "old.sqlite"
+            connection = sqlite3.connect(path)
+            try:
+                connection.execute(
+                    "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT, quality TEXT,"
+                    " class INTEGER, subclass INTEGER, vendor INTEGER, t INTEGER, missing INTEGER DEFAULT 0)")
+                connection.execute(
+                    "INSERT INTO items VALUES (1, 'Paño de lino', 'COMMON', 7, 0, 3, 100, 0)")
+                connection.commit()
+            finally:
+                connection.close()
+            store = Store(path)
+            try:
+                self.assertEqual([row["id"] for row in store.search_items("pano")], [1])
+            finally:
+                store.close()
+
+    def test_item_history_daily_and_latest(self):
+        store = Store(":memory:")
+        try:
+            now = 400 * 86400 + 7200
+            store.add(1, "objects", now - 3600, {"ore": {"min": 10, "p50": 12, "qty": 5}}, {"ore": [2, 0]}, 0)
+            store.add(1, "objects", now, {"ore": {"min": 8, "p50": 11, "qty": 3}}, {"ore": [1, 0]}, 0)
+            store.add(1, "objects", now + 3600, {"ore": None}, None, 0)
+            self.assertEqual(store.item_history(1, "ore", now - 86400),
+                             [(now - 3600, 10, 12, 5), (now, 8, 11, 3), (now + 3600, None, None, 0)])
+            self.assertEqual(store.item_history(1, "ore", now), [(now, 8, 11, 3), (now + 3600, None, None, 0)])
+            self.assertEqual(store.item_history(1, "otro", 0), [])
+            self.assertEqual(store.item_latest(1, "ore"), (now, 8, 11, 3))
+            self.assertIsNone(store.item_latest(1, "otro"))
+            self.assertEqual(store.item_daily(1, "ore", now // 86400),
+                             [(now // 86400, 8, 11, 0, 3, 0)])
+            self.assertEqual(store.item_daily(1, "ore", now // 86400 + 1), [])
         finally:
             store.close()
 

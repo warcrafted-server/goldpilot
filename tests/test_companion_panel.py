@@ -5,12 +5,14 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from http.client import HTTPConnection
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
 from goldpilot_app import cli, panel
@@ -63,6 +65,7 @@ class PanelServerTests(unittest.TestCase):
 
     def test_serves_only_files_of_the_web_folder_with_security_headers(self):
         for path, kind in (("/", "text/html"), ("/web/app.js", "text/javascript"),
+                           ("/web/precios.js", "text/javascript"),
                            ("/web/estilo.css", "text/css")):
             response = self.get(path)
             self.assertEqual(response.status, 200)
@@ -112,7 +115,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.9.0")
+        self.assertEqual(state["version"], "0.10.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -123,6 +126,112 @@ class PanelServerTests(unittest.TestCase):
         self.assertNotIn(str(self.home), text)
         self.assertNotIn(str(self.root), text)
         self.assertNotIn("GoldPilotDB", text)
+
+    def test_search_ignores_accents_case_and_merges_addon_names(self):
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(4470, {"name": "Paño de lino", "quality": "COMMON", "class": 7,
+                                   "subclass": 0, "vendor": 5}, START)
+            store.save_item(123, {"name": "Madera simple", "quality": "COMMON", "class": 12,
+                                  "subclass": 0, "vendor": 2}, START)
+            for number in range(40):
+                store.save_item(1000 + number, {"name": "Tela %02d" % number, "quality": None,
+                                                "class": None, "subclass": None, "vendor": None}, START)
+            store.connection.execute(
+                "INSERT INTO hourly VALUES (2, '999:1-2', ?, 'objects', 1, 2, 3, 0, 0)", (START,))
+            store.connection.commit()
+        finally:
+            store.close()
+        saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        (saved / "GoldPilot.lua").write_text(
+            'GoldPilotDB = { itemNames = { [4471] = "Paño de lino fino", [4470] = "Otro nombre" } }\n',
+            encoding="utf-8")
+        for text in ("pano", "PAÑO", "Paño de Lino"):
+            response = self.get("/api/buscar?q=" + quote(text))
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
+            self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(json.loads(response.read().decode("utf-8")), {"resultados": [
+                {"id": 4470, "nombre": "Paño de lino", "calidad": "COMMON"},
+                {"id": 4471, "nombre": "Paño de lino fino", "calidad": None},
+            ]})
+        response = self.get("/api/buscar?q=tela")
+        resultados = json.loads(response.read().decode("utf-8"))["resultados"]
+        self.assertEqual(len(resultados), 30)
+        self.assertTrue(all(resultado["nombre"].startswith("Tela") for resultado in resultados))
+        response = self.get("/api/buscar?q=999")
+        self.assertEqual(json.loads(response.read().decode("utf-8")),
+                         {"resultados": [{"id": 999, "nombre": None, "calidad": None}]})
+        for text in ("", "%", "_", "' OR 1=1 --", "x" * 61):
+            response = self.get("/api/buscar?q=" + quote(text))
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.loads(response.read().decode("utf-8")), {"resultados": []})
+        response = self.get("/api/objeto?clave=4471&casa=Alliance")
+        card = json.loads(response.read().decode("utf-8"))
+        self.assertEqual(card["nombre"], "Paño de lino fino")
+        self.assertIsNone(card["calidad"])
+        self.assertIsNone(card["vendedor"])
+        self.assertIsNone(card["actual"])
+        self.assertEqual(card["variantes"], [])
+
+    def test_item_card_with_current_price_days_variants_and_rotation(self):
+        now = int(time.time())
+        day = now // 86400
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(123, {"name": "Espada", "quality": "RARE", "class": 2,
+                                  "subclass": 7, "vendor": 42}, now)
+            store.add(2, "objects", now - 3600, {"123:1-2": {"min": 100, "p50": 120, "qty": 4}},
+                      {"123:1-2": [2, 0]}, 3600)
+            store.add(2, "objects", now, {"123:1-2": {"min": 90, "p50": 110, "qty": 3},
+                                          "123:2-1": {"min": 95, "p50": 115, "qty": 1},
+                                          "123": {"min": 80, "p50": 100, "qty": 5}},
+                      {"123:1-2": [1, 0]}, 3600)
+        finally:
+            store.close()
+        response = self.get("/api/objeto?clave=123:1-2&casa=Alliance")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
+        self.assertEqual(response.getheader("Referrer-Policy"), "no-referrer")
+        card = json.loads(response.read().decode("utf-8"))
+        self.assertEqual(card["clave"], "123:1-2")
+        self.assertEqual(card["id"], 123)
+        self.assertEqual(card["nombre"], "Espada")
+        self.assertEqual(card["calidad"], "RARE")
+        self.assertEqual(card["vendedor"], 42)
+        self.assertEqual(card["actual"], {"t": now, "min": 90, "mediana": 110, "cantidad": 3})
+        self.assertEqual(card["horas"], [
+            {"t": now - 3600, "min": 100, "mediana": 120, "cantidad": 4},
+            {"t": now, "min": 90, "mediana": 110, "cantidad": 3},
+        ])
+        self.assertEqual(card["dias"], [{"dia": time.strftime("%Y-%m-%d", time.gmtime(day * 86400)),
+                                         "min": 90, "mediana": 110, "cantidad": 3, "ventas": 3}])
+        self.assertEqual(card["rotacion"], {"ventas_dia": 36.0, "horas_observadas": 2.0})
+        self.assertEqual(card["variantes"], ["123", "123:2-1"])
+
+    def test_item_endpoint_rejects_invalid_key_or_house(self):
+        for path in ("/api/objeto?clave=123:1-2&casa=Horde",
+                     "/api/objeto?clave=123:1-2&casa=Otra",
+                     "/api/objeto?clave=123:1-2",
+                     "/api/objeto?clave=abc&casa=Alliance",
+                     "/api/objeto?clave=123:x&casa=Alliance",
+                     "/api/objeto?casa=Alliance"):
+            response = self.get(path)
+            self.assertEqual(response.status, 404)
+            self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+            self.assertIn("error", json.loads(response.read().decode("utf-8")))
+
+    def test_new_routes_keep_host_check_and_security_headers(self):
+        for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance"):
+            response = self.get(path, host=f"evil.com:{self.port}")
+            self.assertEqual(response.status, 403)
+            response.read()
+            response = self.get(path)
+            self.assertIn("default-src 'self'", response.getheader("Content-Security-Policy"))
+            self.assertEqual(response.getheader("Cache-Control"), "no-store")
+            self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
+            response.read()
 
     def test_update_requires_header_and_launches_once_in_background(self):
         calls = []

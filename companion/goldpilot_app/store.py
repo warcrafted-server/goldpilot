@@ -7,6 +7,13 @@ SALES_DAYS = 30
 DAILY_DAYS = 7
 ITEM_DAYS = 30
 
+_TILDES = str.maketrans("áàäâãéèëêíìïîóòöôõúùüûñç", "aaaaaeeeeiiiiooooouuuunc")
+
+
+def fold(text):
+    """Minúsculas y sin tildes: así el buscador no depende de cómo se escriba el nombre."""
+    return str(text).lower().translate(_TILDES)
+
 
 class Store:
     def __init__(self, path):
@@ -30,13 +37,24 @@ class Store:
                 CREATE TABLE IF NOT EXISTS items (
                     id INTEGER PRIMARY KEY, name TEXT, quality TEXT,
                     class INTEGER, subclass INTEGER, vendor INTEGER,
-                    t INTEGER, missing INTEGER DEFAULT 0
+                    t INTEGER, missing INTEGER DEFAULT 0, folded TEXT
                 );
             """)
+            self._migrate()
             self.connection.commit()
         except sqlite3.Error:
             self.connection.close()
             raise
+
+    def _migrate(self):
+        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(items)")}
+        if "folded" in columns:
+            return
+        # Bases creadas antes del buscador: la columna va al final, como en el CREATE nuevo.
+        self.connection.execute("ALTER TABLE items ADD COLUMN folded TEXT")
+        rows = self.connection.execute("SELECT id, name FROM items WHERE name IS NOT NULL").fetchall()
+        self.connection.executemany(
+            "UPDATE items SET folded=? WHERE id=?", [(fold(name), item_id) for item_id, name in rows])
 
     def add(self, house, flow, t, summaries, changes, observed):
         db = self.connection
@@ -104,14 +122,63 @@ class Store:
         if data is None:
             # El objeto no existe: no se vuelve a pedir hasta que caduque.
             self.connection.execute(
-                "INSERT OR REPLACE INTO items VALUES (?, NULL, NULL, NULL, NULL, NULL, ?, 1)",
+                "INSERT OR REPLACE INTO items (id, name, quality, class, subclass, vendor, t, missing, folded)"
+                " VALUES (?, NULL, NULL, NULL, NULL, NULL, ?, 1, NULL)",
                 (item_id, now))
         else:
+            name = data.get("name")
             self.connection.execute(
-                "INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
-                (item_id, data.get("name"), data.get("quality"), data.get("class"),
-                 data.get("subclass"), data.get("vendor"), now))
+                "INSERT OR REPLACE INTO items (id, name, quality, class, subclass, vendor, t, missing, folded)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                (item_id, name, data.get("quality"), data.get("class"),
+                 data.get("subclass"), data.get("vendor"), now,
+                 fold(name) if name is not None else None))
         self.connection.commit()
+
+    def search_items(self, text, limit=30):
+        """Objetos por id exacto o por nombre sin distinguir mayúsculas ni tildes."""
+        text = str(text or "").strip()
+        if not text:
+            return []
+        limit = max(0, int(limit))
+        if not limit:
+            return []
+        if text.isdigit():
+            item_id = int(text)
+            row = self.connection.execute(
+                "SELECT id, name, quality FROM items WHERE id=?", (item_id,)).fetchone()
+            if row is not None:
+                return [{"id": row[0], "name": row[1], "quality": row[2]}]
+            known = self.connection.execute(
+                "SELECT 1 FROM hourly WHERE (CASE WHEN instr(key, ':') > 0"
+                " THEN substr(key, 1, instr(key, ':') - 1) ELSE key END) = ? LIMIT 1",
+                (text,)).fetchone()
+            if known is not None:
+                return [{"id": item_id, "name": None, "quality": None}]
+            return []
+        # Los comodines del LIKE se escapan: el texto se busca tal cual.
+        escaped = fold(text).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = self.connection.execute(
+            "SELECT id, name, quality FROM items WHERE name IS NOT NULL AND folded LIKE ? ESCAPE '\\'"
+            " ORDER BY name LIMIT ?", ("%" + escaped + "%", limit)).fetchall()
+        return [{"id": item_id, "name": name, "quality": quality} for item_id, name, quality in rows]
+
+    def item_history(self, house, key, since):
+        return self.connection.execute(
+            "SELECT t, min, p50, qty FROM hourly WHERE house=? AND key=? AND t>=? ORDER BY t",
+            (house, key, since)).fetchall()
+
+    def item_daily(self, house, key, since_day):
+        return self.connection.execute(
+            "SELECT day, min, p50, qty, sold, likely FROM daily"
+            " WHERE house=? AND key=? AND day>=? ORDER BY day",
+            (house, key, since_day)).fetchall()
+
+    def item_latest(self, house, key):
+        # La última hora con precio es el precio vigente aunque después se haya quedado sin anuncios.
+        return self.connection.execute(
+            "SELECT t, min, p50, qty FROM hourly WHERE house=? AND key=? AND p50 IS NOT NULL"
+            " ORDER BY t DESC LIMIT 1", (house, key)).fetchone()
 
     def item_names(self, ids):
         ids = list(ids)

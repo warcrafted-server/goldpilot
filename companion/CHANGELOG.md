@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.10.0] - 2026-11-29
+
+### Añadido
+
+- Pestaña Precios del panel: busca un objeto por nombre o id y muestra su ficha con el precio actual, gráficos de 30 días de precio y cantidad, la mediana diaria y la rotación.
+
 ## [0.9.0] - 2026-11-28
 
 ### Añadido

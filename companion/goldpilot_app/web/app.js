@@ -264,6 +264,17 @@ var grafico = (function () {
     }
   }
 
+  var oyentesCasa = [];
+
+  function casa() {
+    var selector = elemento("selector-casa");
+    return selector ? selector.value : null;
+  }
+
+  function alCambiarCasa(funcion) {
+    oyentesCasa.push(funcion);
+  }
+
   function elemento(id) {
     return document.getElementById(id);
   }
@@ -297,6 +308,9 @@ var grafico = (function () {
     }
     selector.addEventListener("change", function () {
       guardarCasa(selector.value);
+      for (var i = 0; i < oyentesCasa.length; i += 1) {
+        oyentesCasa[i](selector.value);
+      }
     });
   }
 
@@ -399,6 +413,14 @@ var grafico = (function () {
         });
     });
   }
+
+  window.GoldPilot = {
+    casa: casa,
+    alCambiarCasa: alCambiarCasa,
+    elemento: elemento,
+    vaciar: vaciar,
+    fechaLocal: fechaLocal
+  };
 
   montarPestanas();
   montarCasa();

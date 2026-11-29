@@ -31,7 +31,54 @@
       <p class="proximamente">Próximamente</p>
     </section>
     <section id="panel-precios" class="panel">
-      <p class="proximamente">Próximamente</p>
+      <div class="buscador">
+        <label class="campo-busqueda">
+          <span>Buscar objeto por nombre o id</span>
+          <input type="search" id="precios-busqueda" autocomplete="off" spellcheck="false"
+                 placeholder="Paño de lino o 4470">
+        </label>
+        <span id="precios-aviso" class="aviso"></span>
+      </div>
+      <ul id="precios-resultados" class="lista resultados"></ul>
+      <p id="precios-vacio" class="detalle">Busca un objeto para ver su ficha.</p>
+
+      <div id="precios-ficha" class="ficha" hidden>
+        <h2 id="precios-nombre" class="ficha-nombre">—</h2>
+        <p id="precios-id" class="detalle"></p>
+        <p id="precios-vendedor" class="detalle"></p>
+        <p id="precios-actualizado" class="detalle"></p>
+
+        <div class="tarjetas">
+          <article class="tarjeta">
+            <h2>Precio mínimo ahora</h2>
+            <p id="precios-min" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>Mediana ahora</h2>
+            <p id="precios-mediana" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>En venta</h2>
+            <p id="precios-cantidad" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>Se venden al día</h2>
+            <p id="precios-rotacion" class="valor">—</p>
+            <p id="precios-horas" class="detalle"></p>
+          </article>
+        </div>
+
+        <h2 class="titulo-seccion">Precios de los últimos 30 días</h2>
+        <div id="precios-grafico-precios" class="grafico-caja"></div>
+
+        <h2 class="titulo-seccion">En venta por día (últimos 7 días)</h2>
+        <div id="precios-grafico-cantidad" class="grafico-caja"></div>
+
+        <div id="precios-variantes" hidden>
+          <h2 class="titulo-seccion">Variantes</h2>
+          <ul id="precios-lista-variantes" class="lista variantes"></ul>
+        </div>
+      </div>
     </section>
     <section id="panel-mercado" class="panel">
       <p class="proximamente">Próximamente</p>
@@ -91,5 +138,6 @@
   </main>
 
   <script src="/web/app.js"></script>
+  <script src="/web/precios.js"></script>
 </body>
 </html>

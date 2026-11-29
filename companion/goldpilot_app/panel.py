@@ -4,16 +4,19 @@ import json
 import re
 import subprocess
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, cli, cuenta
-from .store import Store
+from .store import Store, fold
 
 
 WEB = Path(__file__).resolve().parent / "web"
 _NAME = re.compile(r"[A-Za-z0-9_.-]+")
+_KEY = re.compile(r"\d+(:[0-9-]+)?")
+
 _TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -57,6 +60,105 @@ def _estado(home):
         "nombres": nombres,
         "base_mb": base_mb,
         "cuenta": addon,
+    }
+
+
+def _account(home):
+    game = cli.load_config(home).get("game")
+    if not isinstance(game, str) or not game:
+        return None
+    return cuenta.load_account(game)
+
+
+def _buscar(home, text):
+    text = (text or "").strip()
+    if not text or len(text) > 60:
+        return {"resultados": []}
+    resultados, vistos = [], set()
+    database = home / "goldpilot.sqlite"
+    if database.is_file():
+        store = Store(database)
+        try:
+            for item in store.search_items(text, 30):
+                resultados.append({"id": item["id"], "nombre": item["name"], "calidad": item["quality"]})
+                vistos.add(str(item["id"]))
+        finally:
+            store.close()
+    # Los nombres que el addon guarda cubren objetos que aún no se han pedido a la API.
+    account = _account(home) if len(resultados) < 30 else None
+    names = account.get("itemNames") if account is not None else None
+    if isinstance(names, dict):
+        needle = fold(text)
+        for key in sorted(names, key=str):
+            name = names[key]
+            if not isinstance(name, str) or not str(key).isdigit() or str(key) in vistos:
+                continue
+            if needle not in fold(name):
+                continue
+            resultados.append({"id": int(key), "nombre": name, "calidad": None})
+            vistos.add(str(key))
+            if len(resultados) >= 30:
+                break
+    return {"resultados": resultados}
+
+
+def _objeto(home, config, clave, casa):
+    houses = config.get("houses") if isinstance(config.get("houses"), dict) else {}
+    if casa not in cli.FACTIONS or houses.get(casa) is None:
+        return None
+    if not _KEY.fullmatch(clave or ""):
+        return None
+    house = houses[casa]
+    item_id = int(clave.split(":", 1)[0])
+    now = int(time.time())
+    nombre = calidad = vendedor = None
+    actual, rotacion, horas, dias, variantes = None, None, [], [], []
+    database = home / "goldpilot.sqlite"
+    if database.is_file():
+        store = Store(database)
+        try:
+            row = store.connection.execute(
+                "SELECT name, quality, vendor FROM items WHERE id=?", (item_id,)).fetchone()
+            if row is not None:
+                nombre, calidad, vendedor = row
+            latest = store.item_latest(house, clave)
+            if latest is not None:
+                actual = {"t": latest[0], "min": latest[1], "mediana": latest[2], "cantidad": latest[3]}
+            horas = [{"t": timestamp, "min": minimum, "mediana": mediana, "cantidad": quantity}
+                     for timestamp, minimum, mediana, quantity
+                     in store.item_history(house, clave, now - 30 * 86400)]
+            dias = [{"dia": time.strftime("%Y-%m-%d", time.gmtime(day * 86400)), "min": minimum,
+                     "mediana": mediana, "cantidad": quantity, "ventas": sold}
+                    for day, minimum, mediana, quantity, sold, _likely
+                    in store.item_daily(house, clave, now // 86400 - 6)]
+            rate = store.rates(house, now).get(clave)
+            if rate is not None:
+                rotacion = {"ventas_dia": rate[0], "horas_observadas": rate[1]}
+            variantes = [row[0] for row in store.connection.execute(
+                "SELECT DISTINCT key FROM hourly WHERE house=? AND key<>? AND"
+                " (CASE WHEN instr(key, ':') > 0 THEN substr(key, 1, instr(key, ':') - 1)"
+                " ELSE key END) = ? ORDER BY key LIMIT 20",
+                (house, clave, str(item_id))).fetchall()]
+        finally:
+            store.close()
+    if nombre is None:
+        account = _account(home)
+        names = account.get("itemNames") if account is not None else None
+        if isinstance(names, dict):
+            nombre = names.get(str(item_id)) or names.get(item_id) or names.get(clave)
+            if not isinstance(nombre, str):
+                nombre = None
+    return {
+        "clave": clave,
+        "id": item_id,
+        "nombre": nombre,
+        "calidad": calidad,
+        "vendedor": vendedor,
+        "actual": actual,
+        "horas": horas,
+        "dias": dias,
+        "rotacion": rotacion,
+        "variantes": variantes,
     }
 
 
@@ -119,7 +221,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok():
             return self._send(403, _FORBIDDEN)
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
+        query = parse_qs(url.query, keep_blank_values=True)
         if path == "/":
             return self._file("index.html")
         if path == "/api/estado":
@@ -128,6 +232,22 @@ class _Handler(BaseHTTPRequestHandler):
             except Exception:
                 return self._json(500, {"error": "interno"})
             return self._json(200, state)
+        if path == "/api/buscar":
+            try:
+                result = _buscar(self.server.home, query.get("q", [""])[0])
+            except Exception:
+                return self._json(500, {"error": "interno"})
+            return self._json(200, result)
+        if path == "/api/objeto":
+            try:
+                config = cli.load_config(self.server.home)
+                result = _objeto(self.server.home, config,
+                                 query.get("clave", [""])[0], query.get("casa", [""])[0])
+            except Exception:
+                return self._json(500, {"error": "interno"})
+            if result is None:
+                return self._json(404, {"error": "no_encontrado"})
+            return self._json(200, result)
         if path.startswith("/web/"):
             return self._file(path[len("/web/"):])
         self._send(404, _NOT_FOUND)
