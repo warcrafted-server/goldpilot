@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.15.0] - 2026-11-29
+
+### Añadido
+
+- Pestaña Vendedor del panel: subastas por debajo del precio del vendedor con su coste y ganancia, cada cuánto aparecen en las últimas 30 horas y las ventas propias que valían más en la subasta o menos que el vendedor.
+
 ## [0.14.0] - 2026-11-29
 
 ### Añadido

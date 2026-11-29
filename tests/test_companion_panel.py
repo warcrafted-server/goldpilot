@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import socket
@@ -67,6 +68,7 @@ class PanelServerTests(unittest.TestCase):
         for path, kind in (("/", "text/html"), ("/web/app.js", "text/javascript"),
                            ("/web/precios.js", "text/javascript"),
                            ("/web/mercado.js", "text/javascript"),
+                           ("/web/vendedor.js", "text/javascript"),
                            ("/web/comercio.js", "text/javascript"),
                            ("/web/resumen.js", "text/javascript"),
                            ("/web/estilo.css", "text/css")):
@@ -118,7 +120,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.14.0")
+        self.assertEqual(state["version"], "0.15.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -228,8 +230,8 @@ class PanelServerTests(unittest.TestCase):
 
     def test_routes_work_without_account(self):
         for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance",
-                     "/api/mercado?casa=Alliance", "/api/comercio?periodo=7",
-                     "/api/resumen?casa=Alliance"):
+                     "/api/mercado?casa=Alliance", "/api/vendedor?casa=Alliance",
+                     "/api/comercio?periodo=7", "/api/resumen?casa=Alliance"):
             response = self.get(path)
             self.assertEqual(response.status, 200, path)
             response.read()
@@ -333,6 +335,121 @@ class PanelServerTests(unittest.TestCase):
 
     def test_market_endpoint_rejects_unconfigured_house(self):
         for path in ("/api/mercado?casa=Horde", "/api/mercado?casa=Otra", "/api/mercado"):
+            response = self.get(path)
+            self.assertEqual(response.status, 404)
+            self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+            self.assertIn("error", json.loads(response.read().decode("utf-8")))
+
+    def _write_seller_photo(self, house, suffix, timestamp, listings):
+        path = self.home / f"ultima-{house}-{suffix}.json.gz"
+        with gzip.open(path, "wt", encoding="utf-8") as output:
+            json.dump({"modified": timestamp, "t": timestamp, "listings": listings},
+                      output, ensure_ascii=False)
+
+    def _write_seller_savedvars(self, now):
+        saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        (saved / "GoldPilot.lua").write_text("""GoldPilotDB = {
+  ledger = {
+    [2026] = {
+      { t = %d, char = "Ana", kind = "sell", name = "Espada", itemID = 123, qty = 5,
+        gross = 500, cut = 0, net = 500, venue = "vendor" },
+      { t = %d, char = "Ana", kind = "sell", name = "Mineral", itemID = 999, qty = 2,
+        gross = 10, cut = 0, net = 10 },
+    },
+  },
+  itemNames = { Espada = 123, Mineral = 999, Rara = 789 },
+}
+""" % (now - 1000, now - 900), encoding="utf-8")
+
+    def test_seller_endpoint_with_photos_hourly_and_own_sales(self):
+        now = 500 * 86400
+        self.server.clock = lambda: now
+        self._write_seller_photo(2, "objetos", now - 600, {
+            "10": ["123:1-2", 2, 100.0, "LONG"],
+            "11": ["123:1-2", 3, 120.0, "LONG"],
+            "12": ["456", 1, 50.0, "LONG"],
+            "13": ["789", 1, 10.0, "LONG"],
+        })
+        self._write_seller_photo(2, "materiales", now - 300, {
+            "20": ["999", 4, 5.0, "SHORT"],
+        })
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(123, {"name": "Espada", "quality": "RARE", "class": 2,
+                                  "subclass": 7, "vendor": 150}, now)
+            store.save_item(456, {"name": "Poción", "quality": "COMMON", "class": 0,
+                                  "subclass": 0, "vendor": 50}, now)
+            store.save_item(999, {"name": "Mineral", "quality": "COMMON", "class": 7,
+                                  "subclass": 0, "vendor": 20}, now)
+            store.connection.execute(
+                "INSERT INTO snapshot VALUES (2, 'objects', ?, 7200)", (now - 3600,))
+            hourly = [("123:1-2", now - 7200, 100, 150, 5),
+                      ("123:1-2", now - 3600, 160, 1000, 10),
+                      ("999", now - 3600, 5, 18, 4)]
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'objects', ?, ?, ?, 0, 0)",
+                [(key, timestamp, minimum, median, quantity)
+                 for key, timestamp, minimum, median, quantity in hourly])
+            store.connection.commit()
+        finally:
+            store.close()
+        self._write_seller_savedvars(now)
+
+        response = self.get("/api/vendedor?casa=Alliance")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
+        self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+        text = response.read().decode("utf-8")
+        datos = json.loads(text)
+        self.assertEqual(datos["foto"], now - 300)
+        self.assertEqual(datos["ahora"], [
+            {"clave": "123:1-2", "id": 123, "nombre": "Espada", "unidades": 5,
+             "subastas": 2, "minimo": 100, "vendedor": 150, "coste": 560,
+             "ganancia": 190},
+            {"clave": "999", "id": 999, "nombre": "Mineral", "unidades": 4,
+             "subastas": 1, "minimo": 5, "vendedor": 20, "coste": 20,
+             "ganancia": 60},
+        ])
+        self.assertEqual(datos["total"], {"ganancia": 250, "coste": 580, "claves": 2})
+        self.assertEqual(datos["sin_vendedor"], 1)
+        self.assertEqual(datos["frecuencia"], [
+            {"clave": "123:1-2", "id": 123, "nombre": "Espada", "horas": 1,
+             "ultima": now - 7200, "mejor": 50},
+            {"clave": "999", "id": 999, "nombre": "Mineral", "horas": 1,
+             "ultima": now - 3600, "mejor": 15},
+        ])
+        self.assertEqual(datos["mias"], {
+            "al_vendedor": [{"nombre": "Espada", "id": 123, "unidades": 5,
+                             "cobrado": 500, "mediana": 1000, "en_venta": 10,
+                             "perdido": 4250}],
+            "en_subasta": [{"nombre": "Mineral", "id": 999, "unidades": 2,
+                            "neto_unitario": 5, "vendedor": 20, "perdido": 30}],
+        })
+        self.assertNotIn(str(self.home), text)
+        self.assertNotIn(str(self.root), text)
+
+    def test_seller_endpoint_without_or_with_corrupt_photo(self):
+        response = self.get("/api/vendedor?casa=Alliance")
+        self.assertEqual(response.status, 200)
+        datos = json.loads(response.read().decode("utf-8"))
+        self.assertIsNone(datos["foto"])
+        self.assertEqual(datos["ahora"], [])
+        self.assertEqual(datos["total"], {"ganancia": 0, "coste": 0, "claves": 0})
+        self.assertEqual(datos["frecuencia"], [])
+        self.assertIsNone(datos["mias"])
+        self.assertEqual(datos["sin_vendedor"], 0)
+
+        (self.home / "ultima-2-objetos.json.gz").write_bytes(b"no es gzip")
+        response = self.get("/api/vendedor?casa=Alliance")
+        self.assertEqual(response.status, 200)
+        datos = json.loads(response.read().decode("utf-8"))
+        self.assertIsNone(datos["foto"])
+        self.assertEqual(datos["ahora"], [])
+
+    def test_seller_endpoint_rejects_unconfigured_house(self):
+        for path in ("/api/vendedor?casa=Horde", "/api/vendedor?casa=Otra",
+                     "/api/vendedor"):
             response = self.get(path)
             self.assertEqual(response.status, 404)
             self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
@@ -545,8 +662,8 @@ class PanelServerTests(unittest.TestCase):
 
     def test_new_routes_keep_host_check_and_security_headers(self):
         for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance",
-                     "/api/mercado?casa=Alliance", "/api/comercio?periodo=7",
-                     "/api/resumen?casa=Alliance"):
+                     "/api/mercado?casa=Alliance", "/api/vendedor?casa=Alliance",
+                     "/api/comercio?periodo=7", "/api/resumen?casa=Alliance"):
             response = self.get(path, host=f"evil.com:{self.port}")
             self.assertEqual(response.status, 403)
             response.read()

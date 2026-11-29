@@ -22,6 +22,7 @@
     <button type="button" class="pestana activa" data-panel="resumen">Resumen</button>
     <button type="button" class="pestana" data-panel="precios">Precios</button>
     <button type="button" class="pestana" data-panel="mercado">Mercado</button>
+    <button type="button" class="pestana" data-panel="vendedor">Vendedor</button>
     <button type="button" class="pestana" data-panel="comercio">Mi comercio</button>
     <button type="button" class="pestana" data-panel="programa">Programa</button>
   </nav>
@@ -170,6 +171,79 @@
           </table>
         </div>
         <p class="detalle" id="mercado-bajadas-vacio" hidden>Sin bajadas.</p>
+      </div>
+    </section>
+    <section id="panel-vendedor" class="panel">
+      <h2 class="titulo-seccion titulo-mercado">Vendedor</h2>
+      <p class="detalle">Comprar en la subasta para vender al vendedor. Los bots suelen dejarlo a 1 cobre: aquí ves lo que queda y con qué frecuencia aparece.</p>
+      <p id="vendedor-aviso" class="aviso"></p>
+      <p id="vendedor-foto" class="detalle"></p>
+
+      <div class="tarjetas">
+        <article class="tarjeta">
+          <h2>Ganancia total ahora</h2>
+          <p id="vendedor-ganancia" class="valor">—</p>
+        </article>
+        <article class="tarjeta">
+          <h2>Coste</h2>
+          <p id="vendedor-coste" class="valor">—</p>
+        </article>
+        <article class="tarjeta">
+          <h2>Objetos</h2>
+          <p id="vendedor-objetos" class="valor">—</p>
+        </article>
+        <article class="tarjeta">
+          <h2>Sin precio de vendedor conocido</h2>
+          <p id="vendedor-sin-vendedor" class="valor">—</p>
+          <p class="detalle">objetos de la foto que el programa aún no conoce</p>
+        </article>
+      </div>
+
+      <div class="mercado-bloque">
+        <h3 class="titulo-seccion">Ahora por debajo del vendedor</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="vendedor-ahora">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="vendedor-ahora-vacio" class="detalle" hidden>Ahora mismo no hay nada por debajo del precio del vendedor.</p>
+      </div>
+
+      <div class="mercado-bloque">
+        <h3 class="titulo-seccion">Con qué frecuencia aparece (30 h)</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="vendedor-frecuencia">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="vendedor-frecuencia-vacio" class="detalle" hidden>En las últimas 30 horas no ha aparecido nada por debajo del vendedor.</p>
+      </div>
+
+      <div class="mercado-bloque">
+        <h3 class="titulo-seccion">Tus ventas</h3>
+        <p id="vendedor-mias-vacio" class="detalle" hidden>No se encuentran los datos del addon: juega con GoldPilot activo y vuelve a abrir el panel.</p>
+
+        <h4 class="titulo-seccion">Vendiste al vendedor y valía más en la subasta</h4>
+        <p id="vendedor-al-vendedor-total" class="detalle"></p>
+        <div class="tabla-caja">
+          <table class="tabla" id="vendedor-al-vendedor">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="vendedor-al-vendedor-vacio" class="detalle" hidden>No hay ventas al vendedor que valieran más en la subasta.</p>
+
+        <h4 class="titulo-seccion">Vendiste en la subasta por menos de lo que pagaba el vendedor</h4>
+        <p id="vendedor-en-subasta-total" class="detalle"></p>
+        <div class="tabla-caja">
+          <table class="tabla" id="vendedor-en-subasta">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="vendedor-en-subasta-vacio" class="detalle" hidden>No hay ventas en la subasta por debajo del precio del vendedor.</p>
       </div>
     </section>
     <section id="panel-comercio" class="panel">
@@ -327,6 +401,7 @@
   <script src="/web/app.js"></script>
   <script src="/web/precios.js"></script>
   <script src="/web/mercado.js"></script>
+  <script src="/web/vendedor.js"></script>
   <script src="/web/comercio.js"></script>
   <script src="/web/resumen.js"></script>
 </body>

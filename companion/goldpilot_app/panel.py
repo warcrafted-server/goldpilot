@@ -1,21 +1,27 @@
 """Panel web local de GoldPilot: solo se puede abrir desde este equipo."""
 
+import gzip
 import json
 import re
 import subprocess
 import sys
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, cli, comercio, cuenta, mercado
+from . import __version__, cli, comercio, cuenta, mercado, vendedor
 from .store import Store, fold
 
 
 WEB = Path(__file__).resolve().parent / "web"
 _NAME = re.compile(r"[A-Za-z0-9_.-]+")
 _KEY = re.compile(r"\d+(:[0-9-]+)?")
+_FOTO_MAXIMA = 64 * 1024 * 1024
+_AHORA_MAXIMO = 200
+_FRECUENCIA_MAXIMA = 100
+_FRECUENCIA_HORAS = 30
 
 _TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -365,6 +371,137 @@ def _resumen(home, config, casa, now):
     }
 
 
+def _base_id(key):
+    base = str(key).split(":", 1)[0]
+    return int(base) if base.isdigit() else None
+
+
+def _leer_foto(path):
+    """Foto completa comprimida, o None si falta, es enorme o no se puede leer."""
+    try:
+        if not path.is_file() or path.stat().st_size > _FOTO_MAXIMA:
+            return None
+        with gzip.open(path, "rb") as source:
+            raw = source.read(_FOTO_MAXIMA + 1)
+    except (OSError, EOFError, ValueError, zlib.error):
+        return None
+    if len(raw) > _FOTO_MAXIMA:
+        return None
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("listings"), dict):
+        return None
+    return data
+
+
+def _ledger_ids(ledger, item_names):
+    ids = set()
+    names = item_names if isinstance(item_names, dict) else {}
+    for entry in ledger or ():
+        if not isinstance(entry, dict):
+            continue
+        item_id = entry.get("itemID")
+        if isinstance(item_id, int) and not isinstance(item_id, bool) and item_id > 0:
+            ids.add(item_id)
+            continue
+        name = entry.get("name")
+        if isinstance(name, str):
+            item_id = names.get(name)
+            if isinstance(item_id, int) and not isinstance(item_id, bool) and item_id > 0:
+                ids.add(item_id)
+    return ids
+
+
+def _vendedor(home, config, casa, now):
+    houses = config.get("houses") if isinstance(config.get("houses"), dict) else {}
+    if casa not in cli.FACTIONS or houses.get(casa) is None:
+        return None
+    house = houses[casa]
+    if not isinstance(house, int) or isinstance(house, bool) or house <= 0:
+        return None
+
+    listings, foto = {}, None
+    for suffix in ("objetos", "materiales"):
+        data = _leer_foto(home / f"ultima-{house}-{suffix}.json.gz")
+        if data is None:
+            continue
+        timestamp = data.get("t")
+        if isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool):
+            foto = timestamp if foto is None else max(foto, timestamp)
+        listings.update(data["listings"])
+    photo_ids = {_base_id(listing[0]) for listing in listings.values()
+                 if isinstance(listing, (list, tuple)) and listing}
+    photo_ids.discard(None)
+
+    account = _account(home)
+    ledger = account.get("ledger") if account is not None else []
+    ledger = ledger if isinstance(ledger, list) else []
+    item_names = account.get("itemNames") if account is not None else None
+    addon_vendor = account.get("vendorPrices") if account is not None else None
+    addon_names = account.get("namesById") if account is not None else None
+    addon_names = addon_names if isinstance(addon_names, dict) else {}
+
+    ids = set(photo_ids) | _ledger_ids(ledger, item_names)
+    vendor = {}
+    if isinstance(addon_vendor, dict):
+        vendor = {item_id: price for item_id, price in addon_vendor.items()
+                  if item_id in ids and isinstance(price, int) and not isinstance(price, bool)
+                  and price > 0}
+    latest, hourly, names = {}, [], {}
+    database = home / "goldpilot.sqlite"
+    if database.is_file():
+        store = Store(database)
+        try:
+            hourly = store.connection.execute(
+                "SELECT key, t, min FROM hourly WHERE house=? AND t>=? AND min IS NOT NULL",
+                (house, now - _FRECUENCIA_HORAS * 3600)).fetchall()
+            for key, _timestamp, _minimum in hourly:
+                item_id = _base_id(key)
+                if item_id is not None:
+                    ids.add(item_id)
+            vendor = store.vendor_prices(ids, addon_vendor)
+            names = store.item_names(ids)
+            latest = store.latest_prices(house)
+        finally:
+            store.close()
+
+    def nombre(item_id):
+        name = names.get(item_id)
+        if not isinstance(name, str):
+            name = addon_names.get(item_id)
+        return name if isinstance(name, str) else None
+
+    ahora = vendedor.below_vendor(listings, vendor)
+    for row in ahora:
+        row["nombre"] = nombre(row["id"])
+    total = {"ganancia": sum(row["ganancia"] for row in ahora),
+             "coste": sum(row["coste"] for row in ahora),
+             "claves": len(ahora)}
+
+    frecuencia = vendedor.history(hourly, vendor)
+    for row in frecuencia:
+        row["nombre"] = nombre(row["id"])
+
+    mias = None
+    if account is not None:
+        mias = vendedor.own_sales(ledger, latest, vendor, account.get("namesById"))
+        for group in mias.values():
+            for row in group:
+                if row.get("nombre") is None:
+                    row["nombre"] = nombre(row.get("id"))
+
+    return {
+        "foto": foto,
+        "ahora": ahora[:_AHORA_MAXIMO],
+        "total": total,
+        "frecuencia": frecuencia[:_FRECUENCIA_MAXIMA],
+        "mias": mias,
+        "sin_vendedor": len(photo_ids - set(vendor)),
+    }
+
+
 def _launch(launcher):
     executable = Path(sys.executable)
     pythonw = executable.with_name("pythonw.exe")
@@ -470,6 +607,16 @@ class _Handler(BaseHTTPRequestHandler):
                                    query.get("casa", [""])[0], self.server.clock())
             except Exception:
                 return self._json(500, {"error": "interno"})
+            return self._json(200, result)
+        if path == "/api/vendedor":
+            try:
+                config = cli.load_config(self.server.home)
+                result = _vendedor(self.server.home, config, query.get("casa", [""])[0],
+                                   self.server.clock())
+            except Exception:
+                return self._json(500, {"error": "interno"})
+            if result is None:
+                return self._json(404, {"error": "no_encontrado"})
             return self._json(200, result)
         if path == "/api/resumen":
             try:

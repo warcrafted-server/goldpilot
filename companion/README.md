@@ -35,11 +35,12 @@ python -m goldpilot_app borrar --si
 
 `once` consulta las casas configuradas y guarda las fotos nuevas. `casa` lista las candidatas, fija una casa o vuelve a la detección automática. `estado` indica si está en marcha y muestra las últimas fotos y las horas observadas sin conectarse a la red. `iniciar` y `parar` arrancan y detienen el programa en segundo plano; `vigilar` hace lo mismo en la propia consola (se sale con Ctrl+C). `borrar` muestra qué datos eliminaría; añade `--si` para borrarlos (no elimina `api.env` ni `config.json`). Añade `--aviso` a una orden (salvo `vigilar` y `panel`) para mostrar su resultado en una ventana.
 
-`panel` abre en el navegador un panel de GoldPilot con cinco pestañas. Solo se puede ver desde tu propio PC: el programa escucha únicamente en `127.0.0.1` y no acepta peticiones de otras máquinas.
+`panel` abre en el navegador un panel de GoldPilot con seis pestañas. Solo se puede ver desde tu propio PC: el programa escucha únicamente en `127.0.0.1` y no acepta peticiones de otras máquinas.
 
 - **Resumen**: estado del programa y antigüedad de los datos, balance de los últimos 30 días, los objetos que más te han dado, Mi lista con el precio actual y las mejores reventas.
 - **Precios**: busca un objeto por nombre o id y muestra su ficha con el precio actual, gráficos de 30 días de precio y cantidad, la mediana diaria y la rotación.
 - **Mercado**: mayores subidas y bajadas de precio, lo más vendido en 24 horas y las mejores reventas de toda la subasta.
+- **Vendedor**: lo que queda en la subasta por debajo del precio de vendedor, cada cuánto aparece en las últimas 30 horas y tus ventas que valían más en la subasta o menos que el vendedor.
 - **Mi comercio**: tus ventas, compras, beneficio por objeto, movimiento por día y por personaje y las sesiones de recolección con oro por hora.
 - **Programa**: estado, últimas fotos, nombres guardados, tamaño de la base y archivo de datos del addon, con un botón para lanzar una actualización.
 
