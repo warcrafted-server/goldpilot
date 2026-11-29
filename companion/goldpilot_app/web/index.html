@@ -130,7 +130,105 @@
       </div>
     </section>
     <section id="panel-comercio" class="panel">
-      <p class="proximamente">Próximamente</p>
+      <h2 class="titulo-seccion titulo-mercado">Mi comercio</h2>
+      <p class="detalle">Calculado con el libro de operaciones y las sesiones que guarda el addon.</p>
+      <p id="comercio-aviso" class="aviso"></p>
+
+      <div class="filtros">
+        <label class="campo-filtro">
+          <span>Periodo</span>
+          <select id="comercio-periodo">
+            <option value="7">7 días</option>
+            <option value="30" selected>30 días</option>
+            <option value="todo">Todo</option>
+          </select>
+        </label>
+        <label class="campo-filtro">
+          <span>Personaje</span>
+          <select id="comercio-personaje">
+            <option value="">Todos</option>
+          </select>
+        </label>
+      </div>
+
+      <p id="comercio-sin-datos" class="proximamente" hidden>No se encuentran los datos del addon: juega con GoldPilot activo y vuelve a abrir el panel.</p>
+
+      <div id="comercio-contenido">
+        <div class="tarjetas">
+          <article class="tarjeta">
+            <h2>Ventas netas</h2>
+            <p id="comercio-ventas" class="valor">—</p>
+            <p id="comercio-devoluciones" class="detalle"></p>
+          </article>
+          <article class="tarjeta">
+            <h2>Gastado en compras</h2>
+            <p id="comercio-gastado" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>Comisiones</h2>
+            <p id="comercio-comisiones" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>Depósitos perdidos</h2>
+            <p id="comercio-depositos" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>Balance</h2>
+            <p id="comercio-balance" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>Ganancia de reventa</h2>
+            <p id="comercio-reventa" class="valor">—</p>
+          </article>
+          <article class="tarjeta">
+            <h2>Existencias sin vender</h2>
+            <p id="comercio-existencias" class="valor">—</p>
+            <p class="detalle">coste de lo comprado y aún sin vender</p>
+          </article>
+        </div>
+
+        <h2 class="titulo-seccion">Por día</h2>
+        <p class="detalle">Verde: ventas netas. Rojo: gastado en compras.</p>
+        <div id="comercio-grafico" class="grafico-caja"></div>
+        <p id="comercio-grafico-vacio" class="detalle" hidden>Sin compras ni ventas en este periodo.</p>
+
+        <h2 class="titulo-seccion">Por objeto</h2>
+        <div class="tabla-caja">
+          <table class="tabla" id="comercio-objetos">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="comercio-objetos-vacio" class="detalle" hidden>Sin compras ni ventas en este periodo.</p>
+
+        <h2 class="titulo-seccion">Por personaje</h2>
+        <div class="tabla-caja">
+          <table class="tabla" id="comercio-personajes">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="comercio-personajes-vacio" class="detalle" hidden>Sin operaciones en este periodo.</p>
+
+        <h2 class="titulo-seccion">Recolección</h2>
+        <h3 class="titulo-seccion">Zonas</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="comercio-zonas">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="comercio-zonas-vacio" class="detalle" hidden>Sin sesiones de recolección.</p>
+
+        <h3 class="titulo-seccion">Últimas sesiones</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="comercio-sesiones">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="comercio-sesiones-vacio" class="detalle" hidden>Sin sesiones de recolección.</p>
+      </div>
     </section>
 
     <section id="panel-programa" class="panel">
@@ -186,5 +284,6 @@
   <script src="/web/app.js"></script>
   <script src="/web/precios.js"></script>
   <script src="/web/mercado.js"></script>
+  <script src="/web/comercio.js"></script>
 </body>
 </html>

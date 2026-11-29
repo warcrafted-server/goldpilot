@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.12.0] - 2026-11-29
+
+### Añadido
+
+- Pestaña Mi comercio del panel: ventas netas, gastado en compras, comisiones, depósitos, balance, ganancia de reventa por objeto con lotes FIFO, existencias sin vender, movimiento por día y por personaje, devoluciones y sesiones de recolección con oro por hora.
+
 ## [0.11.0] - 2026-11-29
 
 ### Añadido

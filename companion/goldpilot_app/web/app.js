@@ -229,7 +229,66 @@ var grafico = (function () {
     return svg;
   }
 
-  return { lineas: lineas, barras: barras };
+  function barrasDobles(contenedor, opciones) {
+    var etiquetas = (opciones && opciones.etiquetas) || [];
+    var series = (opciones && opciones.series) || [];
+    var formatoY = opciones && opciones.formatoY;
+    var svg = preparar(contenedor);
+    var izquierda = MARGEN.izquierda;
+    var derecha = ANCHO - MARGEN.derecha;
+    var arriba = MARGEN.arriba;
+    var abajo = ALTO - MARGEN.abajo;
+
+    var maximo = 0;
+    for (var s = 0; s < series.length; s += 1) {
+      var valores = series[s].valores || [];
+      for (var v = 0; v < valores.length; v += 1) {
+        var numero = Number(valores[v]);
+        if (isFinite(numero) && numero > maximo) {
+          maximo = numero;
+        }
+      }
+    }
+    if (!(maximo > 0)) {
+      maximo = 1;
+    }
+    var grupo = etiquetas.length ? (derecha - izquierda) / etiquetas.length : 0;
+    var anchoBarra = series.length ? (grupo * 0.7) / series.length : 0;
+    var etiquetasX = [];
+
+    function y(valor) {
+      return abajo - ((abajo - arriba) * valor) / maximo;
+    }
+
+    for (var j = 0; j < etiquetas.length; j += 1) {
+      etiquetasX.push({ x: izquierda + grupo * (j + 0.5), texto: String(etiquetas[j]) });
+    }
+    ejes(svg, derecha - izquierda, abajo - arriba, 0, maximo, formatoY, etiquetasX);
+
+    for (var g = 0; g < etiquetas.length; g += 1) {
+      var inicio = izquierda + grupo * g + grupo * 0.15;
+      for (var k = 0; k < series.length; k += 1) {
+        var suyos = series[k].valores || [];
+        var valor = Number(suyos[g]);
+        if (!isFinite(valor) || valor < 0) {
+          valor = 0;
+        }
+        var barra = crear("rect", {
+          x: (inicio + anchoBarra * k).toFixed(1),
+          y: y(valor).toFixed(1),
+          width: Math.max(1, anchoBarra * 0.9).toFixed(1),
+          height: Math.max(0, abajo - y(valor)).toFixed(1),
+          fill: series[k].color || "#e6b84a"
+        });
+        barra.appendChild(crear("title", {}, (series[k].nombre || "Serie") + " · " +
+          etiquetas[g] + ": " + (formatoY ? formatoY(valor) : valor)));
+        svg.appendChild(barra);
+      }
+    }
+    return svg;
+  }
+
+  return { lineas: lineas, barras: barras, barrasDobles: barrasDobles };
 }());
 
 ;(function () {

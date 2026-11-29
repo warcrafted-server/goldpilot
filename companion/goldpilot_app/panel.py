@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, cli, cuenta, mercado
+from . import __version__, cli, comercio, cuenta, mercado
 from .store import Store, fold
 
 
@@ -27,6 +27,7 @@ _NOT_FOUND = "No encontrado.\n".encode("utf-8")
 _FORBIDDEN = "Prohibido.\n".encode("utf-8")
 _BAD_METHOD = "Método no permitido.\n".encode("utf-8")
 _CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'"
+_PERIODOS = ("7", "30", "todo")
 
 
 def _estado(home):
@@ -201,6 +202,68 @@ def _mercado(home, config, casa, now):
     return result
 
 
+def _tiempo(entry):
+    try:
+        return float(entry.get("t"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _comercio(home, periodo, pj, casa, now):
+    account = _account(home)
+    if account is None:
+        return {"sin_datos": True}
+    ledger = account.get("ledger")
+    ledger = ledger if isinstance(ledger, list) else []
+    char = (pj or "").strip() or None
+    since = 0 if periodo == "todo" else max(0.0, now - int(periodo) * 86400)
+    config = cli.load_config(home)
+    houses = config.get("houses") if isinstance(config.get("houses"), dict) else {}
+    prices, vendor = {}, {}
+    database = home / "goldpilot.sqlite"
+    if database.is_file():
+        store = Store(database)
+        try:
+            home_house = houses.get(casa) if casa in cli.FACTIONS else None
+            if home_house is not None:
+                prices = store.latest_prices(home_house)
+            vendor = {row[0]: row[1] for row in store.connection.execute(
+                "SELECT id, vendor FROM items WHERE vendor IS NOT NULL AND vendor > 0")}
+        finally:
+            store.close()
+    selected = [entry for entry in ledger if isinstance(entry, dict)
+                and _tiempo(entry) >= since and (char is None or entry.get("char") == char)]
+    resumen = comercio.summary(ledger, since, char)
+    traded, totals = comercio.trading(selected, account.get("personal"))
+    names = account.get("itemNames")
+    names = names if isinstance(names, dict) else {}
+    ordered = sorted(traded, key=lambda row: (-abs(row["resaleProfit"]), -row["last"], row["name"]))
+    por_objeto = []
+    for item in ordered[:200]:
+        if item["itemID"] is None:
+            known = names.get(item["name"])
+            if isinstance(known, str) and known.isdigit():
+                known = int(known)
+            if isinstance(known, int) and not isinstance(known, bool):
+                item["itemID"] = known
+        por_objeto.append(item)
+    personajes = sorted({entry["char"] for entry in ledger if isinstance(entry, dict)
+                         and isinstance(entry.get("char"), str) and entry["char"]})
+    sessions_data = account.get("sessions")
+    return {
+        "periodo": periodo,
+        "personajes": personajes,
+        "resumen": resumen,
+        "por_objeto": por_objeto,
+        "totales_reventa": totals,
+        "por_dia": comercio.by_day(ledger, since, char),
+        "por_pj": comercio.by_char(ledger, since),
+        "devoluciones": resumen["returns"],
+        "recoleccion": comercio.sessions(
+            sessions_data if isinstance(sessions_data, list) else [], prices, vendor),
+    }
+
+
 def _launch(launcher):
     executable = Path(sys.executable)
     pythonw = executable.with_name("pythonw.exe")
@@ -296,6 +359,16 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._json(500, {"error": "interno"})
             if result is None:
                 return self._json(404, {"error": "no_encontrado"})
+            return self._json(200, result)
+        if path == "/api/comercio":
+            periodo = query.get("periodo", ["30"])[0] or "30"
+            if periodo not in _PERIODOS:
+                return self._json(400, {"error": "periodo"})
+            try:
+                result = _comercio(self.server.home, periodo, query.get("pj", [""])[0],
+                                   query.get("casa", [""])[0], self.server.clock())
+            except Exception:
+                return self._json(500, {"error": "interno"})
             return self._json(200, result)
         if path.startswith("/web/"):
             return self._file(path[len("/web/"):])

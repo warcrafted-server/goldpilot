@@ -66,6 +66,8 @@ class PanelServerTests(unittest.TestCase):
     def test_serves_only_files_of_the_web_folder_with_security_headers(self):
         for path, kind in (("/", "text/html"), ("/web/app.js", "text/javascript"),
                            ("/web/precios.js", "text/javascript"),
+                           ("/web/mercado.js", "text/javascript"),
+                           ("/web/comercio.js", "text/javascript"),
                            ("/web/estilo.css", "text/css")):
             response = self.get(path)
             self.assertEqual(response.status, 200)
@@ -115,7 +117,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.11.0")
+        self.assertEqual(state["version"], "0.12.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -277,9 +279,119 @@ class PanelServerTests(unittest.TestCase):
             self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
             self.assertIn("error", json.loads(response.read().decode("utf-8")))
 
+    def _write_commerce_savedvars(self, now):
+        saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        (saved / "GoldPilot.lua").write_text("""GoldPilotDB = {
+  ledger = {
+    [2026] = {
+      { t = %d, char = "Ana", kind = "sell", name = "Hierba", qty = 2, gross = 300,
+        deposit = 10, cut = 15, net = 295, src = "CONF" },
+      { t = %d, char = "Beto", kind = "buy", name = "Hierba", qty = 1, gross = 42,
+        net = -42, src = "CONF" },
+      { t = %d, char = "Ana", kind = "sell", name = "Vieja", qty = 3, gross = 900,
+        cut = 0, net = 900, src = "CONF" },
+      { t = %d, char = "Beto", kind = "return", name = "Hierba", qty = 1, net = 0,
+        src = "OBS" },
+    },
+  },
+  sessions = {
+    { char = "Ana", start = %d, stop = %d, last = %d, active = 3600, coin = 1000,
+      loots = 2, nodes = 1, items = { [123] = 2, [456] = 1 }, lastMap = 1,
+      maps = { [1] = { active = 3600, coin = 1000, items = { [123] = 2, [456] = 1 } } } },
+  },
+  itemNames = { Hierba = 123 },
+}
+""" % (now - 10000, now - 10200, now - 10 * 86400, now - 9000, now - 100000, now - 96400,
+       now - 96400), encoding="utf-8")
+
+    def test_commerce_endpoint_with_periods_totals_and_recoleccion(self):
+        now = 500 * 86400
+        self.server.clock = lambda: now
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(123, {"name": "Hierba", "quality": "COMMON", "class": 7,
+                                  "subclass": 0, "vendor": 42}, now)
+            store.add(2, "objects", now, {"456": {"min": 400, "p50": 500, "qty": 3}}, None, 0)
+        finally:
+            store.close()
+        self._write_commerce_savedvars(now)
+
+        response = self.get("/api/comercio?periodo=30&pj=&casa=Alliance")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
+        self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+        datos = json.loads(response.read().decode("utf-8"))
+        self.assertEqual(datos["periodo"], "30")
+        self.assertEqual(datos["personajes"], ["Ana", "Beto"])
+        self.assertEqual(datos["resumen"], {
+            "sales": 5, "gross": 1200, "cut": 15, "deposit": 10, "net": 1195,
+            "purchases": 1, "spent": 42, "returns": 1, "balance": 1153,
+        })
+        self.assertEqual([fila["name"] for fila in datos["por_objeto"]], ["Hierba", "Vieja"])
+        hierba = datos["por_objeto"][0]
+        self.assertEqual(hierba["itemID"], 123)
+        self.assertEqual(hierba["sold"], 2)
+        self.assertEqual(hierba["income"], 285)
+        self.assertEqual(hierba["bought"], 1)
+        self.assertEqual(hierba["spent"], 42)
+        self.assertEqual(hierba["resold"], 1)
+        self.assertEqual(hierba["resaleProfit"], 101)
+        self.assertEqual(hierba["stock"], 0)
+        self.assertEqual(datos["totales_reventa"], {
+            "spent": 42, "income": 1185, "balance": 1143, "resaleProfit": 101,
+            "otherIncome": 1043, "stockCost": 0, "personalSpent": 0,
+        })
+        self.assertEqual(sum(fila["ventas_netas"] for fila in datos["por_dia"]), 1195)
+        self.assertEqual(sum(fila["gastado"] for fila in datos["por_dia"]), 42)
+        self.assertEqual(datos["por_pj"], [
+            {"pj": "Ana", "ventas_netas": 1195, "gastado": 0, "balance": 1195},
+            {"pj": "Beto", "ventas_netas": 0, "gastado": 42, "balance": -42},
+        ])
+        self.assertEqual(datos["devoluciones"], 1)
+        self.assertEqual(datos["recoleccion"]["sesiones"][0], {
+            "pj": "Ana", "inicio": now - 100000, "activa_s": 3600, "oro": 1000,
+            "valor_botin": 584, "total": 1584, "oro_hora": 1584,
+        })
+        self.assertEqual(datos["recoleccion"]["zonas"], [
+            {"mapa": "Zona 1", "activa_s": 3600, "total": 1584, "oro_hora": 1584},
+        ])
+        self.assertNotIn(str(self.home), json.dumps(datos))
+
+        siete = json.loads(self.get("/api/comercio?periodo=7").read().decode("utf-8"))
+        self.assertEqual(siete["resumen"]["sales"], 2)
+        self.assertEqual(siete["resumen"]["spent"], 42)
+        self.assertEqual([fila["name"] for fila in siete["por_objeto"]], ["Hierba"])
+        todo = json.loads(self.get("/api/comercio?periodo=todo").read().decode("utf-8"))
+        self.assertEqual(todo["resumen"]["sales"], 5)
+        por_defecto = json.loads(self.get("/api/comercio").read().decode("utf-8"))
+        self.assertEqual(por_defecto["periodo"], "30")
+
+    def test_commerce_endpoint_filters_by_character(self):
+        now = 500 * 86400
+        self.server.clock = lambda: now
+        self._write_commerce_savedvars(now)
+        datos = json.loads(self.get("/api/comercio?periodo=todo&pj=Ana").read().decode("utf-8"))
+        self.assertEqual(datos["resumen"]["sales"], 5)
+        self.assertEqual(datos["resumen"]["spent"], 0)
+        self.assertEqual(datos["resumen"]["balance"], 1195)
+        self.assertEqual(datos["por_pj"][1]["pj"], "Beto")
+        self.assertEqual([fila["name"] for fila in datos["por_objeto"]], ["Hierba", "Vieja"])
+
+    def test_commerce_endpoint_rejects_unknown_period(self):
+        for periodo in ("5", "abc", "semana"):
+            response = self.get("/api/comercio?periodo=" + periodo)
+            self.assertEqual(response.status, 400)
+            self.assertIn("error", json.loads(response.read().decode("utf-8")))
+
+    def test_commerce_endpoint_without_addon_data(self):
+        response = self.get("/api/comercio?periodo=7")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.read().decode("utf-8")), {"sin_datos": True})
+
     def test_new_routes_keep_host_check_and_security_headers(self):
         for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance",
-                     "/api/mercado?casa=Alliance"):
+                     "/api/mercado?casa=Alliance", "/api/comercio?periodo=7"):
             response = self.get(path, host=f"evil.com:{self.port}")
             self.assertEqual(response.status, 403)
             response.read()

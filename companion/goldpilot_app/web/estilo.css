@@ -461,3 +461,21 @@ select:focus-visible,
 .cambio-baja {
   color: var(--rojo);
 }
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 14px 0 22px;
+}
+
+.campo-filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--gris);
+}
+
+.negativo {
+  color: var(--rojo);
+}
