@@ -167,9 +167,16 @@ var grafico = (function () {
         trazo.push((j === 0 ? "M" : "L") + x(suyos[j][0]).toFixed(1) + " " + y(suyos[j][1]).toFixed(1));
       }
       if (trazo.length > 1) {
-        svg.appendChild(crear("path", {
+        var trazoAtributos = {
           d: trazo.join(" "), fill: "none", stroke: color, "stroke-width": "2"
-        }));
+        };
+        if (serie.discontinua) {
+          trazoAtributos["stroke-dasharray"] = "6 4";
+        }
+        svg.appendChild(crear("path", trazoAtributos));
+      }
+      if (serie.sinPuntos) {
+        continue;
       }
       for (var k = 0; k < suyos.length; k += 1) {
         var punto = crear("circle", {

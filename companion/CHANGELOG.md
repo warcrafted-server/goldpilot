@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.17.0] - 2026-11-29
+
+### Añadido
+
+- Ficha de Precios del panel: la mejor hora y el mejor día de la semana para comprar y vender, la comparación del mínimo con la otra facción en el gráfico de 30 días y el precio de vendedor como línea de referencia.
+
 ## [0.16.0] - 2026-11-29
 
 ### Añadido

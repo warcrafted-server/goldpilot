@@ -120,7 +120,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.16.0")
+        self.assertEqual(state["version"], "0.17.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -272,6 +272,57 @@ class PanelServerTests(unittest.TestCase):
                                          "min": 90, "mediana": 110, "cantidad": 3, "ventas": 3}])
         self.assertEqual(card["rotacion"], {"ventas_dia": 36.0, "horas_observadas": 2.0})
         self.assertEqual(card["variantes"], ["123", "123:2-1"])
+
+    def test_item_card_includes_hour_and_weekday_patterns(self):
+        now = int(time.time())
+        base = (now // 3600) * 3600 - 6 * 86400
+        instantes = []
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            for offset in range(8):
+                for minuto in (0, 10, 20):
+                    instante = base + offset * 3600 + minuto * 60
+                    instantes.append(instante)
+                    store.connection.execute(
+                        "INSERT INTO hourly VALUES (2, '123', ?, 'objects', ?, 120, 4, 0, 0)",
+                        (instante, 100 + offset))
+            store.connection.commit()
+        finally:
+            store.close()
+        card = json.loads(self.get("/api/objeto?clave=123&casa=Alliance")
+                          .read().decode("utf-8"))
+        patrones = card["patrones"]
+        self.assertIsNone(card["otra_casa"])
+        self.assertEqual(sum(fila["fotos"] for fila in patrones["por_hora"]), len(instantes))
+        self.assertEqual({time.localtime(instante).tm_hour for instante in instantes},
+                         {fila["hora"] for fila in patrones["por_hora"]})
+        self.assertTrue(all(fila["fotos"] >= 3 for fila in patrones["por_hora"]))
+        self.assertIsNotNone(patrones["mejor_compra"])
+        self.assertEqual(sum(fila["fotos"] for fila in patrones["por_dia"]), len(instantes))
+
+    def test_item_card_compares_with_the_other_faction(self):
+        cli.save_config(self.home, {"game": str(self.root / "game"), "region": "eu",
+                                    "houses": {"Alliance": 2, "Horde": 4}})
+        ahora = int(time.time())
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.add(2, "objects", ahora - 3600,
+                      {"123": {"min": 100, "p50": 120, "qty": 3}}, None, 3600)
+            store.add(4, "objects", ahora - 3600,
+                      {"123": {"min": 70, "p50": 80, "qty": 2}}, None, 3600)
+        finally:
+            store.close()
+        card = json.loads(self.get("/api/objeto?clave=123&casa=Alliance")
+                          .read().decode("utf-8"))
+        self.assertEqual(card["otra_casa"], {
+            "casa": "Horde",
+            "actual": {"t": ahora - 3600, "min": 70, "mediana": 80, "cantidad": 2},
+            "horas": [{"t": ahora - 3600, "min": 70, "mediana": 80, "cantidad": 2}],
+        })
+        card = json.loads(self.get("/api/objeto?clave=123&casa=Horde")
+                          .read().decode("utf-8"))
+        self.assertEqual(card["otra_casa"]["casa"], "Alliance")
+        self.assertEqual(card["otra_casa"]["actual"]["min"], 100)
 
     def test_item_endpoint_rejects_invalid_key_or_house(self):
         for path in ("/api/objeto?clave=123:1-2&casa=Horde",

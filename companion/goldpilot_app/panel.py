@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, cli, comercio, cuenta, mercado, vendedor
+from . import __version__, cli, comercio, cuenta, mercado, patrones, vendedor
 from .store import Store, fold
 
 
@@ -109,6 +109,26 @@ def _buscar(home, text):
     return {"resultados": resultados}
 
 
+def _otra_casa(store, houses, casa, clave, now):
+    """Última foto y serie de 30 días de la otra facción, si tiene casa configurada."""
+    for faction in cli.FACTIONS:
+        if faction == casa or houses.get(faction) is None:
+            continue
+        if store is None:
+            return {"casa": faction, "actual": None, "horas": []}
+        house = houses[faction]
+        latest = store.item_latest(house, clave)
+        actual = None
+        if latest is not None:
+            actual = {"t": latest[0], "min": latest[1], "mediana": latest[2],
+                      "cantidad": latest[3]}
+        horas = [{"t": timestamp, "min": minimum, "mediana": mediana, "cantidad": quantity}
+                 for timestamp, minimum, mediana, quantity
+                 in store.item_history(house, clave, now - 30 * 86400)]
+        return {"casa": faction, "actual": actual, "horas": horas}
+    return None
+
+
 def _objeto(home, config, clave, casa):
     houses = config.get("houses") if isinstance(config.get("houses"), dict) else {}
     if casa not in cli.FACTIONS or houses.get(casa) is None:
@@ -120,6 +140,8 @@ def _objeto(home, config, clave, casa):
     now = int(time.time())
     nombre = calidad = vendedor = None
     actual, rotacion, horas, dias, variantes = None, None, [], [], []
+    datos_patrones = patrones.patterns([])
+    otra = _otra_casa(None, houses, casa, clave, now)
     account = _account(home)
     database = home / "goldpilot.sqlite"
     if database.is_file():
@@ -134,9 +156,11 @@ def _objeto(home, config, clave, casa):
             latest = store.item_latest(house, clave)
             if latest is not None:
                 actual = {"t": latest[0], "min": latest[1], "mediana": latest[2], "cantidad": latest[3]}
+            historial = store.item_history(house, clave, now - 30 * 86400)
             horas = [{"t": timestamp, "min": minimum, "mediana": mediana, "cantidad": quantity}
-                     for timestamp, minimum, mediana, quantity
-                     in store.item_history(house, clave, now - 30 * 86400)]
+                     for timestamp, minimum, mediana, quantity in historial]
+            datos_patrones = patrones.patterns(historial)
+            otra = _otra_casa(store, houses, casa, clave, now)
             dias = [{"dia": time.strftime("%Y-%m-%d", time.gmtime(day * 86400)), "min": minimum,
                      "mediana": mediana, "cantidad": quantity, "ventas": sold}
                     for day, minimum, mediana, quantity, sold, _likely
@@ -173,6 +197,8 @@ def _objeto(home, config, clave, casa):
         "dias": dias,
         "rotacion": rotacion,
         "variantes": variantes,
+        "patrones": datos_patrones,
+        "otra_casa": otra,
     }
 
 

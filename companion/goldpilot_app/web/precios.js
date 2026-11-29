@@ -12,6 +12,9 @@
   }
 
   var ESPERA = 300;
+  var NOMBRES_DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+  var NOMBRES_CASA = { Alliance: "Alianza", Horde: "Horda" };
+  var COLORES_CASA = { Alliance: "#4a90e2", Horde: "#d04040" };
   var CLAVES_CALIDAD = {
     POOR: "poor",
     COMMON: "common",
@@ -22,6 +25,13 @@
   var clave = null;
   var temporizador = null;
   var peticiones = 0;
+  var cuando = null;
+  var cajaHoras = null;
+  var tituloDias = null;
+  var cajaDias = null;
+  var tarjetaOtra = null;
+  var valorOtra = null;
+  var detalleOtra = null;
 
   function elemento(id) {
     return GoldPilot.elemento(id);
@@ -59,6 +69,10 @@
 
   function formatoCantidad(valor) {
     return Math.round(Number(valor)).toLocaleString("es-ES");
+  }
+
+  function dosDigitos(valor) {
+    return ("0" + Math.floor(Number(valor))).slice(-2);
   }
 
   function pedirJson(url) {
@@ -167,6 +181,56 @@
 
   GoldPilot.abrirFicha = abrirFicha;
 
+  function crearTitulo(texto) {
+    var titulo = document.createElement("h2");
+    titulo.className = "titulo-seccion";
+    titulo.textContent = texto;
+    return titulo;
+  }
+
+  // La ficha de index.html no trae estos bloques: se montan una vez al cargar la pestaña.
+  function montarSecciones() {
+    var ficha = elemento("precios-ficha");
+    var variantes = elemento("precios-variantes");
+    if (!ficha || !variantes) {
+      return;
+    }
+    var bloque = document.createDocumentFragment();
+    bloque.appendChild(crearTitulo("Cuándo comprar y vender"));
+    cuando = document.createElement("p");
+    cuando.className = "detalle";
+    bloque.appendChild(cuando);
+    bloque.appendChild(crearTitulo("Precio mínimo por hora"));
+    cajaHoras = document.createElement("div");
+    cajaHoras.className = "grafico-caja";
+    bloque.appendChild(cajaHoras);
+    tituloDias = crearTitulo("Precio mínimo por día de la semana");
+    bloque.appendChild(tituloDias);
+    cajaDias = document.createElement("div");
+    cajaDias.className = "grafico-caja";
+    bloque.appendChild(cajaDias);
+    ficha.insertBefore(bloque, variantes);
+
+    var tarjetas = ficha.querySelector(".tarjetas");
+    if (!tarjetas) {
+      return;
+    }
+    tarjetaOtra = document.createElement("article");
+    tarjetaOtra.className = "tarjeta";
+    var titulo = document.createElement("h2");
+    titulo.textContent = "En la otra facción";
+    valorOtra = document.createElement("p");
+    valorOtra.className = "valor";
+    valorOtra.textContent = "—";
+    detalleOtra = document.createElement("p");
+    detalleOtra.className = "detalle";
+    tarjetaOtra.appendChild(titulo);
+    tarjetaOtra.appendChild(valorOtra);
+    tarjetaOtra.appendChild(detalleOtra);
+    tarjetaOtra.hidden = true;
+    tarjetas.appendChild(tarjetaOtra);
+  }
+
   function pintarFicha(datos) {
     var nombre = elemento("precios-nombre");
     nombre.textContent = datos.nombre || ("Objeto " + datos.id);
@@ -201,23 +265,51 @@
 
     var minimos = [];
     var medianas = [];
+    var tiempos = [];
     (datos.horas || []).forEach(function (punto) {
       if (hayNumero(punto.min)) {
         minimos.push([punto.t, Number(punto.min)]);
+        tiempos.push(punto.t);
       }
       if (hayNumero(punto.mediana)) {
         medianas.push([punto.t, Number(punto.mediana)]);
+        tiempos.push(punto.t);
       }
     });
+    var series = [
+      { nombre: "Mínimo", color: "#e6b84a", puntos: minimos },
+      { nombre: "Mediana", color: "#ffffff", puntos: medianas }
+    ];
+    var otra = datos.otra_casa;
+    if (otra && otra.casa) {
+      var puntosOtra = [];
+      (otra.horas || []).forEach(function (punto) {
+        if (hayNumero(punto.min)) {
+          puntosOtra.push([punto.t, Number(punto.min)]);
+          tiempos.push(punto.t);
+        }
+      });
+      if (puntosOtra.length) {
+        series.push({
+          nombre: NOMBRES_CASA[otra.casa] || otra.casa,
+          color: COLORES_CASA[otra.casa] || "#4a90e2",
+          puntos: puntosOtra
+        });
+      }
+    }
+    if (hayNumero(datos.vendedor) && tiempos.length) {
+      series.push({
+        nombre: "Vendedor",
+        color: "#8a8a8a",
+        puntos: [[Math.min.apply(null, tiempos), Number(datos.vendedor)],
+                 [Math.max.apply(null, tiempos), Number(datos.vendedor)]],
+        discontinua: true,
+        sinPuntos: true
+      });
+    }
     var cajaPrecios = elemento("precios-grafico-precios");
     if (minimos.length || medianas.length) {
-      grafico.lineas(cajaPrecios, {
-        series: [
-          { nombre: "Mínimo", color: "#e6b84a", puntos: minimos },
-          { nombre: "Mediana", color: "#ffffff", puntos: medianas }
-        ],
-        formatoY: formatoOro
-      });
+      grafico.lineas(cajaPrecios, { series: series, formatoY: formatoOro });
     } else {
       textoVacio(cajaPrecios, "Sin precios guardados.");
     }
@@ -236,6 +328,78 @@
       grafico.barras(cajaCantidad, { barras: barras, formatoY: formatoCantidad });
     } else {
       textoVacio(cajaCantidad, "Sin datos diarios.");
+    }
+
+    var patrones = datos.patrones || {};
+    if (cuando && cajaHoras) {
+      if (hayNumero(patrones.mejor_compra) && hayNumero(patrones.mejor_venta) &&
+          hayNumero(patrones.diferencia)) {
+        cuando.textContent = "Suele estar más barato hacia las " +
+          dosDigitos(patrones.mejor_compra) + ":00 y más caro hacia las " +
+          dosDigitos(patrones.mejor_venta) + ":00 (diferencia " +
+          formatoNumero(patrones.diferencia) + " %).";
+      } else {
+        cuando.textContent = "Aún no hay datos suficientes (hacen falta varias horas distintas).";
+      }
+      var barrasHoras = [];
+      (patrones.por_hora || []).forEach(function (fila) {
+        if (hayNumero(fila.min)) {
+          barrasHoras.push({ etiqueta: dosDigitos(fila.hora), valor: Number(fila.min) });
+        }
+      });
+      if (barrasHoras.length) {
+        grafico.barras(cajaHoras, { barras: barrasHoras, formatoY: formatoOro });
+      } else {
+        textoVacio(cajaHoras, "Sin datos por hora.");
+      }
+    }
+
+    var barrasDias = [];
+    (patrones.por_dia || []).forEach(function (fila) {
+      if (hayNumero(fila.min)) {
+        barrasDias.push({
+          etiqueta: NOMBRES_DIAS[Number(fila.dia)] || String(fila.dia),
+          valor: Number(fila.min)
+        });
+      }
+    });
+    if (tituloDias && cajaDias) {
+      tituloDias.hidden = barrasDias.length === 0;
+      cajaDias.hidden = barrasDias.length === 0;
+      if (barrasDias.length) {
+        grafico.barras(cajaDias, { barras: barrasDias, formatoY: formatoOro });
+      } else {
+        textoVacio(cajaDias, "Sin datos diarios.");
+      }
+    }
+
+    if (tarjetaOtra && valorOtra && detalleOtra) {
+      if (otra) {
+        var nombreOtra = NOMBRES_CASA[otra.casa] || otra.casa;
+        var minimoOtra = otra.actual && hayNumero(otra.actual.min)
+          ? Number(otra.actual.min) : null;
+        tarjetaOtra.hidden = false;
+        valorOtra.textContent = minimoOtra === null ? "—" : formatoOro(minimoOtra);
+        if (minimoOtra === null) {
+          detalleOtra.textContent = "Sin precio ahora en " + nombreOtra + ".";
+        } else if (hayNumero(actual.min) && Number(actual.min) > 0) {
+          var diferencia = Math.round((minimoOtra - Number(actual.min)) * 100 /
+            Number(actual.min));
+          var texto = "Mínimo ahora en " + nombreOtra + ": ";
+          if (diferencia < 0) {
+            texto += formatoNumero(Math.abs(diferencia)) + " % más barato que aquí.";
+          } else if (diferencia > 0) {
+            texto += formatoNumero(diferencia) + " % más caro que aquí.";
+          } else {
+            texto += "igual que aquí.";
+          }
+          detalleOtra.textContent = texto;
+        } else {
+          detalleOtra.textContent = "Mínimo ahora en " + nombreOtra + ".";
+        }
+      } else {
+        tarjetaOtra.hidden = true;
+      }
     }
 
     var variantes = datos.variantes || [];
@@ -262,6 +426,7 @@
     return;
   }
   entrada.addEventListener("input", programarBusqueda);
+  montarSecciones();
   GoldPilot.alCambiarCasa(function () {
     if (clave) {
       abrir(clave);
