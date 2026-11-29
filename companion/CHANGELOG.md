@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.11.0] - 2026-11-29
+
+### Añadido
+
+- Pestaña Mercado del panel: mayores subidas y bajadas de precio, lo más vendido en 24 horas y las mejores reventas de toda la subasta.
+
 ## [0.10.0] - 2026-11-29
 
 ### Añadido

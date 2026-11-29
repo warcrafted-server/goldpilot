@@ -394,3 +394,70 @@ select:focus-visible,
 .calidad-epic {
   color: #a335ee;
 }
+
+.titulo-mercado {
+  margin-top: 0;
+}
+
+.mercado-bloque {
+  margin-top: 24px;
+}
+
+.tabla-caja {
+  overflow-x: auto;
+}
+
+.tabla th.numero,
+.tabla td.numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla th button.ordenar {
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+  width: 100%;
+  font: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.tabla th button.ordenar:hover {
+  color: var(--dorado);
+}
+
+.tabla th button.ordenar:focus-visible {
+  outline: 2px solid var(--dorado);
+  outline-offset: 2px;
+}
+
+.nombre-objeto {
+  background: transparent;
+  color: var(--dorado);
+  border: none;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nombre-objeto:hover {
+  text-decoration: underline;
+}
+
+.nombre-objeto:focus-visible {
+  outline: 2px solid var(--dorado);
+  outline-offset: 2px;
+}
+
+.cambio-sube {
+  color: var(--verde);
+}
+
+.cambio-baja {
+  color: var(--rojo);
+}

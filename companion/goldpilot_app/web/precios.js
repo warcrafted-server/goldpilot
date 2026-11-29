@@ -157,6 +157,16 @@
     });
   }
 
+  function abrirFicha(nuevaClave) {
+    var boton = document.querySelector('.pestana[data-panel="precios"]');
+    if (boton) {
+      boton.click();
+    }
+    abrir(String(nuevaClave));
+  }
+
+  GoldPilot.abrirFicha = abrirFicha;
+
   function pintarFicha(datos) {
     var nombre = elemento("precios-nombre");
     nombre.textContent = datos.nombre || ("Objeto " + datos.id);

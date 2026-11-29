@@ -211,6 +211,21 @@ class Store:
             result[flow] = (timestamp, rows)
         return result
 
+    def sold_since(self, house, since):
+        """Unidades vendidas por clave desde un instante, incluidas las probables."""
+        rows = self.connection.execute(
+            "SELECT key, SUM(sold + likely) FROM hourly WHERE house=? AND t>? GROUP BY key",
+            (house, since)).fetchall()
+        return {key: total for key, total in rows}
+
+    def latest_prices(self, house):
+        """Precios vigentes de la última foto, combinando objetos y materiales."""
+        result = {}
+        for _timestamp, rows in self.market_flows(house).values():
+            for key, minimum, median, quantity in rows:
+                result[key] = (minimum, median, quantity)
+        return result
+
     def market_daily_medians(self, house, day):
         rows = self.connection.execute(
             "SELECT key, p50 FROM daily WHERE house=? AND day>? AND p50 IS NOT NULL ORDER BY key, day",

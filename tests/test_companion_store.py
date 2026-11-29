@@ -164,6 +164,50 @@ class StoreTests(unittest.TestCase):
             finally:
                 store.close()
 
+    def test_sold_since_sums_sold_and_likely_in_window(self):
+        store = Store(":memory:")
+        try:
+            now = 300 * 86400
+            rows = [
+                (1, "a", now - 7200, "objects", 1, 1, 1, 1, 1),
+                (1, "a", now - 3600, "objects", 1, 1, 1, 3, 0),
+                (1, "b", now - 3600, "commodities", 1, 1, 1, 0, 4),
+                (2, "a", now - 3600, "objects", 1, 1, 1, 90, 0),
+                (1, "a", now - 86400, "objects", 1, 1, 1, 99, 0),
+            ]
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            store.connection.commit()
+            self.assertEqual(store.sold_since(1, now - 86400), {"a": 5, "b": 4})
+            self.assertEqual(store.sold_since(1, now - 7200), {"a": 3, "b": 4})
+            self.assertEqual(store.sold_since(2, now - 86400), {"a": 90})
+            self.assertEqual(store.sold_since(1, now + 1), {})
+        finally:
+            store.close()
+
+    def test_latest_prices_merge_flows_and_skip_rows_without_median(self):
+        store = Store(":memory:")
+        try:
+            store.connection.executemany(
+                "INSERT INTO snapshot VALUES (?, ?, ?, 0)",
+                [(1, "objects", 100), (1, "commodities", 200)])
+            rows = [
+                (1, "a", 100, "objects", 1, 2, 3, 0, 0),
+                (1, "a", 99, "objects", 9, 9, 9, 0, 0),
+                (1, "b", 100, "objects", 4, 5, 6, 0, 0),
+                (1, "c", 200, "commodities", 7, 8, 9, 0, 0),
+                (1, "d", 200, "commodities", 1, None, 2, 0, 0),
+                (2, "e", 200, "commodities", 1, 2, 3, 0, 0),
+            ]
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            store.connection.commit()
+            self.assertEqual(store.latest_prices(1),
+                             {"a": (1, 2, 3), "b": (4, 5, 6), "c": (7, 8, 9)})
+            self.assertEqual(store.latest_prices(2), {})
+        finally:
+            store.close()
+
     def test_item_history_daily_and_latest(self):
         store = Store(":memory:")
         try:

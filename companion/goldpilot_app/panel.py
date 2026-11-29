@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, cli, cuenta
+from . import __version__, cli, cuenta, mercado
 from .store import Store, fold
 
 
@@ -162,6 +162,45 @@ def _objeto(home, config, clave, casa):
     }
 
 
+def _mercado(home, config, casa, now):
+    houses = config.get("houses") if isinstance(config.get("houses"), dict) else {}
+    if casa not in cli.FACTIONS or houses.get(casa) is None:
+        return None
+    house = houses[casa]
+    latest, medians, rates, sold24 = {}, {}, {}, {}
+    database = home / "goldpilot.sqlite"
+    if database.is_file():
+        store = Store(database)
+        try:
+            latest = store.latest_prices(house)
+            medians = store.market_daily_medians(house, now // 86400)
+            rates = store.rates(house, now)
+            sold24 = store.sold_since(house, now - 86400)
+        finally:
+            store.close()
+    result = mercado.market(latest, medians, rates, sold24, {})
+    ids = {row["id"] for rows in result.values() for row in rows if row["id"] is not None}
+    names = {}
+    if ids and database.is_file():
+        store = Store(database)
+        try:
+            names = store.item_names(ids)
+        finally:
+            store.close()
+    account = _account(home) if len(names) < len(ids) else None
+    addon_names = account.get("itemNames") if account is not None else None
+    if not isinstance(addon_names, dict):
+        addon_names = {}
+    for rows in result.values():
+        for row in rows:
+            item_id = row["id"]
+            name = names.get(item_id)
+            if not isinstance(name, str) and item_id is not None:
+                name = addon_names.get(str(item_id)) or addon_names.get(item_id)
+            row["nombre"] = name if isinstance(name, str) else None
+    return result
+
+
 def _launch(launcher):
     executable = Path(sys.executable)
     pythonw = executable.with_name("pythonw.exe")
@@ -248,6 +287,16 @@ class _Handler(BaseHTTPRequestHandler):
             if result is None:
                 return self._json(404, {"error": "no_encontrado"})
             return self._json(200, result)
+        if path == "/api/mercado":
+            try:
+                config = cli.load_config(self.server.home)
+                result = _mercado(self.server.home, config, query.get("casa", [""])[0],
+                                  self.server.clock())
+            except Exception:
+                return self._json(500, {"error": "interno"})
+            if result is None:
+                return self._json(404, {"error": "no_encontrado"})
+            return self._json(200, result)
         if path.startswith("/web/"):
             return self._file(path[len("/web/"):])
         self._send(404, _NOT_FOUND)
@@ -292,4 +341,5 @@ def make_server(home, port=0, launcher=None):
     server.daemon_threads = True
     server.home = Path(home)
     server.launcher = launcher
+    server.clock = time.time
     return server

@@ -81,7 +81,53 @@
       </div>
     </section>
     <section id="panel-mercado" class="panel">
-      <p class="proximamente">Próximamente</p>
+      <h2 class="titulo-seccion titulo-mercado">Mercado</h2>
+      <p class="detalle">Calculado con las fotos de la API de Blizzard; las reventas descuentan el 5 % de comisión y se limitan a lo que se vende en dos días.</p>
+      <p id="mercado-aviso" class="aviso"></p>
+
+      <div class="mercado-bloque">
+        <h3 class="titulo-seccion">Reventas</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="mercado-reventas">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="detalle" id="mercado-reventas-vacio" hidden>Sin reventas.</p>
+      </div>
+
+      <div class="mercado-bloque">
+        <h3 class="titulo-seccion">Lo más vendido (24 h)</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="mercado-vendidos">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="detalle" id="mercado-vendidos-vacio" hidden>Sin ventas en las últimas 24 horas.</p>
+      </div>
+
+      <div class="mercado-bloque">
+        <h3 class="titulo-seccion">Suben de precio</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="mercado-subidas">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="detalle" id="mercado-subidas-vacio" hidden>Sin subidas.</p>
+      </div>
+
+      <div class="mercado-bloque">
+        <h3 class="titulo-seccion">Bajan de precio</h3>
+        <div class="tabla-caja">
+          <table class="tabla" id="mercado-bajadas">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="detalle" id="mercado-bajadas-vacio" hidden>Sin bajadas.</p>
+      </div>
     </section>
     <section id="panel-comercio" class="panel">
       <p class="proximamente">Próximamente</p>
@@ -139,5 +185,6 @@
 
   <script src="/web/app.js"></script>
   <script src="/web/precios.js"></script>
+  <script src="/web/mercado.js"></script>
 </body>
 </html>

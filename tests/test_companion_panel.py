@@ -115,7 +115,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.10.0")
+        self.assertEqual(state["version"], "0.11.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -222,8 +222,64 @@ class PanelServerTests(unittest.TestCase):
             self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
             self.assertIn("error", json.loads(response.read().decode("utf-8")))
 
+    def test_market_endpoint_with_clock_names_and_four_lists(self):
+        now = 500 * 86400
+        self.server.clock = lambda: now
+        day = now // 86400
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(1, {"name": "Espada", "quality": "RARE", "class": 2,
+                                "subclass": 7, "vendor": 42}, now)
+            store.save_item(2, {"name": "Poción", "quality": "COMMON", "class": 0,
+                                "subclass": 0, "vendor": 5}, now)
+            store.connection.execute(
+                "INSERT INTO snapshot VALUES (2, 'objects', ?, 14400)", (now - 3600,))
+            hourly = [("1", 90, 130, 30, 10, 2), ("2", 50, 70, 25, 5, 0),
+                      ("3", 60, 80, 25, 1, 0)]
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'objects', ?, ?, ?, ?, ?)",
+                [(key, now - 3600, minimum, median, quantity, sold, likely)
+                 for key, minimum, median, quantity, sold, likely in hourly])
+            store.connection.executemany(
+                "INSERT INTO daily VALUES (2, ?, ?, 1, 100, 1, 0, 0)",
+                [(key, day - offset) for key in ("1", "2", "3") for offset in (3, 2, 1)])
+            store.connection.commit()
+        finally:
+            store.close()
+        saved = self.root / "game" / "WTF" / "Account" / "1#1" / "SavedVariables"
+        saved.mkdir(parents=True)
+        (saved / "GoldPilot.lua").write_text(
+            'GoldPilotDB = { itemNames = { [3] = "Tela" } }\n', encoding="utf-8")
+
+        response = self.get("/api/mercado?casa=Alliance")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
+        self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+        data = json.loads(response.read().decode("utf-8"))
+        self.assertEqual([row["clave"] for row in data["subidas"]], ["1"])
+        self.assertEqual(data["subidas"][0]["nombre"], "Espada")
+        self.assertEqual([row["clave"] for row in data["bajadas"]], ["2", "3"])
+        self.assertEqual([row["nombre"] for row in data["bajadas"]], ["Poción", "Tela"])
+        self.assertEqual([(row["clave"], row["unidades"], row["valor"])
+                          for row in data["vendidos"]],
+                         [("1", 12, 1560), ("2", 5, 350), ("3", 1, 80)])
+        self.assertEqual([row["clave"] for row in data["reventas"]], ["2", "3"])
+        self.assertEqual(data["reventas"][0]["ventas_dia"], 30.0)
+        self.assertEqual(data["reventas"][0]["ganancia"], 45)
+        self.assertEqual(data["reventas"][0]["unidades"], 25, "limitadas a las que hay en venta")
+        self.assertEqual(data["reventas"][1]["ganancia"], 35)
+        self.assertEqual(data["reventas"][1]["unidades"], 12)
+
+    def test_market_endpoint_rejects_unconfigured_house(self):
+        for path in ("/api/mercado?casa=Horde", "/api/mercado?casa=Otra", "/api/mercado"):
+            response = self.get(path)
+            self.assertEqual(response.status, 404)
+            self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
+            self.assertIn("error", json.loads(response.read().decode("utf-8")))
+
     def test_new_routes_keep_host_check_and_security_headers(self):
-        for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance"):
+        for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance",
+                     "/api/mercado?casa=Alliance"):
             response = self.get(path, host=f"evil.com:{self.port}")
             self.assertEqual(response.status, 403)
             response.read()
