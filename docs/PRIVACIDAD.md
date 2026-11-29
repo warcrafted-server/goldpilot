@@ -10,6 +10,7 @@ Esta política cubre el addon GoldPilot Forever y su programa de escritorio opci
 - El addon guarda en tu equipo, en los archivos de variables guardadas del juego (`GoldPilotDB`), lo que observa mientras juegas: precios de la casa de subastas, tus ventas y compras, tu inventario, tu correo pendiente y por dónde pasas al recolectar.
 - El programa descarga de la API de Blizzard los datos de la casa de subastas de las casas que configures. Los guarda en tu equipo (`%USERPROFILE%\.goldpilot`) y en el addon de datos `GoldPilot_Market`.
 - El programa también lee los precios guardados por el addon para reconocer tu casa de subastas.
+- El panel del programa (`python -m goldpilot_app panel`) lee, sin modificarlos, los datos guardados del addon (libro de operaciones, sesiones, Mi lista) para mostrar tus estadísticas. Solo escucha en tu propio equipo (`127.0.0.1`) y no se puede abrir desde otras máquinas.
 
 **Qué no se hace.**
 - Ni el addon ni el programa envían tus datos a ningún servidor propio ni a terceros.
@@ -37,6 +38,7 @@ This policy covers the GoldPilot Forever addon and its optional desktop app, Gol
 - The addon stores what it observes while you play on your computer, in the game's saved variables (`GoldPilotDB`): auction house prices, your sales and purchases, your inventory, your pending mail and where you walk while gathering.
 - The app downloads auction house data for the houses you configure from the Blizzard API. It stores that data on your computer (`%USERPROFILE%\.goldpilot`) and in the `GoldPilot_Market` data addon.
 - The app also reads the prices saved by the addon to recognise your auction house.
+- The app's panel (`python -m goldpilot_app panel`) reads the addon's saved data without changing it (ledger, sessions, My list) to show your statistics. It only listens on your own computer (`127.0.0.1`) and cannot be opened from other machines.
 
 **What is not done.**
 - Neither the addon nor the app sends your data to any server of ours or to third parties.
