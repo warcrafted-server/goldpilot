@@ -123,6 +123,24 @@ class TradingTests(unittest.TestCase):
         self.assertEqual(totals["balance"], 55)
 
 
+class MarginTests(unittest.TestCase):
+    def test_margen_usa_las_medias_unitarias_y_es_nulo_sin_compra_o_venta(self):
+        items, _totals = comercio.trading([
+            {"t": 1, "kind": "buy", "name": "Ore", "qty": 2, "gross": 20},
+            {"t": 2, "kind": "sell", "name": "Ore", "qty": 2, "gross": 100, "cut": 5},
+            {"t": 1, "kind": "buy", "name": "Solo compra", "qty": 1, "gross": 30},
+            {"t": 1, "kind": "sell", "name": "Solo venta", "qty": 1, "gross": 30},
+            {"t": 1, "kind": "buy", "name": "Pérdida", "qty": 1, "gross": 100},
+            {"t": 2, "kind": "sell", "name": "Pérdida", "qty": 1, "gross": 50},
+        ])
+        por_nombre = {item["name"]: item for item in items}
+        # (47,5 - 10) * 100 / 10 = 375.
+        self.assertEqual(por_nombre["Ore"]["margen"], 375)
+        self.assertEqual(por_nombre["Pérdida"]["margen"], -50)
+        self.assertIsNone(por_nombre["Solo compra"]["margen"])
+        self.assertIsNone(por_nombre["Solo venta"]["margen"])
+
+
 def _dia(timestamp):
     return time.strftime("%Y-%m-%d", time.localtime(timestamp))
 
@@ -172,6 +190,20 @@ class DistributionTests(unittest.TestCase):
     def test_por_personaje_respeta_el_filtro_de_fecha(self):
         self.assertEqual([fila["pj"] for fila in comercio.by_char(self.ledger, 1_700_000_001)],
                          ["Ana", "Beto"])
+
+    def test_acumulado_suma_el_balance_de_cada_dia(self):
+        dias = [
+            {"dia": "2026-11-01", "ventas_netas": 100, "gastado": 40},
+            {"dia": "2026-11-02", "ventas_netas": 0, "gastado": 30},
+            {"dia": "2026-11-03", "ventas_netas": 10, "gastado": 0},
+        ]
+        self.assertEqual(comercio.cumulative(dias), [
+            {"dia": "2026-11-01", "balance_dia": 60, "acumulado": 60},
+            {"dia": "2026-11-02", "balance_dia": -30, "acumulado": 30},
+            {"dia": "2026-11-03", "balance_dia": 10, "acumulado": 40},
+        ])
+        self.assertEqual(comercio.cumulative([]), [])
+        self.assertEqual(comercio.cumulative(None), [])
 
 
 class SessionsTests(unittest.TestCase):

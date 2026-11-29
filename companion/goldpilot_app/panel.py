@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, cli, comercio, cuenta, mercado, patrones, vendedor
+from . import __version__, categorias, cli, comercio, cuenta, mercado, patrones, vendedor
 from .store import Store, fold
 
 
@@ -202,12 +202,13 @@ def _objeto(home, config, clave, casa):
     }
 
 
-def _mercado(home, config, casa, now):
+def _mercado(home, config, casa, now, con_categorias=False):
     houses = config.get("houses") if isinstance(config.get("houses"), dict) else {}
     if casa not in cli.FACTIONS or houses.get(casa) is None:
         return None
     house = houses[casa]
     latest, medians, rates, sold24, history, photos = {}, {}, {}, {}, {}, []
+    filas_categorias, clases = [], {}
     database = home / "goldpilot.sqlite"
     if database.is_file():
         store = Store(database)
@@ -217,7 +218,22 @@ def _mercado(home, config, casa, now):
             rates = store.rates(house, now)
             sold24 = store.sold_since(house, now - 86400)
             since = now - 48 * 3600
-            history = store.hourly_since(house, since)
+            if con_categorias:
+                # Una sola consulta de 7 días sirve para el histórico de 48 h y para
+                # las categorías; con miles de claves, la segunda consulta pesa.
+                detalle = store.hourly_detail(house, now - 7 * 86400)
+                filas_categorias = []
+                history = {}
+                for t, key, minimum, median, qty, flow in detalle:
+                    filas_categorias.append((t, key, minimum, median, qty))
+                    if t >= since:
+                        history.setdefault(key, (flow, []))[1].append((t, minimum, median))
+                del detalle
+                ids = {_base_id(clave) for clave in {fila[1] for fila in filas_categorias}}
+                ids.discard(None)
+                clases = store.item_classes(ids)
+            else:
+                history = store.hourly_since(house, since)
             photos = {flow: store.photo_times(house, since, flow)
                       for flow in {flow for flow, _rows in history.values()}}
         finally:
@@ -243,6 +259,9 @@ def _mercado(home, config, casa, now):
             if not isinstance(name, str) and item_id is not None:
                 name = addon_names.get(item_id)
             row["nombre"] = name if isinstance(name, str) else None
+    # Va al final: las categorías no son filas de objeto y no llevan nombre por id.
+    if con_categorias:
+        result.update(categorias.categories(filas_categorias, clases))
     return result
 
 
@@ -343,13 +362,15 @@ def _comercio(home, periodo, pj, casa, now):
     personajes = sorted({entry["char"] for entry in ledger if isinstance(entry, dict)
                          and isinstance(entry.get("char"), str) and entry["char"]})
     sessions_data = account.get("sessions")
+    por_dia = comercio.by_day(ledger, since, char)
     return {
         "periodo": periodo,
         "personajes": personajes,
         "resumen": resumen,
         "por_objeto": por_objeto,
         "totales_reventa": totals,
-        "por_dia": comercio.by_day(ledger, since, char),
+        "por_dia": por_dia,
+        "acumulado": comercio.cumulative(por_dia),
         "por_pj": comercio.by_char(ledger, since),
         "devoluciones": resumen["returns"],
         "recoleccion": comercio.sessions(
@@ -372,12 +393,14 @@ def _resumen(home, config, casa, now):
         finally:
             store.close()
     balance = None
+    acumulado = []
     mejores = []
     if account is not None:
         ledger = account.get("ledger")
         ledger = ledger if isinstance(ledger, list) else []
         since = max(0.0, now - 30 * 86400)
         balance = comercio.summary(ledger, since)
+        acumulado = comercio.cumulative(comercio.by_day(ledger, since))
         mejores = [{"nombre": item["name"], "itemID": item["itemID"], "balance": item["balance"]}
                    for item in comercio.items(ledger, since) if item["balance"] > 0][:5]
         lista = _lista(account, latest)
@@ -395,6 +418,7 @@ def _resumen(home, config, casa, now):
     return {
         "estado": estado,
         "balance_30": balance,
+        "acumulado_30": acumulado,
         "mejores": mejores,
         "lista": lista,
         "reventas": reventas,
@@ -623,7 +647,7 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 config = cli.load_config(self.server.home)
                 result = _mercado(self.server.home, config, query.get("casa", [""])[0],
-                                  self.server.clock())
+                                  self.server.clock(), True)
             except Exception:
                 return self._json(500, {"error": "interno"})
             if result is None:

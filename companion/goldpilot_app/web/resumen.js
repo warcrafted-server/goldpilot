@@ -7,7 +7,8 @@
 (function () {
   var GoldPilot = window.GoldPilot;
   var formatoOro = window.formatoOro;
-  if (!GoldPilot || !formatoOro) {
+  var grafico = window.grafico;
+  if (!GoldPilot || !formatoOro || !grafico) {
     return;
   }
 
@@ -107,6 +108,54 @@
     total.className = "valor " + claseImporte(balance.balance);
   }
 
+  // Minigráfico dentro de la tarjeta «Últimos 30 días»; el HTML no trae la caja.
+  var cajaMini = null;
+
+  function montarMini() {
+    if (cajaMini) {
+      return cajaMini;
+    }
+    var balance = elemento("resumen-balance");
+    if (!balance || !balance.parentNode) {
+      return null;
+    }
+    cajaMini = document.createElement("div");
+    cajaMini.className = "grafico-caja grafico-mini";
+    cajaMini.id = "resumen-grafico-balance";
+    balance.parentNode.appendChild(cajaMini);
+    return cajaMini;
+  }
+
+  // Los gráficos de líneas escalan el eje X con números: el día pasa a mediodía local.
+  function marcaDia(dia, indice) {
+    var marca = new Date(String(dia || "") + "T12:00:00").getTime();
+    return isFinite(marca) ? marca / 1000 : indice;
+  }
+
+  function pintarMini(filas) {
+    var caja = montarMini();
+    if (!caja) {
+      return;
+    }
+    GoldPilot.vaciar(caja);
+    if (!filas.length) {
+      return;
+    }
+    var puntos = [];
+    filas.forEach(function (fila, indice) {
+      puntos.push([marcaDia(fila.dia, indice), Number(fila.acumulado) || 0]);
+    });
+    var ultimo = puntos[puntos.length - 1][1];
+    grafico.lineas(caja, {
+      series: [{
+        nombre: "Balance acumulado",
+        color: ultimo < 0 ? "#ff5040" : "#66e066",
+        puntos: puntos
+      }],
+      formatoY: formatoOro
+    });
+  }
+
   function pintarMejores(mejores) {
     var lista = elemento("resumen-mejores");
     var vacio = elemento("resumen-mejores-vacio");
@@ -176,6 +225,7 @@
   function pintar(datos) {
     pintarEstado(datos.estado || {}, datos.foto);
     pintarBalance(datos.balance_30);
+    pintarMini(datos.acumulado_30 || []);
     pintarMejores(datos.mejores || []);
     pintarLista(datos.lista || []);
     pintarReventas(datos.reventas === undefined ? [] : datos.reventas);

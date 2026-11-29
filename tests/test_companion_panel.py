@@ -16,7 +16,7 @@ from unittest.mock import patch
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
-from goldpilot_app import cli, panel
+from goldpilot_app import categorias, cli, panel
 from goldpilot_app.store import Store
 
 START = 1795795200
@@ -120,7 +120,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.17.0")
+        self.assertEqual(state["version"], "0.18.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -386,6 +386,47 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(data["duran"], [])
         self.assertEqual(data["duracion"], [])
 
+    def test_market_endpoint_adds_category_index_for_seven_days(self):
+        now = 500 * 86400
+        self.server.clock = lambda: now
+        fotos = [now - 6 * 86400, now]
+        store = Store(self.home / "goldpilot.sqlite")
+        try:
+            store.save_item(1, {"name": "Espada", "quality": "RARE", "class": 2,
+                                "subclass": 7, "vendor": 1}, now)
+            store.save_item(2, {"name": "Poción", "quality": "COMMON", "class": 0,
+                                "subclass": 0, "vendor": 1}, now)
+            store.save_item(3, {"name": "Tela", "quality": "COMMON", "class": 7,
+                                "subclass": 0, "vendor": 1}, now)
+            store.save_item(5, {"name": "Mineral", "quality": "COMMON", "class": 5,
+                                "subclass": 0, "vendor": 1}, now)
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'objects', 1, ?, ?, 0, 0)",
+                [("1", fotos[0], 100, 2), ("1", fotos[1], 150, 2),
+                 ("2", fotos[1], 50, 4), ("3", fotos[1], 30, 1),
+                 ("4", fotos[1], 70, 1), ("2", now - 8 * 86400, 999, 9)])
+            # Los materiales se fotografían un segundo después que los objetos.
+            store.connection.execute(
+                "INSERT INTO hourly VALUES (2, ?, ?, 'commodities', 1, ?, ?, 0, 0)",
+                ("5", now + 1, 50, 3))
+            store.connection.commit()
+        finally:
+            store.close()
+
+        datos = json.loads(self.get("/api/mercado?casa=Alliance").read().decode("utf-8"))
+        self.assertEqual(datos["categorias"], [
+            {"clase": 2, "nombre": "Arma", "valor_ahora": 300, "subastas_ahora": 2,
+             "cambio": 50, "serie": [[fotos[0], 200], [fotos[1], 300]]},
+            {"clase": 0, "nombre": "Consumible", "valor_ahora": 200, "subastas_ahora": 4,
+             "cambio": None, "serie": [[fotos[1], 200]]},
+            {"clase": 5, "nombre": "Componente", "valor_ahora": 150, "subastas_ahora": 3,
+             "cambio": None, "serie": [[now + 1, 150]]},
+            {"clase": None, "nombre": categorias.SIN_CLASE, "valor_ahora": 70,
+             "subastas_ahora": 1, "cambio": None, "serie": [[fotos[1], 70]]},
+            {"clase": 7, "nombre": "Objeto comerciable", "valor_ahora": 30,
+             "subastas_ahora": 1, "cambio": None, "serie": [[fotos[1], 30]]},
+        ])
+
     def test_market_endpoint_adds_lasting_bargains_and_durations(self):
         now = 500 * 86400
         self.server.clock = lambda: now
@@ -644,6 +685,8 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(hierba["spent"], 42)
         self.assertEqual(hierba["resold"], 1)
         self.assertEqual(hierba["resaleProfit"], 101)
+        self.assertEqual(hierba["margen"], 239)
+        self.assertIsNone(datos["por_objeto"][1]["margen"])
         self.assertEqual(hierba["stock"], 0)
         self.assertEqual(datos["totales_reventa"], {
             "spent": 42, "income": 1185, "balance": 1143, "resaleProfit": 101,
@@ -651,6 +694,9 @@ class PanelServerTests(unittest.TestCase):
         })
         self.assertEqual(sum(fila["ventas_netas"] for fila in datos["por_dia"]), 1195)
         self.assertEqual(sum(fila["gastado"] for fila in datos["por_dia"]), 42)
+        self.assertEqual([(fila["balance_dia"], fila["acumulado"]) for fila in datos["acumulado"]],
+                         [(900, 900), (253, 1153)])
+        self.assertEqual(datos["acumulado"][-1]["acumulado"], datos["resumen"]["balance"])
         self.assertEqual(datos["por_pj"], [
             {"pj": "Ana", "ventas_netas": 1195, "gastado": 0, "balance": 1195},
             {"pj": "Beto", "ventas_netas": 0, "gastado": 42, "balance": -42},
@@ -756,6 +802,8 @@ class PanelServerTests(unittest.TestCase):
             "sales": 3, "gross": 800, "cut": 15, "deposit": 0, "net": 795,
             "purchases": 1, "spent": 42, "returns": 0, "balance": 753,
         })
+        self.assertEqual(sum(fila["balance_dia"] for fila in datos["acumulado_30"]), 753)
+        self.assertEqual(datos["acumulado_30"][-1]["acumulado"], 753)
         self.assertEqual(datos["mejores"], [
             {"nombre": "Espada", "itemID": 456, "balance": 500},
             {"nombre": "Hierba", "itemID": 123, "balance": 253},
@@ -786,6 +834,7 @@ class PanelServerTests(unittest.TestCase):
     def test_summary_endpoint_without_account(self):
         datos = json.loads(self.get("/api/resumen?casa=Alliance").read().decode("utf-8"))
         self.assertIsNone(datos["balance_30"])
+        self.assertEqual(datos["acumulado_30"], [])
         self.assertEqual(datos["mejores"], [])
         self.assertEqual(datos["lista"], [])
         self.assertEqual(datos["reventas"], [])

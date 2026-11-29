@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## [0.18.0] - 2026-11-29
+
+### Añadido
+
+- Gráficas del panel: balance acumulado y margen por objeto en Mi comercio, índice por categoría de los últimos 7 días en Mercado y minigráfico del balance de 30 días en Resumen.
+- En Mercado, los objetos cuya clase aún no se conoce se agrupan en «Sin clasificar (faltan datos)», al final de la tabla de categorías y fuera del gráfico de las cinco mayores.
+
 ## [0.17.0] - 2026-11-29
 
 ### Añadido

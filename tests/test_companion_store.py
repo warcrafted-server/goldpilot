@@ -277,6 +277,60 @@ class StoreTests(unittest.TestCase):
         finally:
             store.close()
 
+    def test_hourly_rows_returns_raw_rows_ordered_by_key_and_time(self):
+        store = Store(":memory:")
+        try:
+            now = 300 * 86400
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (?, ?, ?, 'objects', ?, ?, ?, 0, 0)",
+                [(1, "b", now - 3600, 5, 6, 2), (1, "a", now - 3600, 1, 2, 3),
+                 (1, "a", now, 3, 4, 1), (2, "a", now, 7, 8, 9)])
+            store.connection.commit()
+            self.assertEqual(store.hourly_rows(1, now - 3600),
+                             [(now - 3600, "a", 1, 2, 3), (now, "a", 3, 4, 1),
+                              (now - 3600, "b", 5, 6, 2)])
+            self.assertEqual(store.hourly_rows(1, now + 1), [])
+            self.assertEqual(store.hourly_rows(2, now), [(now, "a", 7, 8, 9)])
+        finally:
+            store.close()
+
+    def test_hourly_detail_adds_the_flow_to_hourly_rows(self):
+        store = Store(":memory:")
+        try:
+            now = 300 * 86400
+            store.connection.executemany(
+                "INSERT INTO hourly VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)",
+                [(1, "b", now - 3600, "materials", 5, 6, 2),
+                 (1, "a", now, "objects", 3, 4, 1)])
+            store.connection.commit()
+            self.assertEqual(store.hourly_detail(1, now - 3600),
+                             [(now, "a", 3, 4, 1, "objects"),
+                              (now - 3600, "b", 5, 6, 2, "materials")])
+            self.assertEqual(store.hourly_detail(1, now + 1), [])
+        finally:
+            store.close()
+
+    def test_item_classes_skips_unknown_items_and_chunks_many_ids(self):
+        store = Store(":memory:")
+        try:
+            store.save_item(1, {"name": "Espada", "quality": "RARE", "class": 2,
+                                "subclass": 7, "vendor": 1}, 100)
+            store.save_item(2, {"name": "Sin clase", "quality": None, "class": None,
+                                "subclass": None, "vendor": None}, 100)
+            store.save_item(3, None, 100)
+            self.assertEqual(store.item_classes([1, 2, 3, 999]), {1: 2})
+            self.assertEqual(store.item_classes([]), {})
+            store.connection.executemany(
+                "INSERT OR REPLACE INTO items (id, name, class, t, missing) VALUES (?, NULL, ?, 100, 0)",
+                [(1000 + number, number % 17) for number in range(600)])
+            store.connection.commit()
+            clases = store.item_classes(range(1000, 1600))
+            self.assertEqual(len(clases), 600)
+            self.assertEqual(clases[1000], 0)
+            self.assertEqual(clases[1599], 599 % 17)
+        finally:
+            store.close()
+
 
 if __name__ == "__main__":
     unittest.main()

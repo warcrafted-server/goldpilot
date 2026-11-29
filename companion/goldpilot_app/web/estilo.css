@@ -358,6 +358,10 @@ select:focus-visible,
   margin-bottom: 8px;
 }
 
+.grafico-mini {
+  max-width: 420px;
+}
+
 .boton-variante {
   background: var(--panel);
   color: var(--texto);

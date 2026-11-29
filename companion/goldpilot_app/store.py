@@ -267,6 +267,31 @@ class Store:
             entry[1].append((timestamp, minimum, median))
         return result
 
+    def hourly_rows(self, house, since):
+        """Filas (t, clave, mínimo, mediana, cantidad) desde un instante, por clave y hora."""
+        return self.connection.execute(
+            "SELECT t, key, min, p50, qty FROM hourly WHERE house=? AND t>=? ORDER BY key, t",
+            (house, since)).fetchall()
+
+    def hourly_detail(self, house, since):
+        """Como hourly_rows, con el flujo al final, para no consultar dos veces lo mismo."""
+        return self.connection.execute(
+            "SELECT t, key, min, p50, qty, flow FROM hourly WHERE house=? AND t>=? ORDER BY key, t",
+            (house, since)).fetchall()
+
+    def item_classes(self, ids):
+        """Clase de objeto (item_class.id) de los ids conocidos."""
+        ids = list(dict.fromkeys(ids))
+        result = {}
+        # Por trozos: una casa puede tener miles de claves y SQLite limita los parámetros.
+        for start in range(0, len(ids), 500):
+            chunk = ids[start:start + 500]
+            marks = ",".join("?" * len(chunk))
+            result.update(self.connection.execute(
+                f"SELECT id, class FROM items WHERE class IS NOT NULL AND id IN ({marks})",
+                chunk).fetchall())
+        return result
+
     def photo_times(self, house, since, flow=None):
         """Instantes distintos de las fotos de la casa; con flujo, solo las de ese flujo."""
         if flow is None:

@@ -7,7 +7,8 @@ resaleProfit, other, otherIncome, stock, stockCost, personal, avgBuy y avgSell;
 en los totales, spent, income, balance, resaleProfit, otherIncome, stockCost y
 personalSpent. Los importes van redondeados como en el addon.
 
-by_day() reparte las operaciones por día local y by_char() por personaje.
+by_day() reparte las operaciones por día local, cumulative() acumula su balance y
+by_char() las reparte por personaje.
 sessions() usa la fórmula de Sessions.rate y agrega las zonas de las sesiones;
 el botín se valora con la mediana de los precios recibidos (clave de objeto a
 (min, mediana, cantidad)) o, si no hay, con el precio de venta al vendedor.
@@ -222,6 +223,11 @@ def trading(ledger, personal=None):
         item["stockCost"] = _rounded(item["stockCost"])
         item["avgBuy"] = _rounded(average_buy) if average_buy is not None else None
         item["avgSell"] = _rounded(average_sell) if average_sell is not None else None
+        # Margen entre el ingreso unitario neto y el coste unitario; sin ambos no hay margen.
+        if average_buy and average_sell is not None:
+            item["margen"] = _rounded((average_sell - average_buy) * 100 / average_buy)
+        else:
+            item["margen"] = None
         item["last"] = _plain(item["last"])
         item["itemID"] = _plain(item["itemID"]) if item["itemID"] is not None else None
         item["bought"] = _plain(item["bought"])
@@ -256,6 +262,19 @@ def by_day(ledger, since=0, char=None):
             row["gastado"] += _number(entry.get("gross"))
     return [{"dia": row["dia"], "ventas_netas": _plain(row["ventas_netas"]),
              "gastado": _plain(row["gastado"])} for row in (days[day] for day in sorted(days))]
+
+
+def cumulative(by_day_rows):
+    """Balance de cada día y el acumulado hasta el final de ese día."""
+    result, total = [], 0.0
+    for row in by_day_rows or ():
+        if not isinstance(row, dict):
+            continue
+        balance = _number(row.get("ventas_netas")) - _number(row.get("gastado"))
+        total += balance
+        result.append({"dia": row.get("dia"), "balance_dia": _plain(balance),
+                       "acumulado": _plain(total)})
+    return result
 
 
 def by_char(ledger, since=0):

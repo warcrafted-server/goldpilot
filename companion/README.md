@@ -46,6 +46,8 @@ python -m goldpilot_app borrar --si
 
 Se cierra con Ctrl+C en la consola. Usa `--puerto` para elegir el puerto (por defecto 8765; si está ocupado prueba los diez siguientes) y `--sin-navegador` para no abrir el navegador.
 
+El panel dibuja además gráficas que el juego no muestra: balance acumulado y margen por objeto en Mi comercio, índice por categoría en Mercado y el balance de los últimos 30 días en Resumen.
+
 ## Datos y configuración
 
 La carpeta `%USERPROFILE%\.goldpilot` (o la que indique la variable de entorno `GOLDPILOT_HOME`) contiene `api.env`, `config.json`, `goldpilot.sqlite`, la última foto comprimida de objetos y materiales de cada casa y `registro.log`.

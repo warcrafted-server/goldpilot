@@ -57,6 +57,13 @@
     return indice % paso === 0 ? texto.slice(8, 10) + "/" + texto.slice(5, 7) : "";
   }
 
+  // Los gráficos de líneas escalan el eje X con números: el día pasa a mediodía local.
+  function marcaDia(dia, indice) {
+    var fecha = new Date(String(dia || "") + "T12:00:00");
+    var marca = fecha.getTime();
+    return isFinite(marca) ? marca / 1000 : indice;
+  }
+
   function Tabla(id, columnas) {
     this.tabla = elemento(id);
     this.columnas = columnas;
@@ -228,6 +235,30 @@
     };
   }
 
+  function columnaPorcentaje(titulo, campo) {
+    return {
+      titulo: titulo,
+      numerica: true,
+      ordenable: true,
+      orden: function (fila) {
+        return hayNumero(fila[campo]) ? Number(fila[campo]) : null;
+      },
+      clase: function (fila) {
+        if (!hayNumero(fila[campo])) {
+          return "";
+        }
+        return Number(fila[campo]) < 0 ? "negativo" : "positivo";
+      },
+      pintar: function (fila) {
+        if (!hayNumero(fila[campo])) {
+          return "—";
+        }
+        var valor = Number(fila[campo]);
+        return (valor > 0 ? "+" : "") + valor.toLocaleString("es-ES") + " %";
+      }
+    };
+  }
+
   var TABLA_OBJETOS = new Tabla("comercio-objetos", [
     {
       titulo: "Nombre",
@@ -243,6 +274,7 @@
     columnaImporte("Gastado", "spent"),
     columnaCantidad("Revendidas", "resold"),
     columnaImporte("Ganancia de reventa", "resaleProfit"),
+    columnaPorcentaje("Margen", "margen"),
     columnaCantidad("Sin vender", "stock")
   ]);
 
@@ -307,11 +339,42 @@
   var contenido = elemento("comercio-contenido");
   var cajaGrafico = elemento("comercio-grafico");
   var graficoVacio = elemento("comercio-grafico-vacio");
+  var seccionAcumulado = null;
+  var cajaAcumulado = null;
+  var vacioAcumulado = null;
   var selectorPeriodo = elemento("comercio-periodo");
   var selectorPersonaje = elemento("comercio-personaje");
   var ultimaCarga = 0;
   var cargando = false;
   var pendiente = false;
+
+  // El HTML no tiene este bloque: se crea una vez delante de «Por día».
+  function montarAcumulado() {
+    if (seccionAcumulado) {
+      return;
+    }
+    if (!contenido || !cajaGrafico) {
+      return;
+    }
+    var ancla = contenido.querySelector("h2.titulo-seccion");
+    if (!ancla) {
+      return;
+    }
+    seccionAcumulado = document.createElement("h2");
+    seccionAcumulado.className = "titulo-seccion";
+    seccionAcumulado.textContent = "Balance acumulado";
+    cajaAcumulado = document.createElement("div");
+    cajaAcumulado.className = "grafico-caja";
+    cajaAcumulado.id = "comercio-grafico-acumulado";
+    vacioAcumulado = document.createElement("p");
+    vacioAcumulado.className = "detalle";
+    vacioAcumulado.id = "comercio-acumulado-vacio";
+    vacioAcumulado.textContent = "Sin compras ni ventas en este periodo.";
+    vacioAcumulado.hidden = true;
+    contenido.insertBefore(seccionAcumulado, ancla);
+    contenido.insertBefore(cajaAcumulado, ancla);
+    contenido.insertBefore(vacioAcumulado, ancla);
+  }
 
   function pintarPersonajes(personajes) {
     if (!selectorPersonaje) {
@@ -372,6 +435,32 @@
     });
   }
 
+  function pintarAcumulado(filas) {
+    montarAcumulado();
+    if (!cajaAcumulado || !vacioAcumulado) {
+      return;
+    }
+    if (!filas.length) {
+      GoldPilot.vaciar(cajaAcumulado);
+      vacioAcumulado.hidden = false;
+      return;
+    }
+    vacioAcumulado.hidden = true;
+    var puntos = [];
+    filas.forEach(function (fila, indice) {
+      puntos.push([marcaDia(fila.dia, indice), Number(fila.acumulado) || 0]);
+    });
+    var ultimo = puntos[puntos.length - 1][1];
+    grafico.lineas(cajaAcumulado, {
+      series: [{
+        nombre: "Balance acumulado",
+        color: ultimo < 0 ? "#ff5040" : "#66e066",
+        puntos: puntos
+      }],
+      formatoY: formatoOro
+    });
+  }
+
   function vaciarTodo() {
     TABLA_OBJETOS.pintar([]);
     TABLA_PERSONAJES.pintar([]);
@@ -379,6 +468,9 @@
     TABLA_SESIONES.pintar([]);
     if (cajaGrafico) {
       GoldPilot.vaciar(cajaGrafico);
+    }
+    if (cajaAcumulado) {
+      GoldPilot.vaciar(cajaAcumulado);
     }
   }
 
@@ -409,6 +501,7 @@
     pintarImporte("comercio-existencias", totales.stockCost);
 
     pintarGrafico(datos.por_dia || []);
+    pintarAcumulado(datos.acumulado || []);
     TABLA_OBJETOS.pintar(datos.por_objeto || []);
     TABLA_PERSONAJES.pintar(datos.por_pj || []);
     var recoleccion = datos.recoleccion || {};

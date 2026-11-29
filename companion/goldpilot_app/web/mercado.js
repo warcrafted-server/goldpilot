@@ -6,7 +6,8 @@
 (function () {
   var GoldPilot = window.GoldPilot;
   var formatoOro = window.formatoOro;
-  if (!GoldPilot || !formatoOro) {
+  var grafico = window.grafico;
+  if (!GoldPilot || !formatoOro || !grafico) {
     return;
   }
 
@@ -209,6 +210,55 @@
       pintar: function (fila) {
         return textoOro(valorTotal(fila));
       }
+    },
+    categoria: {
+      titulo: "Categoría",
+      orden: function (fila) {
+        return String(fila.nombre || "").toLowerCase();
+      },
+      pintar: function (fila) {
+        return fila.nombre || "—";
+      }
+    },
+    valorCategoria: {
+      titulo: "Valor en venta",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.valor_ahora) ? Number(fila.valor_ahora) : null;
+      },
+      pintar: function (fila) {
+        return textoOro(fila.valor_ahora);
+      }
+    },
+    subastas: {
+      titulo: "Unidades",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.subastas_ahora) ? Number(fila.subastas_ahora) : null;
+      },
+      pintar: function (fila) {
+        return hayNumero(fila.subastas_ahora) ? formatoNumero(fila.subastas_ahora) : "—";
+      }
+    },
+    cambioCategoria: {
+      titulo: "Cambio %",
+      numerica: true,
+      orden: function (fila) {
+        return hayNumero(fila.cambio) ? Number(fila.cambio) : null;
+      },
+      clase: function (fila) {
+        if (!hayNumero(fila.cambio)) {
+          return "";
+        }
+        return Number(fila.cambio) >= 0 ? "cambio-sube" : "cambio-baja";
+      },
+      pintar: function (fila) {
+        if (!hayNumero(fila.cambio)) {
+          return "—";
+        }
+        var valor = Number(fila.cambio);
+        return (valor > 0 ? "+" : "") + formatoNumero(valor) + " %";
+      }
     }
   };
 
@@ -247,6 +297,7 @@
     vacio.hidden = true;
     bloque.appendChild(vacio);
     panelMercado.insertBefore(bloque, primerBloque);
+    return bloque;
   }
 
   montarBloque("Oportunidades que duran",
@@ -255,7 +306,20 @@
   montarBloque("Cuánto duran las gangas", "",
     "mercado-duracion", "Todavía no hay gangas repetidas con las que medir una duración.");
 
+  var bloqueCategorias = montarBloque("Por categoría",
+    "Valor en venta y cambio de mediana de los últimos 7 días, por tipo de objeto.",
+    "mercado-categorias", "Sin categorías en los últimos 7 días.");
+  var graficoCategorias = document.createElement("div");
+  graficoCategorias.className = "grafico-caja";
+  graficoCategorias.id = "mercado-categorias-grafico";
+  graficoCategorias.hidden = true;
+  if (bloqueCategorias) {
+    bloqueCategorias.appendChild(graficoCategorias);
+  }
+
   var BLOQUES = [
+    { id: "mercado-categorias", datos: "categorias",
+      columnas: ["categoria", "valorCategoria", "subastas", "cambioCategoria"] },
     { id: "mercado-duran", datos: "duran",
       columnas: ["nombre", "horas", "desde", "hasta", "sigue", "minimo", "habitual",
         "ventas", "comprar", "ganancia"] },
@@ -387,6 +451,55 @@
     pintarFilas(bloque);
   }
 
+  var COLORES_CATEGORIAS = ["#e6b84a", "#66e066", "#5aa9e6", "#c98ae6", "#ffa64d"];
+  var SIN_CLASIFICAR = "Sin clasificar (faltan datos)";
+
+  function esSinClasificar(categoria) {
+    return (categoria.nombre || "") === SIN_CLASIFICAR;
+  }
+
+  // «Sin clasificar» no es una categoría: son objetos cuya clase aún no se conoce.
+  // Va al final de la tabla aunque sume más que las demás y no entra en el gráfico.
+  function ordenarCategorias(filas) {
+    var conocidas = [];
+    var sinClase = [];
+    filas.forEach(function (fila) {
+      (esSinClasificar(fila) ? sinClase : conocidas).push(fila);
+    });
+    return conocidas.concat(sinClase);
+  }
+
+  function pintarGraficoCategorias(categorias) {
+    if (!graficoCategorias) {
+      return;
+    }
+    var series = [];
+    (categorias || []).filter(function (categoria) {
+      return !esSinClasificar(categoria);
+    }).slice(0, 5).forEach(function (categoria, indice) {
+      var puntos = [];
+      (categoria.serie || []).forEach(function (punto) {
+        if (punto.length > 1) {
+          puntos.push([Number(punto[0]), Number(punto[1]) || 0]);
+        }
+      });
+      if (puntos.length) {
+        series.push({
+          nombre: categoria.nombre || "Categoría",
+          color: COLORES_CATEGORIAS[indice % COLORES_CATEGORIAS.length],
+          puntos: puntos,
+          sinPuntos: true
+        });
+      }
+    });
+    graficoCategorias.hidden = series.length === 0;
+    if (!series.length) {
+      GoldPilot.vaciar(graficoCategorias);
+      return;
+    }
+    grafico.lineas(graficoCategorias, { series: series, formatoY: formatoOro });
+  }
+
   function cargar(forzar) {
     if (cargando) {
       if (forzar) {
@@ -418,8 +531,12 @@
           bloque.orden = null;
           bloque.direccion = 1;
           bloque.filas = (datos[bloque.datos] || []).slice();
+          if (bloque.datos === "categorias") {
+            bloque.filas = ordenarCategorias(bloque.filas);
+          }
           pintarBloque(bloque);
         });
+        pintarGraficoCategorias(datos.categorias || []);
         if (aviso) {
           aviso.textContent = "";
         }
@@ -430,6 +547,7 @@
           bloque.filas = [];
           pintarBloque(bloque);
         });
+        pintarGraficoCategorias([]);
         if (aviso) {
           aviso.textContent = error.message === "casa"
             ? "Esta casa no está configurada."
