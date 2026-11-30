@@ -9,7 +9,7 @@ Con `GoldPilotDev` activo:
 - [ ] Subasta: el escaneo completo arranca y termina; al reabrir antes de 15 min no lo repite.
 - [ ] Ahora: aparecen las tarjetas, seis caben sin tocar el borde y el selector de ámbito responde.
 - [ ] Inventario: lista, selectores oscuros, barra de desplazamiento, Reservar y Seguir.
-- [ ] Libro: las operaciones aparecen tras abrir el buzón y reabrirlo no las duplica.
+- [ ] Comercio: las operaciones aparecen tras abrir el buzón y reabrirlo no las duplica.
 - [ ] Sesión: al recoger sale el panel, suma una sola vez y pasa a pausa a los 3 min.
 - [ ] Zonas: crear y quitar una ruta; se ve en el mapa y sigue alineada con el zoom.
 - [ ] Ajustes: los textos caben en su columna y las casillas responden.
@@ -19,7 +19,7 @@ Con `GoldPilotDev` activo:
 Con el paquete publicable (`python tools/empaquetar.py`, descomprimir `dist/GoldPilot-0.15.6.zip` en `AddOns` y desactivar `GoldPilotDev`):
 
 - [ ] Carga sin errores y, sin nodos propios, crear una ruta avisa sin fallar.
-- [ ] Capturas para CurseForge: tooltip, Ahora, Inventario, Libro y Zonas con la ruta.
+- [ ] Capturas para CurseForge: tooltip, Ahora, Inventario, Comercio y Zonas con la ruta.
 
 ## Lista completa
 
@@ -115,11 +115,11 @@ Con el paquete publicable (`python tools/empaquetar.py`, descomprimir `dist/Gold
 
 ## 0.11.0
 
-- [ ] El Libro muestra ventas, compras y devoluciones por objeto y actualiza sus métricas al cambiar el periodo.
+- [ ] Comercio muestra ventas, compras y devoluciones por objeto y actualiza sus métricas al cambiar el periodo.
 - [ ] Alternar entre personaje actual y toda la cuenta conserva el ámbito por personaje.
 - [ ] Seleccionar un objeto muestra sus operaciones recientes y balances por personaje.
-- [ ] El Libro muestra un texto claro cuando no hay registros o cuando no existen operaciones para el periodo.
-- [ ] La ventana no crea ni redibuja elementos del Libro durante el combate.
+- [ ] Comercio muestra un texto claro cuando no hay registros o cuando no existen operaciones para el periodo.
+- [ ] La ventana no crea ni redibuja elementos de Comercio durante el combate.
 
 ## 0.12.0
 
@@ -138,7 +138,7 @@ Con el paquete publicable (`python tools/empaquetar.py`, descomprimir `dist/Gold
 
 ## 0.14.0
 
-- [ ] La pestaña Zonas aparece entre Libro y Ajustes.
+- [ ] La pestaña Zonas aparece entre Comercio y Ajustes.
 - [ ] Se alterna entre Zonas y Sesiones y entre Hierbas y minerales, Hierbas y Minerales.
 - [ ] Crear ruta la activa y Quitar ruta la limpia.
 - [ ] La ruta se ve solo en su mapa.
@@ -165,14 +165,14 @@ Con el paquete publicable (`python tools/empaquetar.py`, descomprimir `dist/Gold
 
 ## 0.15.2
 
-- [ ] Listas de Inventario, Libro y Zonas: icono, fondo alterno, selección dorada y nombres largos recortados sin pisar el importe.
+- [ ] Listas de Inventario, Comercio y Zonas: icono, fondo alterno, selección dorada y nombres largos recortados sin pisar el importe.
 - [ ] Al reordenarse la lista, la fila resaltada es la de la ficha.
-- [ ] Libro: las ventas muestran icono tras un escaneo completo (o antes, si el objeto está en bolsas).
+- [ ] Comercio: las ventas muestran icono tras un escaneo completo (o antes, si el objeto está en bolsas).
 - [ ] Ahora: la ficha de correo lista los correos; con correo solo de objetos la confianza queda alineada a la izquierda.
 
 ## 0.15.3
 
-- [ ] Los selectores oscuros muestran su texto y la flecha, y cambian al pulsarlos (Ahora, Inventario, Libro y Zonas).
+- [ ] Los selectores oscuros muestran su texto y la flecha, y cambian al pulsarlos (Ahora, Inventario, Comercio y Zonas).
 - [ ] En Ahora, seis tarjetas caben sin tocar el borde inferior.
 - [ ] La ficha y la lista tienen borde bronce; nada lo tapa ni lo pisa.
 - [ ] La barra de desplazamiento sale en Inventario con muchos objetos y se oculta en Zonas.

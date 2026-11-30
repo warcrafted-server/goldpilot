@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.41.0] - 2026-11-30
+
+### Cambiado
+- Libro y Comercio se unen en una sola pestaña Comercio: período, personaje o cuenta, filtros de reventa y el desglose de cada venta en la misma ficha.
+
 ## [0.40.0] - 2026-11-29
 
 ### Corregido

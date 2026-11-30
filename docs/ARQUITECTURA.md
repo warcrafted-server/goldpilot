@@ -140,7 +140,7 @@ Puntuación: `beneficio esperado × confianza × liquidez × peso del perfil`, c
 
 `UI/Deals.lua` muestra gangas o «Mi lista» junto a la pestaña Comprar, abre el objeto seleccionado en la interfaz de Blizzard y avisa de precios que cumplen el máximo guardado; no ejecuta compras. `Store/Shopping.lua` conserva los máximos por objeto en `GoldPilotDB.shopping` y evalúa observaciones recientes.
 
-`UI/TradingUI.lua` muestra la pestaña Comercio con el resumen completo del libro, el valor estimado de las existencias y el filtro para apartar objetos personales.
+`UI/TradingUI.lua` muestra la pestaña Comercio con el resumen del libro (ventas, compras y devoluciones por objeto) y el comercio: período, personaje o cuenta, filtros de reventa, valor estimado de las existencias, balance y el desglose de cada venta.
 
 - Tema derivado de `lorewake/Lorewake/UI/Theme.lua` (mismo autor; se copia y adapta, no se comparte en tiempo de ejecución).
 - Componentes reutilizables: ventana con pestañas, lista con secciones + ficha, franja de métricas, insignia de clase de dato, mini tendencia de texto (▲ ▼ ●) en lugar de gráficas.

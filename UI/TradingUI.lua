@@ -1,6 +1,6 @@
 local _, addon = ...
 
-local TradingUI = { filter = "all" }
+local TradingUI = { filter = "all", account = true, period = 30 }
 addon.TradingUI = TradingUI
 
 local GREEN, RED, GRAY = { 0.35, 0.9, 0.4 }, { 0.9, 0.45, 0.35 }, { 0.65, 0.65, 0.65 }
@@ -16,6 +16,10 @@ local function now()
     local ok, value = addon.Compat.call("time")
     return ok and tonumber(value) or 0
 end
+local function currentCharacter()
+    local ok, name = addon.Compat.call("UnitName", "player")
+    return ok and type(name) == "string" and name or "unknown"
+end
 local function signed(value)
     value = tonumber(value) or 0
     if value == 0 then return addon.Theme.money(0), GRAY end
@@ -30,24 +34,39 @@ local function allEntries(db)
     end
     return entries
 end
+-- El cliente solo encuentra por nombre los objetos que ya tiene cargados; si no, queda para el próximo escaneo.
 local function itemIcon(item)
-    local id = item.itemID or addon.Ledger.itemID(GoldPilotDB, item.name)
-    return id and addon.InventoryUI.itemIcon(id) or UNKNOWN_ICON
+    local itemID = item.itemID or addon.Ledger.itemID(GoldPilotDB, item.name)
+    if not itemID then
+        local ok, found = addon.Compat.call("C_Item.GetItemInfoInstant", item.name)
+        if not ok or not tonumber(found) then ok, found = addon.Compat.call("GetItemInfoInstant", item.name) end
+        itemID = ok and tonumber(found) or nil
+        if itemID then addon.Ledger.learn(GoldPilotDB, item.name, itemID) end
+    end
+    return itemID and addon.InventoryUI.itemIcon(itemID) or UNKNOWN_ICON
 end
 local function filterLabel(filter)
     return addon.L["TRADING_FILTER_" .. string.upper(filter or "all")]
 end
-local function include(item, filter)
-    if filter == "personal" then return item.personal end
-    if item.personal then return false end
-    if filter == "resale" then return item.bought > 0 end
-    if filter == "stock" then return item.stock > 0 end
-    return true
+local function periodLabel(period)
+    if period == 7 then return addon.L.LEDGER_PERIOD_7 end
+    if period == 0 then return addon.L.LEDGER_PERIOD_ALL end
+    return addon.L.LEDGER_PERIOD_30
 end
-local function detailLines(item)
+local function include(item, filter)
+    if filter == "personal" then return item.active and item.personal == true end
+    if item.personal then return false end
+    if filter == "stock" then return item.stock > 0 end
+    if filter == "resale" then return item.active and (item.bought > 0 or item.resold > 0) end
+    return item.active
+end
+local function detailLines(item, entries, account)
     local L, lines = addon.L, {}
     local function add(label, right, color, gap)
         lines[#lines + 1] = { text = label, right = right, color = SOFT, rightColor = color, gap = gap }
+    end
+    local function section(label)
+        lines[#lines + 1] = { text = label, color = MUTED, size = 11, gap = 10 }
     end
     -- La ficha no tiene desplazamiento: cada bloque ocupa dos líneas y los vacíos no se pintan.
     local function block(label, count, total, color, subLabel, subValue)
@@ -55,18 +74,29 @@ local function detailLines(item)
         if subLabel then add(subLabel, subValue, color) end
     end
     lines[#lines + 1] = { text = item.name, color = GOLD, size = 14 }
-    if item.bought > 0 then
-        block(L.TRADING_BOUGHT, item.bought, addon.Theme.money(item.spent), nil, L.TRADING_AVERAGE, addon.Theme.money(item.avgBuy))
-    end
+    local balance, balanceColor = signed(item.balance)
+    add(L.LEDGER_BALANCE, balance, balanceColor)
     if item.sold > 0 then
-        block(L.TRADING_SOLD, item.sold, addon.Theme.money(item.income), nil, L.TRADING_AVERAGE, addon.Theme.money(item.avgSell))
+        section(L.LEDGER_SALES)
+        add(L.LEDGER_UNITS, tostring(item.sold))
+        add(L.LEDGER_SALE_GROSS, addon.Theme.money(item.gross))
+        add(L.LEDGER_CUT, addon.Theme.money(item.cut))
+        add(L.LEDGER_DEPOSIT, addon.Theme.money(item.deposit))
+        add(L.LEDGER_NET, addon.Theme.money(item.net), item.net > 0 and GREEN or item.net < 0 and RED or GRAY)
+        add(L.LEDGER_AVERAGE, addon.Theme.money(math.floor(item.gross / item.sold)))
     end
-    if item.vendorSold > 0 then add(string.format(L.TRADING_VENDOR, item.vendorSold), addon.Theme.money(item.vendorIncome), nil, 10) end
+    if item.bought > 0 then
+        section(L.LEDGER_PURCHASES)
+        add(L.LEDGER_UNITS, tostring(item.bought))
+        add(L.LEDGER_SPENT, addon.Theme.money(item.spent))
+        add(L.LEDGER_AVERAGE, addon.Theme.money(math.floor(item.spent / item.bought)))
+    end
     if item.resold > 0 then
         local profit, color = signed(item.resaleProfit)
         local unit = signed(math.floor(item.resaleProfit / item.resold + 0.5))
         block(L.TRADING_RESOLD, item.resold, profit, color, L.TRADING_PER_UNIT, unit)
     end
+    if item.vendorSold > 0 then add(string.format(L.TRADING_VENDOR, item.vendorSold), addon.Theme.money(item.vendorIncome), nil, 10) end
     if item.other > 0 then block(L.TRADING_OTHER, item.other, addon.Theme.money(item.otherIncome)) end
     if item.stock > 0 then
         block(L.TRADING_UNSOLD, item.stock, addon.Theme.money(item.stockCost))
@@ -81,28 +111,58 @@ local function detailLines(item)
             add(L.TRADING_ESTIMATED, L.TRADING_NO_PRICE, GRAY)
         end
     end
+    if item.returned > 0 then add(L.LEDGER_RETURNED, tostring(item.returned), nil, 10) end
+    local chars = {}
+    if account then
+        for name in pairs(item.chars) do chars[#chars + 1] = name end
+        table.sort(chars)
+    end
+    if #chars > 1 then
+        section(L.LEDGER_BY_CHARACTER)
+        for _, name in ipairs(chars) do
+            local value, color = signed(item.chars[name])
+            add(name, value, color)
+        end
+    end
+    section(L.LEDGER_RECENT)
+    local kinds = { sell = L.LEDGER_SALE, buy = L.LEDGER_PURCHASE, return_ = L.LEDGER_RETURN }
+    for i = 1, math.min(3, #entries) do
+        local entry = entries[i]
+        local kind = entry.kind == "return" and kinds.return_ or entry.kind == "sell" and entry.venue == "vendor" and L.LEDGER_VENDOR_SALE or kinds[entry.kind]
+        local text = string.format(kind, tonumber(entry.qty) or 0)
+        text = text .. " |cff8a8a8a" .. addon.Theme.age(math.max(0, now() - (tonumber(entry.t) or 0))) .. "|r"
+        local net, netColor = signed(entry.net)
+        add(text, net, netColor)
+    end
     return lines
 end
 function TradingUI:refresh()
     if combat() or not visible() or not self.page or addon.Main.activeTab ~= "trading" then return false end
     GoldPilotDB, GoldPilotCharDB = GoldPilotDB or {}, GoldPilotCharDB or {}
     GoldPilotDB.personal = GoldPilotDB.personal or {}
+    if GoldPilotCharDB.ledgerAccount == nil then GoldPilotCharDB.ledgerAccount = true end
+    if GoldPilotCharDB.ledgerPeriod == nil then GoldPilotCharDB.ledgerPeriod = 30 end
     self.filter = GoldPilotCharDB.tradingFilter or "all"
-    local items, totals = addon.Trading.analyze(allEntries(GoldPilotDB), GoldPilotDB.personal)
+    self.account = GoldPilotCharDB.ledgerAccount == true
+    self.period = tonumber(GoldPilotCharDB.ledgerPeriod) or 30
+    local since = self.period == 0 and 0 or now() - self.period * 86400
+    local char
+    if not self.account then char = currentCharacter() end
+    local items, totals = addon.Trading.analyze(allEntries(GoldPilotDB), GoldPilotDB.personal,
+        { since = since, char = char })
     table.sort(items, function(a, b)
-        local aa, bb = math.abs(a.resaleProfit), math.abs(b.resaleProfit)
+        local aa, bb = math.abs(a.balance), math.abs(b.balance)
         if aa ~= bb then return aa > bb end
         if a.last ~= b.last then return a.last > b.last end
         return a.name < b.name
     end)
-    local rows, selected, included = {}, nil, false
+    local rows, selected = {}, nil
     for _, item in ipairs(items) do
         if include(item, self.filter) then
-            included = true
             local right, color
-            if item.resold > 0 then right, color = signed(item.resaleProfit)
-            elseif item.stock > 0 then right, color = string.format(addon.L.TRADING_STOCK_ROW, item.stock), GRAY
-            else right, color = "+" .. addon.Theme.money(item.income), { 1, 1, 1 } end
+            if self.filter == "stock" then right, color = string.format(addon.L.TRADING_STOCK_ROW, item.stock), GRAY
+            elseif self.filter == "resale" and item.resold > 0 then right, color = signed(item.resaleProfit)
+            else right, color = signed(item.balance) end
             rows[#rows + 1] = { key = item.name, text = item.name, right = right, rightColor = color,
                 icon = itemIcon(item), item = item }
             if self.selectedName == item.name then selected = item end
@@ -112,21 +172,35 @@ function TradingUI:refresh()
     self.widgets.list.selected = self.selectedName
     self.widgets.list:setRows(rows)
     local resale, resaleColor = signed(totals.resaleProfit)
-    local balance, balanceColor = signed(totals.balance)
+    local balance, balanceColor = signed(totals.ledgerBalance)
     self.widgets.metrics:setItems({
-        { label = addon.L.TRADING_SPENT, value = addon.Theme.money(totals.spent) },
-        { label = addon.L.TRADING_INCOME, value = addon.Theme.money(totals.income) },
+        { label = addon.L.LEDGER_GROSS, value = addon.Theme.money(totals.net) },
+        { label = addon.L.LEDGER_SPENT, value = addon.Theme.money(totals.spent) },
         { label = addon.L.TRADING_RESALE, value = resale, color = resaleColor },
         { label = addon.L.TRADING_STOCK, value = addon.Theme.money(totals.stockCost) },
-        { label = addon.L.TRADING_BALANCE, value = balance, color = balanceColor },
+        { label = addon.L.LEDGER_BALANCE, value = balance, color = balanceColor },
     })
-    if #items == 0 then self.page.emptyText:SetText(addon.L.TRADING_EMPTY); self.page.emptyText:Show()
-    else self.page.emptyText:Hide() end
+    local hasRecords = false
+    for _, year in pairs(GoldPilotDB.ledger or {}) do
+        if #year > 0 then hasRecords = true; break end
+    end
+    if #rows == 0 then
+        self.page.emptyText:SetText(hasRecords and addon.L.LEDGER_EMPTY_PERIOD or addon.L.TRADING_EMPTY)
+        self.page.emptyText:Show()
+    else
+        self.page.emptyText:Hide()
+    end
     self.filterButton:SetText(filterLabel(self.filter))
+    self.periodButton:SetText(periodLabel(self.period))
+    self.scopeButton:SetText(self.account and addon.L.INVENTORY_SCOPE_ACCOUNT or addon.L.INVENTORY_SCOPE_CHARACTER)
     self.personalButton:SetEnabled(selected ~= nil)
     self.personalButton:SetText(selected and selected.personal and addon.L.TRADING_UNMARK_PERSONAL or addon.L.TRADING_MARK_PERSONAL)
-    if selected then self.widgets.detail:setLines(detailLines(selected))
-    else self.widgets.detail:setLines({ { text = addon.L.TRADING_PICK, color = GRAY } }) end
+    if selected then
+        self.widgets.detail:setLines(detailLines(selected,
+            addon.Ledger.entries(GoldPilotDB, since, char, selected.name, 3), self.account))
+    else
+        self.widgets.detail:setLines({ { text = addon.L.TRADING_PICK, color = GRAY } })
+    end
     return true
 end
 
@@ -163,9 +237,28 @@ function TradingUI:build(page)
         GoldPilotCharDB.tradingFilter = FILTERS[index % #FILTERS + 1]
         self:refresh()
     end)
+    self.periodButton = addon.Widgets.selector(page, 150)
+    self.periodButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
+    self.periodButton:SetScript("OnClick", function()
+        if combat() then return end
+        local periods = { 7, 30, 0 }
+        local current = GoldPilotCharDB and tonumber(GoldPilotCharDB.ledgerPeriod) or 30
+        local index = current == 7 and 1 or current == 30 and 2 or 3
+        GoldPilotCharDB = GoldPilotCharDB or {}
+        GoldPilotCharDB.ledgerPeriod = periods[index % #periods + 1]
+        self:refresh()
+    end)
+    self.scopeButton = addon.Widgets.selector(page, 150)
+    self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 336, -72)
+    self.scopeButton:SetScript("OnClick", function()
+        if combat() then return end
+        GoldPilotCharDB = GoldPilotCharDB or {}
+        GoldPilotCharDB.ledgerAccount = not (GoldPilotCharDB.ledgerAccount == true)
+        self:refresh()
+    end)
     self.personalButton = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
     self.personalButton:SetSize(230, 24)
-    self.personalButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
+    self.personalButton:SetPoint("TOPLEFT", page, "TOPLEFT", 496, -72)
     self.personalButton:SetScript("OnClick", function()
         if combat() or not self.selectedName then return end
         GoldPilotDB = GoldPilotDB or {}
@@ -190,10 +283,11 @@ end
 addon.Main:registerTab("trading", function(page) TradingUI:build(page) end, addon.L.TAB_TRADING)
 
 addon.Modules:register("trading-ui", { onEnable = function()
+    local delays = { MAIL_INBOX_UPDATE = 1, GET_ITEM_INFO_RECEIVED = 0.1 }
     for _, event in ipairs({ "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "GET_ITEM_INFO_RECEIVED" }) do
         addon.Events:subscribe("trading-ui", event, function()
             if visible() and addon.Main.activeTab == "trading" then TradingUI:refresh() end
-        end, event == "GET_ITEM_INFO_RECEIVED" and 0.1 or 1)
+        end, delays[event] or 1)
     end
 end })
 
