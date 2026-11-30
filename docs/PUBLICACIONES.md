@@ -59,7 +59,8 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.37.0 | 2269396 | Precio en vivo en Gangas y Mi lista | no | no |
 | 0.38.0 | d5760ee | Mis subastas en vivo | no | no |
 | 0.39.0 | 1903912 | Gangas: tope de compra por rotación (requiere el programa local) | no | no |
-| 0.40.0 | 7a0f216 | Gangas: ofertas al vendedor con los datos del programa y precio de vendedor guardado (requiere el programa local) | no | no |
+| 0.40.0 | ed46771 | Gangas: ofertas al vendedor con los datos del programa y precio de vendedor guardado (requiere el programa local) | no | no |
+| 0.41.0 | 6c4222e | Comercio: Libro y Comercio en una sola pestaña | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
