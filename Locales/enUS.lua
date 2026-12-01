@@ -376,6 +376,7 @@ addon.LocaleRegister("enUS", {
     SETTING_MAXUNTESTED_TIP = "Gold per purchase until sold once to a vendor.",
     SETTING_AFFORDABLE = "Only what I can afford",
     SETTING_SOUND = "Alert on new deals",
+    SETTING_AHMOVE = "Move the auction house window",
     ZONES_SESSION_CHAR = "Character",
     ZONES_SESSION_TOTAL = "Total value",
     ZONES_SESSION_RATE = "Gold per hour",

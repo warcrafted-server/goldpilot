@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.43.0] - 2026-12-01
+
+### Añadido
+- La ventana de la subasta se puede arrastrar y vuelve donde la dejaste (por personaje). Ajuste «Mover la ventana de la subasta» en la página Subasta; al desactivarlo vuelve a su sitio.
+
 ## [0.42.2] - 2026-12-01
 
 ### Corregido

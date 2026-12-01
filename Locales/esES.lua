@@ -376,6 +376,7 @@ addon.LocaleRegister("esES", {
     SETTING_MAXUNTESTED_TIP = "Oro por compra hasta venderlo una vez al vendedor.",
     SETTING_AFFORDABLE = "Solo lo que puedo pagar",
     SETTING_SOUND = "Avisar de gangas nuevas",
+    SETTING_AHMOVE = "Mover la ventana de la subasta",
     ZONES_SESSION_CHAR = "Personaje",
     ZONES_SESSION_TOTAL = "Valor total",
     ZONES_SESSION_RATE = "Oro por hora",

@@ -237,3 +237,7 @@ Settings.define{
 Settings.define{
     key = "sound", type = "toggle", default = true, section = "auction", label = "SETTING_SOUND", order = 8,
 }
+
+Settings.define{
+    key = "ahMove", type = "toggle", default = true, section = "auction", label = "SETTING_AHMOVE", order = 9,
+}

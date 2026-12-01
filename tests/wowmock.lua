@@ -111,6 +111,12 @@ function CreateFrame(kind, name, parent, template)
         return font
     end
     function frame:GetCenter() return self.x or 0, self.y or 0 end
+    function frame:GetLeft() return self.left end
+    function frame:GetTop() return self.top end
+    function frame:HookScript(script, fn)
+        local previous = self.scripts and self.scripts[script]
+        self:SetScript(script, previous and function(...) previous(...); fn(...) end or fn)
+    end
     return frame
 end
 UIParent = CreateFrame("Frame", "UIParent")
