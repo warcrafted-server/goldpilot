@@ -229,6 +229,7 @@ addon.LocaleRegister("esES", {
     LEDGER_RECENT = "ÚLTIMOS MOVIMIENTOS",
     LEDGER_SALE = "Venta ×%d",
     LEDGER_VENDOR_SALE = "Venta al vendedor (%d)",
+    UNSELLABLE_MARKED = "El mercader no compra «%s» (dato erróneo del juego): GoldPilot ya no lo propondrá como ganga.",
     LEDGER_PURCHASE = "Compra ×%d",
     LEDGER_RETURN = "Devuelto ×%d",
     LEDGER_EMPTY_PERIOD = "No hay operaciones en este periodo o ámbito.",

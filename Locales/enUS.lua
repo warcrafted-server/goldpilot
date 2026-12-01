@@ -229,6 +229,7 @@ addon.LocaleRegister("enUS", {
     LEDGER_RECENT = "RECENT ACTIVITY",
     LEDGER_SALE = "Sold ×%d",
     LEDGER_VENDOR_SALE = "Sold to vendor (%d)",
+    UNSELLABLE_MARKED = "The merchant does not buy «%s» (wrong game data): GoldPilot will no longer list it as a deal.",
     LEDGER_PURCHASE = "Bought ×%d",
     LEDGER_RETURN = "Returned ×%d",
     LEDGER_EMPTY_PERIOD = "There are no operations in this period or scope.",

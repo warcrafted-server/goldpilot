@@ -70,6 +70,27 @@ addon.Migrations.steps[3] = function(db)
     db.prices = result
 end
 
+-- Lo ya vendido al mercader prueba que el servidor lo compra; de paso se borran los ajustes
+-- de las gangas de reventa, que ya no existen.
+addon.Migrations.steps[4] = function(db)
+    if type(db.vendorOK) ~= "table" then db.vendorOK = {} end
+    for _, entries in pairs(type(db.ledger) == "table" and db.ledger or {}) do
+        if type(entries) == "table" then
+            for _, entry in ipairs(entries) do
+                if type(entry) == "table" and entry.kind == "sell" and entry.venue == "vendor" then
+                    local itemID = tonumber(entry.itemID) or addon.Ledger.itemID(db, entry.name)
+                    if itemID then db.vendorOK[itemID] = true end
+                end
+            end
+        end
+    end
+    if type(db.settings) == "table" then
+        db.settings.deals = nil
+        db.settings.dealsSmall = nil
+        db.settings.dealsAffordable = nil
+    end
+end
+
 function addon.Migrations:run(db)
     local schema = tonumber(db.schema) or 0
     while schema < #self.steps do

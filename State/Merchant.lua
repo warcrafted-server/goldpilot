@@ -1,7 +1,16 @@
 local _, addon = ...
 
-local open = false
-local lastSlot, lastAt
+-- Lista negra automática: el cliente de Forever da precio de venta a algunos objetos que el
+-- servidor no compra (el polvo cegador, por ejemplo). Con el mercader abierto se recuerda qué
+-- objeto se intenta vender; si el juego responde que el mercader no lo quiere, el objeto se
+-- marca como invendible y deja de ser ganga.
+local Merchant = { open = false }
+addon.Merchant = Merchant
+
+local WINDOW = 3 -- segundos entre el intento de venta y el error del mercader
+local SALE_DELAY = 1 -- segundos tras el clic para ver si el montón ha menguado
+local last -- { itemID, t }
+local pendings = {} -- ventas por confirmar: { itemID, count, bag, slot, name, price }
 local hooked = false
 local buybackHooked = false
 
@@ -19,24 +28,99 @@ local function itemName(itemID, link)
     return ok and type(found) == "string" and found ~= "" and found or nil
 end
 
-local function usedItem(bag, slot)
-    if not open or addon.safeMode then return end
-    local nowOk, now = addon.Compat.call("time")
-    now = nowOk and tonumber(now) or 0
-    local key = tostring(bag) .. ":" .. tostring(slot)
-    if lastSlot == key and now - (lastAt or 0) < 1 then return end
-    lastSlot, lastAt = key, now
+local function clock()
+    local ok, value = addon.Compat.call("GetTime")
+    if ok and tonumber(value) then return tonumber(value) end
+    ok, value = addon.Compat.call("time")
+    return ok and tonumber(value) or 0
+end
+
+local function timestamp()
+    local ok, value = addon.Compat.call("time")
+    return ok and tonumber(value) or 0
+end
+
+local function containerID(bag, slot)
+    local ok, itemID = addon.Compat.call("C_Container.GetContainerItemID", bag, slot)
+    if ok and tonumber(itemID) then return tonumber(itemID) end
+    ok, itemID = addon.Compat.call("GetContainerItemID", bag, slot)
+    if ok and tonumber(itemID) then return tonumber(itemID) end
+    local good, info = addon.Compat.call("C_Container.GetContainerItemInfo", bag, slot)
+    return good and type(info) == "table" and tonumber(info.itemID) or nil
+end
+
+-- Unidades que quedan en la ranura; los clientes nuevos devuelven una tabla en C_Container
+-- y los antiguos, icono, cantidad, ... en GetContainerItemInfo.
+local function stackCount(bag, slot)
     local ok, info = addon.Compat.call("C_Container.GetContainerItemInfo", bag, slot)
-    -- No se mira isLocked: el cliente bloquea el hueco en cuanto se vende, antes de este gancho.
-    if not ok or type(info) ~= "table" or not tonumber(info.itemID) then return end
-    local itemID = tonumber(info.itemID)
-    local vendor = addon.Valuation.vendor(itemID)
-    if not vendor or (tonumber(vendor.price) or 0) <= 0 then return end
-    local name = itemName(itemID, info.hyperlink)
-    if not name then return end
-    local qty = tonumber(info.stackCount) or 1
+    if ok and type(info) == "table" then return tonumber(info.stackCount) end
+    local good, _, count = addon.Compat.call("GetContainerItemInfo", bag, slot)
+    return good and tonumber(count) or nil
+end
+
+-- Quita un pendiente de la lista; false si ya no estaba (el rechazo del mercader lo descartó).
+local function forget(pending)
+    for i = #pendings, 1, -1 do
+        if pendings[i] == pending then
+            table.remove(pendings, i)
+            return true
+        end
+    end
+    return false
+end
+
+-- Marca el objeto como probado con el vendedor: el juego ha aceptado la venta.
+local function markVendorOK(itemID)
+    if addon.Deals and addon.Deals.markVendorOK then
+        addon.Deals.markVendorOK(itemID)
+        return
+    end
     GoldPilotDB = GoldPilotDB or {}
-    addon.Ledger.vendorSale(GoldPilotDB, character(), now, itemID, name, qty, vendor.price)
+    if type(GoldPilotDB.vendorOK) ~= "table" then GoldPilotDB.vendorOK = {} end
+    GoldPilotDB.vendorOK[itemID] = true
+end
+
+-- Un segundo después del clic, la ranura ya no tiene el objeto (vendido entero) o tiene
+-- menos unidades (vendido en parte). Si sigue igual, el mercader no se lo ha llevado.
+local function confirmSale(pending)
+    if not forget(pending) then return end
+    local sold
+    if containerID(pending.bag, pending.slot) ~= pending.itemID then
+        sold = pending.count
+    else
+        local left = stackCount(pending.bag, pending.slot)
+        if left and left < pending.count then sold = pending.count - left end
+    end
+    if not sold or sold <= 0 then return end
+    GoldPilotDB = GoldPilotDB or {}
+    if addon.Ledger then
+        addon.Ledger.vendorSale(GoldPilotDB, character(), timestamp(), pending.itemID,
+            pending.name, sold, pending.price)
+    end
+    markVendorOK(pending.itemID)
+end
+
+local function usedItem(bag, slot)
+    if not Merchant.open or addon.safeMode then return end
+    local itemID = containerID(bag, slot)
+    if not itemID then return end
+    last = { itemID = itemID, t = clock() }
+    local ok, info = addon.Compat.call("C_Container.GetContainerItemInfo", bag, slot)
+    if not ok or type(info) ~= "table" then info = nil end
+    local vendor = addon.Valuation.vendor(itemID)
+    local price = vendor and tonumber(vendor.price) or 0
+    if price <= 0 then return end
+    -- El mismo clic puede llegar por los dos ganchos (global y C_Container): no se cuenta dos veces.
+    for i = 1, #pendings do
+        local other = pendings[i]
+        if other.bag == bag and other.slot == slot and other.itemID == itemID then return end
+    end
+    local count = stackCount(bag, slot)
+    if not count or count <= 0 then return end
+    local name = itemName(itemID, info and info.hyperlink) or ("#" .. itemID)
+    local pending = { itemID = itemID, count = count, bag = bag, slot = slot, name = name, price = price }
+    pendings[#pendings + 1] = pending
+    addon.Timer.after(SALE_DELAY, function() confirmSale(pending) end, "merchant-sale")
 end
 
 local function boughtBack(index)
@@ -47,15 +131,54 @@ local function boughtBack(index)
     addon.Ledger.vendorUndo(GoldPilotDB, character(), name, tonumber(qty) or 1)
 end
 
+-- Textos de error del juego que significan «el mercader no compra esto».
+local function isRefusal(message)
+    for _, name in ipairs({ "ERR_VENDOR_DOESNT_BUY", "ERR_ITEM_UNSELLABLE" }) do
+        local text = _G[name]
+        if type(text) == "string" and text == message then return true end
+    end
+    return false
+end
+
+-- UI_ERROR_MESSAGE trae (tipo, mensaje) en los clientes modernos y (mensaje) en los antiguos.
+local function onError(...)
+    if not Merchant.open or not last or clock() - last.t > WINDOW then return end
+    local message
+    for i = 1, select("#", ...) do
+        local value = select(i, ...)
+        if type(value) == "string" then message = value end
+    end
+    if not message or not isRefusal(message) then return end
+    local itemID = last.itemID
+    last = nil
+    -- El mercader no lo quiere: la venta pendiente de ese objeto no ha ocurrido.
+    for i = #pendings, 1, -1 do
+        if pendings[i].itemID == itemID then table.remove(pendings, i) end
+    end
+    if not addon.Vendor.markUnsellable(itemID) then return end
+    addon.Log:info(string.format(addon.L.UNSELLABLE_MARKED, addon.Vendor.meta(itemID).name))
+    if addon.Deals then addon.Deals.evaluate(itemID) end
+end
+
 addon.Modules:register("merchant", {
     onEnable = function()
-        addon.Events:subscribe("merchant", "MERCHANT_SHOW", function() open = true end)
-        addon.Events:subscribe("merchant", "MERCHANT_CLOSED", function() open = false end)
-        if not hooked and type(hooksecurefunc) == "function" and addon.Compat.has("C_Container.UseContainerItem") then
-            hooked = pcall(hooksecurefunc, C_Container, "UseContainerItem", usedItem)
+        if not hooked and type(hooksecurefunc) == "function" then
+            local container = type(C_Container) == "table" and type(C_Container.UseContainerItem) == "function"
+            if container then hooked = pcall(hooksecurefunc, C_Container, "UseContainerItem", usedItem) end
+            if type(UseContainerItem) == "function" then
+                hooked = pcall(hooksecurefunc, "UseContainerItem", usedItem) or hooked
+            end
         end
         if not buybackHooked and type(hooksecurefunc) == "function" and addon.Compat.has("BuybackItem") then
             buybackHooked = pcall(hooksecurefunc, "BuybackItem", boughtBack)
         end
+        addon.Events:subscribe("merchant", "MERCHANT_SHOW", function() Merchant.open = true end)
+        addon.Events:subscribe("merchant", "MERCHANT_CLOSED", function()
+            Merchant.open = false
+            last = nil
+        end)
+        addon.Events:subscribe("merchant", "UI_ERROR_MESSAGE", onError)
     end,
 })
+
+return Merchant

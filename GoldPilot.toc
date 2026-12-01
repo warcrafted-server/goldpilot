@@ -50,6 +50,7 @@ State/Trail.lua
 State/Vendor.lua
 State/Scanner.lua
 State/ScanPrices.lua
+Engine/Deals.lua
 State/AuctionHouse.lua
 UI/Theme.lua
 UI/Widgets.lua
