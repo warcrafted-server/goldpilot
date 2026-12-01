@@ -11,6 +11,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Vigilancia continua de la subasta con la pestaña abierta: lo que baja del precio de vendedor se comprueba al momento y lo vendido se retira.
 - Pestaña GoldPilot en la subasta: gangas bajo el precio de vendedor y compra a un clic con seguro de precio (cancela si el servidor pide más), avisos y barra de progreso del escaneo.
 - Pestaña GP Ganancias (en la subasta y en la ventana de GoldPilot): invertido, vendido al vendedor, ganancia, rendimiento y pérdidas, de hoy, esta semana, este mes, 7 y 30 días, y por semanas y meses de los últimos 13 meses.
+- Si AHBot está instalado, GoldPilot importa una vez su lista de la compra, su registro de ganancias y su lista negra, y avisa de que conviene desactivarlo.
 
 ### Cambiado
 - Un único acceso a la subasta (el de AHBot): el escaneo completo cuenta el límite de 15 min desde la petición, no lanza otras consultas en su primer minuto y aprovecha el de otros addons; los precios del tooltip, las bolsas y Mis subastas se piden por la misma cola, después de lo urgente.

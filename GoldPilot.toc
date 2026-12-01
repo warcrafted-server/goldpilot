@@ -55,6 +55,7 @@ Engine/Shopping.lua
 Engine/Profit.lua
 State/Sweep.lua
 State/AuctionHouse.lua
+Core/ImportAHBot.lua
 UI/Theme.lua
 UI/Widgets.lua
 UI/AuctionTabs.lua

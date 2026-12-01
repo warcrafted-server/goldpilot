@@ -542,4 +542,6 @@ addon.LocaleRegister("esES", {
     ALERT_TITLE_MANY = "GoldPilot: %d gangas nuevas (clic para verlas)",
     ALERT_DEAL = "Ganga: %s a %s (el vendedor paga %s, ganas %s).",
     ALERT_SHOPPING = "Lista de la compra: %s a %s (tu máximo %s, quieres %d).",
+    IMPORT_AHBOT_DONE = "Datos de AHBot importados: %d objeto(s) de la lista de la compra, %d día(s) de ganancias y %d objeto(s) de la lista negra. Ya puedes desactivar AHBot.",
+    IMPORT_AHBOT_CONFLICT = "AHBot y GoldPilot están activos a la vez: los dos consultan la subasta y se pisan. Desactiva AHBot en la lista de addons.",
 })

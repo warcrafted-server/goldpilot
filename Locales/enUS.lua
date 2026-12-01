@@ -542,4 +542,6 @@ addon.LocaleRegister("enUS", {
     ALERT_TITLE_MANY = "GoldPilot: %d new deals (click to see them)",
     ALERT_DEAL = "Deal: %s at %s (vendor pays %s, gain %s).",
     ALERT_SHOPPING = "Shopping list: %s at %s (your max %s, want %d).",
+    IMPORT_AHBOT_DONE = "AHBot data imported: %d shopping list item(s), %d profit day(s) and %d blacklisted item(s). You can now disable AHBot.",
+    IMPORT_AHBOT_CONFLICT = "AHBot and GoldPilot are both active: they both query the auction house and overwrite each other. Disable AHBot in the addon list.",
 })
