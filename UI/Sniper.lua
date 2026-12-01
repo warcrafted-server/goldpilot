@@ -58,6 +58,11 @@ local function finishBuy(message)
     if message then addon.Log:info(message) end
 end
 
+-- Compra cancelada, fallida o agotada: el registro de ganancias lo cuenta en el informe.
+local function noteFailed()
+    if addon.Profit and addon.Profit.failed then addon.Profit.failed() end
+end
+
 local function cancelPurchase()
     Sniper.cancelling = true
     addon.Compat.call("C_AuctionHouse.CancelCommoditiesPurchase")
@@ -74,6 +79,7 @@ local function armTimeout(seconds)
             -- Una compra de equipo (PlaceBid) no tiene nada que cancelar.
             if not buying.auctionID then cancelPurchase() end
             addon.Scanner:watch({ buying.itemID }, true)
+            noteFailed()
             finishBuy(L.BUY_TIMEOUT)
         end
     end, Sniper.owner .. "-buy")
@@ -105,7 +111,7 @@ local function startCommodity(deal, single)
     Sniper.starting = true
     local started = addon.Compat.call("C_AuctionHouse.StartCommoditiesPurchase", deal.itemID, qty)
     Sniper.starting = false
-    if not started then finishBuy(L.BUY_FAILED); return end
+    if not started then noteFailed(); finishBuy(L.BUY_FAILED); return end
     addon.Log:info(string.format(L.BUY_STARTED, qty, deal.name, money(expected)))
     armTimeout(BUY_TIMEOUT)
     Sniper.dirty = true
@@ -153,7 +159,7 @@ local function placeBid(deal, auction)
         name = deal.name, stage = "bid", kind = deal.kind, auctionID = auction.auctionID, deal = deal,
     }
     local sent = addon.Compat.call("C_AuctionHouse.PlaceBid", auction.auctionID, auction.amount)
-    if not sent then finishBuy(L.BUY_FAILED); return end
+    if not sent then noteFailed(); finishBuy(L.BUY_FAILED); return end
     addon.Log:info(string.format(L.BUY_STARTED, auction.qty, deal.name, money(cost)))
     armTimeout(BUY_TIMEOUT)
     Sniper.dirty = true
@@ -192,6 +198,7 @@ local function onPrice(_, totalPrice)
     if not total or total > buying.maxTotal then
         cancelPurchase()
         addon.Scanner:watch({ buying.itemID }, true)
+        noteFailed()
         finishBuy(string.format(L.BUY_PRICE_CHANGED, money(buying.expected), total and money(total) or "?"))
         return
     end
@@ -212,6 +219,7 @@ local function directItemFailed(message)
     local buying = Sniper.buying
     buy().noDirectItem = true
     addon.Scanner:watch({ buying.itemID }, true)
+    noteFailed()
     finishBuy(message)
 end
 
@@ -278,6 +286,7 @@ local function onFailed(message)
     local buying = Sniper.buying
     if not buying then return end
     addon.Scanner:watch({ buying.itemID }, true)
+    noteFailed()
     finishBuy(message)
 end
 
@@ -287,12 +296,12 @@ local function installHooks()
     Sniper.hooked = true
     if C_AuctionHouse.StartCommoditiesPurchase then
         hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function()
-            if not Sniper.starting and Sniper.buying then finishBuy(L.BUY_INTERRUPTED) end
+            if not Sniper.starting and Sniper.buying then noteFailed(); finishBuy(L.BUY_INTERRUPTED) end
         end)
     end
     if C_AuctionHouse.CancelCommoditiesPurchase then
         hooksecurefunc(C_AuctionHouse, "CancelCommoditiesPurchase", function()
-            if not Sniper.cancelling and Sniper.buying then finishBuy(L.BUY_INTERRUPTED) end
+            if not Sniper.cancelling and Sniper.buying then noteFailed(); finishBuy(L.BUY_INTERRUPTED) end
         end)
     end
 end
@@ -704,7 +713,7 @@ addon.Modules:register("sniper", { onEnable = function()
         Sniper.dirty = true
     end)
     addon.Events:subscribe("sniper", "GOLDPILOT_AH_CLOSED", function()
-        if Sniper.buying then cancelPurchase(); finishBuy(nil) end
+        if Sniper.buying then noteFailed(); cancelPurchase(); finishBuy(nil) end
         if Sniper.frame and Sniper.mode == "panel" then Sniper.frame:Hide() end
     end)
     local function queueAlert()

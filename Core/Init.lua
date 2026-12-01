@@ -93,6 +93,18 @@ local function command(input)
             addon.Theme.money(summary.net), summary.purchases, addon.Theme.money(summary.spent),
             summary.returns, balance))
         return
+    elseif subcommand == "ganancias" or subcommand == "profit" then
+        local auction = _G.AuctionHouseFrame
+        if addon.ProfitUI and auction and auction:IsShown() and addon.ProfitUI:attach()
+            and addon.ProfitUI.tab then
+            addon.Tabs.select(addon.ProfitUI.DISPLAY_MODE)
+            return
+        end
+        if addon.Main then
+            addon.Main:show()
+            if addon.Main.selectTab then addon.Main.selectTab("profit") end
+        end
+        return
     end
     if subcommand == "diag" then
         local action = string.match(input or "", "^%s*%S+%s*(%S*)")

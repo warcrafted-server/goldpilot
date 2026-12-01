@@ -97,6 +97,10 @@ local function confirmSale(pending)
         addon.Ledger.vendorSale(GoldPilotDB, character(), timestamp(), pending.itemID,
             pending.name, sold, pending.price)
     end
+    -- En el registro de ganancias solo cuentan las unidades compradas con GoldPilot.
+    if addon.Profit and addon.Profit.inStock(pending.itemID) then
+        addon.Profit.sold(pending.itemID, sold)
+    end
     markVendorOK(pending.itemID)
 end
 
@@ -140,6 +144,18 @@ local function isRefusal(message)
     return false
 end
 
+-- Resumen de la visita al mercader en el chat, y a cero para la siguiente.
+local function flushVisit()
+    addon.Timer.cancelAll("merchant-visit")
+    local profit = addon.Profit
+    if not profit then return end
+    if profit.visit.sold > 0 then
+        addon.Log:info(string.format(addon.L.PROFIT_VISIT, profit.visit.sold,
+            profit.money(profit.visit.profit), profit.money(profit.summary(1).profit)))
+    end
+    profit.resetVisit()
+end
+
 -- UI_ERROR_MESSAGE trae (tipo, mensaje) en los clientes modernos y (mensaje) en los antiguos.
 local function onError(...)
     if not Merchant.open or not last or clock() - last.t > WINDOW then return end
@@ -156,6 +172,8 @@ local function onError(...)
         if pendings[i].itemID == itemID then table.remove(pendings, i) end
     end
     if not addon.Vendor.markUnsellable(itemID) then return end
+    -- El mercader no lo compra: si se compró con GoldPilot, su coste es una pérdida.
+    if addon.Profit then addon.Profit.lost(itemID) end
     addon.Log:info(string.format(addon.L.UNSELLABLE_MARKED, addon.Vendor.meta(itemID).name))
     if addon.Deals then addon.Deals.evaluate(itemID) end
 end
@@ -172,10 +190,15 @@ addon.Modules:register("merchant", {
         if not buybackHooked and type(hooksecurefunc) == "function" and addon.Compat.has("BuybackItem") then
             buybackHooked = pcall(hooksecurefunc, "BuybackItem", boughtBack)
         end
-        addon.Events:subscribe("merchant", "MERCHANT_SHOW", function() Merchant.open = true end)
+        addon.Events:subscribe("merchant", "MERCHANT_SHOW", function()
+            Merchant.open = true
+            flushVisit() -- el resumen de la visita anterior, si aún no había salido
+        end)
         addon.Events:subscribe("merchant", "MERCHANT_CLOSED", function()
             Merchant.open = false
             last = nil
+            -- Las ventas de justo antes de cerrar se confirman al segundo: el resumen, después.
+            addon.Timer.after(SALE_DELAY + 0.5, flushVisit, "merchant-visit")
         end)
         addon.Events:subscribe("merchant", "UI_ERROR_MESSAGE", onError)
     end,
