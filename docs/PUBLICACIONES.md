@@ -62,6 +62,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.40.0 | ed46771 | Gangas: ofertas al vendedor con los datos del programa y precio de vendedor guardado (requiere el programa local) | no | no |
 | 0.41.0 | 6c4222e | Comercio: Libro y Comercio en una sola pestaña | no | no |
 | 0.42.0 | 8dc80a0 | Fusión de AHBot: un único acceso a la subasta, compra a un clic para vender al vendedor, lista de la compra e informe de ganancias | no | no |
+| 0.42.1 | dd81106 | Correcciones de la 0.42.0: pestañas, logo, equipo con variantes y error al publicar | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
