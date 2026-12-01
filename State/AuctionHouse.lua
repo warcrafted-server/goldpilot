@@ -224,8 +224,20 @@ local function onItemResults(key)
     elseif itemID then observeOther(itemID, type(key) == "table" and key or nil, false) end
 end
 
+local function scanning()
+    local scanner = addon.Scanner
+    return scanner and (scanner.inProgress or scanner.processing) or false
+end
+
 function AuctionHouse:_pump()
-    if self.scanning then return end
+    -- El escaneo completo trae todos los precios: la cola espera a que acabe y lo visto sale de ella.
+    if scanning() then
+        if not retryScheduled then
+            retryScheduled = true
+            addon.Timer.after(1, function() retryScheduled = false; AuctionHouse:_pump() end, "ah-pump")
+        end
+        return
+    end
     if current or #queue == 0 then
         if not current and #queue == 0 and sessionActive then
             addon.Log:info(string.format(addon.L.AH_DONE, done))
@@ -233,7 +245,7 @@ function AuctionHouse:_pump()
         end
         return
     end
-    if busy() or (addon.LiveCheck and addon.LiveCheck:due()) then
+    if busy() or (addon.Scanner and addon.Scanner:liveDue()) then
         if not retryScheduled then
             retryScheduled = true
             addon.Timer.after(1, function() retryScheduled = false; AuctionHouse:_pump() end, "ah-pump")
@@ -269,12 +281,25 @@ function AuctionHouse:_pump()
             return
         end
     end
-    local sendOk = addon.Compat.call("C_AuctionHouse.SendSearchQuery", key, {}, false)
-    if not sendOk then finishCurrent("senderror"); return end
+    -- La búsqueda la hace el Scanner (único acceso a la subasta); si ahora no puede, se reintenta.
+    local sent = addon.Scanner:search(itemID, key)
+    if sent == false then finishCurrent("senderror"); return end
+    if not sent then
+        table.insert(queue, 1, itemID)
+        current = nil
+        if not retryScheduled then
+            retryScheduled = true
+            addon.Timer.after(1, function() retryScheduled = false; AuctionHouse:_pump() end, "ah-pump")
+        end
+        return
+    end
     generation = generation + 1
     local ticket = generation
     addon.Compat.call("C_Timer.After", 8, function()
-        if current == itemID and generation == ticket then finishCurrent("timeout") end
+        if current == itemID and generation == ticket then
+            addon.Scanner:release(itemID)
+            finishCurrent("timeout")
+        end
     end)
 end
 
@@ -393,13 +418,11 @@ local function opened()
     local _, cut = addon.Compat.call("C_AuctionHouse.GetAuctionHouseCut")
     GoldPilotDB.houses[key] = { lastSeen = now(), cut = tonumber(cut) }
     buildQueue()
-    if addon.FullScan then addon.FullScan:maybeStart() end
     AuctionHouse:_pump()
 end
 
 local function closed()
     isOpen = false
-    AuctionHouse.scanning = false
     queue, current, done, finished = {}, nil, 0, 0
     sessionActive = false
     generation = generation + 1

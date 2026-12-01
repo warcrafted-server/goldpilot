@@ -181,8 +181,8 @@ return {
         addon.Modules:enableAll()
         mock.fire("AUCTION_HOUSE_SHOW")
         assert(addon.AuctionHouse:status().current == 25)
-        local timeout = mock.timers[1]
-        timeout()
+        -- Vencen a la vez la espera de la cola y la del Scanner (las dos de 8 s).
+        mock.flushTimers()
         assert(GoldPilotDB.ahLast.result[25] == "timeout")
         assert(addon.AuctionHouse:status().current == 35)
         mock.fire("AUCTION_HOUSE_CLOSED")
@@ -232,13 +232,13 @@ return {
         end
         addon.Modules:enableAll()
         mock.fire("AUCTION_HOUSE_SHOW")
-        assert(replicated == 1 and addon.AuctionHouse.scanning and addon.AuctionHouse:status().current == nil)
+        assert(replicated == 1 and addon.Scanner.inProgress and addon.AuctionHouse:status().current == nil)
         mock.fire("REPLICATE_ITEM_LIST_UPDATE")
         mock.fire("REPLICATE_ITEM_LIST_UPDATE")
         mock.fire("REPLICATE_ITEM_LIST_UPDATE")
         for _ = 1, 5 do mock.flushTimers() end
         assert(readCalls == #ads)
-        assert(not addon.FullScan.inProgress and not addon.AuctionHouse.scanning)
+        assert(not addon.Scanner.inProgress and not addon.Scanner.processing)
         assert(addon.Prices.get(GoldPilotDB, "Horde", 25).p50 == 100)
         assert(addon.Prices.get(GoldPilotDB, "Horde", 35).min == 500)
         assert(addon.Prices.get(GoldPilotDB, "Horde", 36) == nil)
@@ -247,7 +247,7 @@ return {
         mock.fire("AUCTION_HOUSE_CLOSED")
         mock.fire("AUCTION_HOUSE_SHOW")
         assert(replicated == 1)
-        local started, reason = addon.FullScan:start(true)
+        local started, reason = addon.Scanner:start(true)
         assert(not started and reason == "cooldown")
     end,
     ["escaneo completo vacío vuelve a la cola por objetos"] = function(addon, mock)
@@ -258,7 +258,8 @@ return {
         addon.Modules:enableAll()
         mock.fire("AUCTION_HOUSE_SHOW")
         mock.fire("REPLICATE_ITEM_LIST_UPDATE")
-        assert(not addon.AuctionHouse.scanning and addon.AuctionHouse:status().current == 25)
+        mock.flushTimers()
+        assert(not addon.Scanner.inProgress and addon.AuctionHouse:status().current == 25)
     end,
     ["escaneo completo registra variantes y no asigna su precio a la clave numérica"] = function(addon, mock)
         setup()
@@ -493,12 +494,12 @@ return {
         addon.Modules:enableAll()
         mock.fire("AUCTION_HOUSE_SHOW")
         mock.fire("REPLICATE_ITEM_LIST_UPDATE")
-        assert(not addon.FullScan.inProgress and not addon.AuctionHouse.scanning)
+        assert(not addon.Scanner.inProgress and not addon.Scanner.processing)
         assert(addon.Prices.get(GoldPilotDB, "Horde", 35).min == 7)
-        assert(addon.Prices.get(GoldPilotDB, "Horde", "25:1") == nil and addon.FullScan.flush)
+        assert(addon.Prices.get(GoldPilotDB, "Horde", "25:1") == nil)
         mock.fire("AUCTION_HOUSE_CLOSED")
         for _ = 1, 4 do mock.flushTimers() end
         assert(addon.Prices.get(GoldPilotDB, "Horde", "25:1").min == 100)
-        assert(not addon.FullScan.flush and GoldPilotDB.scan.noLink == 1 and GoldPilotDB.scan.late)
+        assert(GoldPilotDB.scan.noLink == 1 and GoldPilotDB.scan.late)
     end,
 }

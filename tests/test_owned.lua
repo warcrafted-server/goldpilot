@@ -25,11 +25,10 @@ return {
     end,
     ["owned UI queries, shows rows, confirms cancellation and hides"] = function(addon, mock)
         local oldAuction, oldApi = _G.AuctionHouseFrame, C_AuctionHouse
-        local oldGet, oldWatch = addon.LiveCheck.get, addon.LiveCheck.watch
-        local oldEnqueue, oldDealsActive = addon.AuctionHouse.enqueue, addon.DealsUI.active
+        local oldGet, oldWatch = addon.Scanner.liveFor, addon.Scanner.watch
+        local oldEnqueue = addon.AuctionHouse.enqueue
         local auction, auctionsFrame = CreateFrame("Frame"), CreateFrame("Frame")
         auctionsFrame:Show(); auction.AuctionsFrame = auctionsFrame; _G.AuctionHouseFrame = auction
-        addon.DealsUI.active = false
         local canceled, queried, enqueued, watched = nil, 0, 0, nil
         local live = {
             [102] = { t = 199999, min = 50, variants = { ["102:1234"] = { min = 120 } } },
@@ -47,8 +46,8 @@ return {
             GetCancelCost = function() return 5 end,
             CancelAuction = function(id) canceled = id end,
         }
-        addon.LiveCheck.get = function(id) return live[id] end
-        addon.LiveCheck.watch = function(ids) watched = ids end
+        addon.Scanner.liveFor = function(id) return live[id] end
+        addon.Scanner.watch = function(_, ids) watched = ids end
         addon.Valuation.value = function() return {} end
         addon.AuctionHouse.enqueue = function() enqueued = enqueued + 1 end
         addon.Modules:enableAll()
@@ -94,21 +93,13 @@ return {
         auctionsFrame:Hide(); mock.flushTimers()
         assert(not addon.MyAuctions.frame:IsShown())
         assert(#watched == 0, "al ocultarse deja de comprobar")
-        addon.Timer.cancelAll(addon.DealsUI.owner)
-        addon.DealsUI.active = true
-        auctionsFrame:Show()
-        addon.MyAuctions:start(); mock.flushTimers()
-        assert(#watched == 3)
-        auctionsFrame:Hide(); mock.flushTimers()
-        assert(not addon.MyAuctions.frame:IsShown() and #watched == 3, "con Gangas activo no retira sus comprobaciones")
-        addon.DealsUI.active = false
         addon.Settings.set("myAuctions", false)
         auctionsFrame:Show()
         addon.MyAuctions:start(); mock.flushTimers()
         assert(not addon.MyAuctions.frame:IsShown())
         _G.AuctionHouseFrame, C_AuctionHouse = oldAuction, oldApi
-        addon.LiveCheck.get, addon.LiveCheck.watch = oldGet, oldWatch
-        addon.AuctionHouse.enqueue, addon.DealsUI.active = oldEnqueue, oldDealsActive
+        addon.Scanner.liveFor, addon.Scanner.watch = oldGet, oldWatch
+        addon.AuctionHouse.enqueue = oldEnqueue
     end,
     ["owned UI tolerates absent auction frame"] = function(addon, mock)
         local old = _G.AuctionHouseFrame; _G.AuctionHouseFrame = nil

@@ -7,6 +7,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Añadido
 - Ajustes con deslizador y valor exacto, y página Subasta en la pestaña Ajustes.
 
+### Cambiado
+- Un único acceso a la subasta (el de AHBot): el escaneo completo cuenta el límite de 15 min desde la petición, no lanza otras consultas en su primer minuto y aprovecha el de otros addons; los precios del tooltip, las bolsas y Mis subastas se piden por la misma cola, después de lo urgente.
+
+### Eliminado
+- Panel de Gangas junto a la pestaña Comprar, gangas de reventa bajo la mediana, tope por rotación y «Mi lista» antigua (las sustituyen las pestañas de compra portadas de AHBot).
+
 ## [0.41.0] - 2026-11-30
 
 ### Cambiado

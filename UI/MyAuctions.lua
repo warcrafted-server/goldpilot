@@ -17,8 +17,7 @@ local function shown(object) return object and call(object, "IsShown") == true e
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
 -- Gangas y Mis subastas comparten el comprobador en vivo: ocultar una no debe retirar los ids de la otra.
 local function clearLive()
-    if addon.DealsUI and addon.DealsUI.active then return end
-    addon.LiveCheck.watch({})
+    addon.Scanner:watch({})
 end
 local function api(path, ...)
     local ok, a, b = addon.Compat.call(path, ...)
@@ -126,13 +125,13 @@ local function render()
     for _, entry in ipairs(auctions) do
         if tonumber(entry.status) ~= 1 and #ids < 25 then ids[#ids + 1] = entry.itemID end
     end
-    addon.LiveCheck.watch(ids)
+    addon.Scanner:watch(ids)
     local rows, summary = addon.Owned.review(auctions, function(key, auction)
         local db = GoldPilotDB or {}
         local houseKey = addon.AuctionHouse:houseKey()
         local value = addon.Valuation.value(db, houseKey, key, time())
         local data = { ref = value.ref and value.ref.price, vendor = value.vendor and value.vendor.price }
-        local live = addon.LiveCheck.get(auction.itemID, time())
+        local live = addon.Scanner.liveFor(auction.itemID, time())
         -- Una consulta sin respuesta deja fecha pero ni precio ni «sin anuncios»: no cuenta como comprobada.
         if not live or not (live.min or live.gone) then data.checking = true; return data end
         data.live, data.t = true, live.t

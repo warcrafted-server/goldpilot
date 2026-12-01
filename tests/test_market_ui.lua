@@ -72,42 +72,4 @@ return {
             addon.Main:hide()
         end)
     end,
-    ["Gangas muestra la antigüedad y recarga cuando hay datos de mercado"] = function(addon, mock)
-        local old = { auction = _G.AuctionHouseFrame, api = C_AuctionHouse, db = GoldPilotDB,
-            charDB = GoldPilotCharDB, market = _G.GoldPilotMarket, faction = _G.UnitFactionGroup,
-            money = _G.GetMoney }
-        local ok, err = pcall(function()
-            local auction, browse = CreateFrame("Frame"), CreateFrame("Frame")
-            browse:Show(); auction.BrowseResultsFrame = browse
-            _G.AuctionHouseFrame = auction
-            _G.UnitFactionGroup = function() return "Alliance" end
-            _G.GetMoney = function() return 100000 end
-            C_AuctionHouse = { MakeItemKey = function(id) return { itemID = id } end,
-                GetItemKeyInfo = function(key) return { itemName = "Item " .. key.itemID, isCommodity = true } end,
-                SendSearchQuery = function() end, GetNumCommoditySearchResults = function() return 0 end }
-            local house, now = addon.AuctionHouse.houseKey(), time()
-            GoldPilotDB = { settings = { appPrices = true, deals = true }, prices = { [house] = {} } }
-            GoldPilotCharDB = {}
-            _G.GoldPilotMarket = { format = 1, houses = { [house] = { t = now - 60, items = {} } } }
-            addon.Modules:enableAll(); addon.Events:send("GOLDPILOT_SCAN_PROGRESS", nil)
-            mock.fire("AUCTION_HOUSE_SHOW"); mock.flushTimers()
-            local panel = addon.DealsUI.frame
-            assert(panel and panel:GetWidth() == 466)
-            assert(not panel.marketReload.hidden and not panel.marketAge.hidden)
-            assert(panel.marketAge:GetText() == string.format(addon.L.DEALS_MARKET_AGE, addon.Theme.age(60)))
-            assert(panel.marketReload.point[5] == -(panel.contentTop + 18))
-            GoldPilotCharDB.dealsView = "list"; addon.DealsUI:refresh()
-            assert(not panel.marketReload.hidden and not panel.marketAge.hidden)
-            local reloads = 0
-            withGlobals({ C_UI = { Reload = function() reloads = reloads + 1 end } }, { "C_UI" }, function()
-                panel.marketReload.scripts.OnClick()
-                assert(reloads == 1)
-            end)
-            addon.Settings.set("appPrices", false)
-            assert(panel.marketReload.hidden and panel.marketAge.hidden)
-        end)
-        _G.AuctionHouseFrame, C_AuctionHouse, GoldPilotDB, GoldPilotCharDB, _G.GoldPilotMarket,
-            _G.UnitFactionGroup, _G.GetMoney = old.auction, old.api, old.db, old.charDB, old.market, old.faction, old.money
-        if not ok then error(err) end
-    end,
 }

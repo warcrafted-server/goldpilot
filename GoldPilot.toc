@@ -23,7 +23,6 @@ Core/Settings.lua
 Core/Init.lua
 Store/Prices.lua
 Store/Market.lua
-Store/Shopping.lua
 Store/Ledger.lua
 Store/Sessions.lua
 Store/Nodes.lua
@@ -32,7 +31,6 @@ Store/Trail.lua
 Engine/Valuation.lua
 Engine/Sell.lua
 Engine/Owned.lua
-Engine/Deals.lua
 Engine/Trading.lua
 Engine/Advisor.lua
 Engine/Inventory.lua
@@ -49,16 +47,14 @@ State/Professions.lua
 State/RoutePlan.lua
 State/RouteFollow.lua
 State/Trail.lua
+State/Vendor.lua
+State/Scanner.lua
+State/ScanPrices.lua
 State/AuctionHouse.lua
-State/LiveCheck.lua
-State/FullScan.lua
 UI/Theme.lua
 UI/Widgets.lua
-UI/ScanBar.lua
 UI/SellAssist.lua
 UI/MyAuctions.lua
-UI/Deals.lua
-UI/ShoppingView.lua
 UI/Main.lua
 UI/Inventory.lua
 UI/Now.lua

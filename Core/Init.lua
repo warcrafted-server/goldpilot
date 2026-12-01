@@ -107,7 +107,7 @@ local function command(input)
         return
     end
     if subcommand == "scan" or subcommand == "escanear" then
-        if addon.FullScan then addon.FullScan:command() else addon.Log:info(addon.L.SCAN_UNSUPPORTED) end
+        if addon.Scanner then addon.Scanner:command() else addon.Log:info(addon.L.SCAN_UNSUPPORTED) end
         return
     end
     if subcommand == "watch" or subcommand == "seguir" then

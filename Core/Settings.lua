@@ -156,28 +156,6 @@ Settings.define{
 }
 
 Settings.define{
-    key = "deals", type = "toggle", default = true, section = "general", label = "SETTING_DEALS", order = 5,
-    apply = function(value)
-        if not value and addon.DealsUI then addon.DealsUI:hide() end
-        if value and addon.DealsUI then addon.DealsUI:start() end
-    end,
-}
-
-Settings.define{
-    key = "dealsSmall", type = "toggle", default = false, section = "general", label = "SETTING_DEALS_SMALL", order = 6,
-    apply = function()
-        if addon.DealsUI and addon.DealsUI.refresh then addon.DealsUI:refresh() end
-    end,
-}
-
-Settings.define{
-    key = "dealsAffordable", type = "toggle", default = true, section = "general", label = "SETTING_DEALS_AFFORDABLE", order = 7,
-    apply = function()
-        if addon.DealsUI and addon.DealsUI.refresh then addon.DealsUI:refresh() end
-    end,
-}
-
-Settings.define{
     key = "hud", type = "toggle", default = true, section = "gathering", label = "SETTING_HUD", order = 2,
     apply = function(value)
         if addon.SessionHUD and addon.SessionHUD.setEnabled then addon.SessionHUD:setEnabled(value) end
