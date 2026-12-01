@@ -12,8 +12,8 @@ local isOpen = false
 local purchasing = false
 local purchaseHooked = false
 
-local function busy()
-    if purchasing then return true end
+-- Una ficha de compra o venta de Blizzard está abierta.
+local function blizzardFrameShown()
     local frame = _G and _G.AuctionHouseFrame
     if not frame then return false end
     for _, name in ipairs({ "CommoditiesBuyFrame", "ItemBuyFrame", "CommoditiesSellFrame", "ItemSellFrame" }) do
@@ -24,6 +24,10 @@ local function busy()
         end
     end
     return false
+end
+
+local function busy()
+    return purchasing or blizzardFrameShown()
 end
 
 local function clearPurchase()
@@ -48,6 +52,7 @@ end
 AuctionHouse.houseKey = houseKey
 function AuctionHouse:isOpen() return isOpen end
 function AuctionHouse:busy() return busy() end
+function AuctionHouse:blizzardFrameShown() return blizzardFrameShown() end
 
 local function validItem(itemID)
     itemID = addon.ItemKey.itemID(itemID)

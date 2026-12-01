@@ -83,6 +83,16 @@ return {
         mock.flushTimers()
         assert(#browsed == 1, "con la clave real, sin anuncios es que se ha vendido")
     end,
+    ["scanner refresca tras una compra cancelada sin esperar a la cola de fondo"] = function(addon, mock)
+        local sent = setup(addon)
+        C_AuctionHouse.StartCommoditiesPurchase = function() return true end
+        addon.Modules:enableAll()
+        mock.fire("AUCTION_HOUSE_SHOW")
+        C_AuctionHouse.StartCommoditiesPurchase(60, 1)
+        assert(addon.AuctionHouse:busy(), "la cola de fondo espera a la compra")
+        addon.Scanner:watch({ 60 }, true)
+        assert(sent[#sent] == 60, "la comprobación tras cancelar no espera")
+    end,
     ["scanner no busca con la ficha de venta de Blizzard abierta"] = function(addon, mock)
         local sent = setup(addon)
         local sell = CreateFrame("Frame")

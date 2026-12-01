@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.42.2] - 2026-12-01
+
+### Corregido
+- Tras una compra cancelada por el seguro de precio, la fila se vuelve a comprobar al momento; con la 0.42.1 esperaba hasta un minuto y seguía mostrando el precio viejo.
+
 ## [0.42.1] - 2026-12-01
 
 ### Corregido

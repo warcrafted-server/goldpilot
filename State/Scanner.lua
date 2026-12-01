@@ -272,7 +272,7 @@ local SORTS = { { sortOrder = PRICE_ORDER, reverseSort = false } }
 -- las mismas respuestas y la de otro objeto les rompe (itemKeyInfo nil al publicar).
 local function blizzardBusy()
     local house = addon.AuctionHouse
-    return house ~= nil and type(house.busy) == "function" and house:busy() == true
+    return house ~= nil and type(house.blizzardFrameShown) == "function" and house:blizzardFrameShown() == true
 end
 
 local function later(delay)
