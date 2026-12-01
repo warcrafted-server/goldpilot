@@ -63,6 +63,9 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.41.0 | 6c4222e | Comercio: Libro y Comercio en una sola pestaña | no | no |
 | 0.42.0 | 8dc80a0 | Fusión de AHBot: un único acceso a la subasta, compra a un clic para vender al vendedor, lista de la compra e informe de ganancias | no | no |
 | 0.42.1 | dd81106 | Correcciones de la 0.42.0: pestañas, logo, equipo con variantes y error al publicar | no | no |
+| 0.42.2 | 0d360cc | La comprobación tras una compra cancelada no espera a la cola de fondo | no | no |
+| 0.43.0 | c34fdb1 | Ventana de la subasta movible | no | no |
+| 0.43.1 | 62de5bd | La ganga se retira al cancelar por el seguro de precio | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
