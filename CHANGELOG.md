@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.43.1] - 2026-12-01
+
+### Corregido
+- Si el seguro de precio cancela una compra, la ganga se retira al momento (lo que había a ese precio ya no existe) y vuelve solo si la comprobación en vivo la encuentra; antes se podía volver a pulsar y fallar otra vez.
+
 ## [0.43.0] - 2026-12-01
 
 ### Añadido

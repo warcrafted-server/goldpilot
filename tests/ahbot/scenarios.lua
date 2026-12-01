@@ -317,7 +317,10 @@ local cancels0 = countCalls("Cancel")
 A.Sniper:buy(shop, false)
 fire("COMMODITY_PRICE_UPDATED", 7, 35)
 check("lista: el servidor pide más de lo mostrado, cancela", countCalls("Cancel") == cancels0 + 1 and A.Sniper.buying == nil)
--- Aviso con la oferta de la lista
+check("lista: lo que estaba al precio mostrado se retira al cancelar", A.Scanner.house().byItem[2770] == nil)
+-- Aviso con la oferta de la lista (de nuevo en la subasta)
+A.Scanner.house().byItem[2770] = { 6, 10 }
+A.Deals.evaluate(2770)
 local before2 = #CHAT
 A.Sniper.alerted = {}
 fire("GOLDPILOT_SHOPPING_CHANGED", 2770, true)

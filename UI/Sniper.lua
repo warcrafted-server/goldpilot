@@ -190,6 +190,20 @@ function Sniper:buy(deal, single)
     end
 end
 
+-- El servidor pide más de lo mostrado: lo que estaba a ese precio ya no existe. Se retira al
+-- momento para que la fila desaparezca o se corrija sin esperar a la comprobación en vivo.
+local function dropShown(buying)
+    local unit = math.floor((buying.expected or 0) / math.max(1, buying.qty or 1))
+    local list = addon.Scanner.house().byItem[buying.itemID]
+    if not list or unit <= 0 then return end
+    local kept = {}
+    for i = 1, #list - 1, 2 do
+        if list[i] > unit then kept[#kept + 1] = list[i]; kept[#kept + 1] = list[i + 1] end
+    end
+    addon.Scanner.house().byItem[buying.itemID] = #kept > 0 and kept or nil
+    addon.Deals.evaluate(buying.itemID)
+end
+
 local function onPrice(_, totalPrice)
     local buying = Sniper.buying
     if not buying or buying.stage ~= "price" then return end
@@ -197,6 +211,7 @@ local function onPrice(_, totalPrice)
     -- El seguro: nunca más del tope (lo mostrado, y el vendedor o el máximo de la lista).
     if not total or total > buying.maxTotal then
         cancelPurchase()
+        if total then dropShown(buying) end
         addon.Scanner:watch({ buying.itemID }, true)
         noteFailed()
         finishBuy(string.format(L.BUY_PRICE_CHANGED, money(buying.expected), total and money(total) or "?"))

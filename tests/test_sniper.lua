@@ -145,6 +145,7 @@ return {
         mock.fire("COMMODITY_PRICE_UPDATED", 12, 900)
         assert(countCalls(mock, "Cancel") == 1 and countCalls(mock, "Confirm") == 0 and addon.Sniper.buying == nil,
             "precio mayor que lo mostrado: cancela")
+        assert(find(addon.Deals.list(), 2589) == nil, "lo que estaba a ese precio ya no existe: la fila se retira")
 
         addon.Sniper:buy(deal, false)
         mock.fire("COMMODITY_PRICE_UPDATED", 11, 800)
