@@ -346,7 +346,9 @@ function ProfitUI:buildPage(page)
     if combat() then return false end
     if not self.mainFrame or self.mainFrame:GetParent() ~= page then
         self.mainFrame = buildContent(page)
-        self.mainFrame:SetAllPoints(page)
+        -- Por debajo del logo de la ventana, que tapa la esquina superior izquierda.
+        self.mainFrame:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -36)
+        self.mainFrame:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 8)
     end
     self.mainFrame:Show()
     self.mainFrame.dirty = true

@@ -204,7 +204,7 @@ local function buildSettingsPageButtons(page)
         { name = "general", label = addon.L.SETTING_GENERAL },
         { name = "auction", label = addon.L.SETTING_AUCTION },
     }
-    local offset = 14
+    local offset = 76 -- a la derecha del logo de la ventana
     for _, entry in ipairs(buttons) do
         local button = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
         button:SetSize(96, 24)
@@ -254,7 +254,8 @@ local function buildWindow()
     end
     Main.tabsBar = addon.Widgets.tabs(frame, showTab)
     Main.pages = pages
-    Main.selectTab = showTab
+    -- Quien abre una página desde fuera (órdenes, botón Ajustes de la subasta) marca también su pestaña.
+    Main.selectTab = function(name) Main.tabsBar:select(name) end
 
     local function addPage(name, label, builder)
         local page = CreateFrame("Frame", nil, frame)

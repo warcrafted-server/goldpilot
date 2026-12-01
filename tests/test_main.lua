@@ -36,6 +36,25 @@ return {
         addon.Main:show()
         assert(frame.x == 120 and frame.y == -45 and not frame.hidden)
     end,
+    ["la pestaña Ganancias muestra su página y la orden la marca"] = function(addon, mock)
+        mock.combat = false
+        mock.fire("ADDON_LOADED", "GoldPilot")
+        mock.fire("PLAYER_LOGIN")
+        addon.Main:show()
+        local bar = addon.Main.tabsBar
+        local profitButton
+        for _, button in ipairs(bar.buttons) do if button.name == "profit" then profitButton = button end end
+        assert(profitButton, "falta la pestaña Ganancias")
+        bar:select("settings")
+        profitButton.scripts.OnClick(profitButton)
+        local pages = addon.Main.pages
+        assert(not pages.profit.hidden and pages.settings.hidden and pages.now.hidden)
+        assert(addon.ProfitUI.mainFrame and addon.ProfitUI.mainFrame:GetParent() == pages.profit)
+        bar:select("now")
+        SlashCmdList.GOLDPILOT("ganancias")
+        assert(bar.selected == "profit" and addon.Main.activeTab == "profit")
+        assert(not pages.profit.hidden and pages.now.hidden)
+    end,
     ["lista recicla filas y dibuja solo las visibles"] = function(addon)
         addon.Main:show()
         local rows = {}

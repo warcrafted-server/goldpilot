@@ -268,6 +268,13 @@ end
 local PRICE_ORDER = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
 local SORTS = { { sortOrder = PRICE_ORDER, reverseSort = false } }
 
+-- Con una ficha de compra o venta de Blizzard abierta no se busca nada: sus paneles escuchan
+-- las mismas respuestas y la de otro objeto les rompe (itemKeyInfo nil al publicar).
+local function blizzardBusy()
+    local house = addon.AuctionHouse
+    return house ~= nil and type(house.busy) == "function" and house:busy() == true
+end
+
 local function later(delay)
     addon.Timer.cancelAll(OWNER .. "-pump")
     addon.Timer.after(delay, function() Scanner:pump() end, OWNER .. "-pump")
@@ -328,7 +335,7 @@ local loads = {} -- itemID -> intentos de carga de datos antes de buscar
 
 -- Hay consultas en vivo pendientes: la cola de fondo de GoldPilot espera.
 function Scanner:liveDue()
-    return self.pending ~= nil or #self.wanted > 0 or #self.urgentList > 0
+    return self.pending ~= nil or self.finding ~= nil or #self.wanted > 0 or #self.urgentList > 0
 end
 
 -- Envía la búsqueda de un objeto y espera su respuesta como mucho 8 s.
@@ -376,8 +383,9 @@ function Scanner:release(itemID)
 end
 
 function Scanner:pump()
-    if self.pending or #self.wanted == 0 then return end
+    if self.pending or self.finding or #self.wanted == 0 then return end
     if not self.isOpen then return end
+    if blizzardBusy() then later(1); return end
     if self:scanDue() then later(1); return end
     local throttleOK, ready = addon.Compat.call("C_AuctionHouse.IsThrottledMessageSystemReady")
     if throttleOK and ready == false then later(1); return end
@@ -526,7 +534,8 @@ local function receive(itemID, isCommodity, itemKey)
     if not itemID then return end
     local house = Scanner.house()
     -- Respuestas tardías: vale cualquier objeto consultado en el último minuto.
-    local asked = Scanner.pending == itemID or now() - (Scanner.askedAt[itemID] or 0) <= 60
+    local ours = Scanner.pending == itemID
+    local asked = ours or now() - (Scanner.askedAt[itemID] or 0) <= 60
     if not asked then
         for _, value in ipairs(Scanner.wanted) do if value == itemID then asked = true; break end end
     end
@@ -545,9 +554,11 @@ local function receive(itemID, isCommodity, itemKey)
     elseif isCommodity or sameKey(itemKey, addon.Vendor.keys[itemID]) then
         -- Sin anuncios con la clave real (la que da la subasta): se ha vendido.
         house.byItem[itemID] = nil
+    elseif ours then
+        -- Equipo sin resultados con una clave construida a mano: puede haber variantes (sufijo)
+        -- que esa clave no cubre; se conserva y se busca por nombre la clave real.
+        addon.Timer.after(0.5, function() Scanner:findKey(itemID) end, OWNER .. "-find")
     end
-    -- Equipo sin resultados con una clave construida a mano: puede haber variantes (sufijo)
-    -- que esa clave no cubre; se conserva hasta que la vigilancia dé la clave real.
     Scanner.fresh[itemID] = now()
     if Scanner.pending == itemID then Scanner.pending = nil end
     unwant(itemID)
@@ -564,6 +575,66 @@ end
 function Scanner:browseMore()
     if not self.isOpen then return false end
     return addon.Compat.call("C_AuctionHouse.RequestMoreBrowseResults") and true or false
+end
+
+-- Clave real de un equipo con variantes: búsqueda por nombre en el resumen de la subasta,
+-- que trae una clave por variante con su mínimo. Se queda la más barata y se vuelve a buscar.
+local PRICE_ORDER = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
+local FIND_AGAIN = 5 * 60
+local findTried, findToken = {}, 0
+
+local function finishFind(key)
+    local itemID = Scanner.finding
+    Scanner.finding = nil
+    findToken = findToken + 1
+    addon.Timer.cancelAll(OWNER .. "-find")
+    if itemID and key then
+        addon.Vendor.setKey(itemID, key)
+        Scanner:urgent(itemID)
+    else
+        later(0.3)
+    end
+    if addon.Sweep then addon.Sweep:start() end
+end
+
+function Scanner:findKey(itemID)
+    itemID = tonumber(itemID)
+    if not itemID or self.finding or not self.isOpen then return false end
+    if now() - (findTried[itemID] or 0) < FIND_AGAIN then return false end
+    local info = addon.Vendor.info[itemID]
+    local name = info and info.name
+    if type(name) ~= "string" or name == "" then return false end
+    local throttleOK, ready = addon.Compat.call("C_AuctionHouse.IsThrottledMessageSystemReady")
+    if self.pending or blizzardBusy() or (throttleOK and ready == false) then
+        addon.Timer.after(1, function() Scanner:findKey(itemID) end, OWNER .. "-find")
+        return false
+    end
+    findTried[itemID] = now()
+    -- La vigilancia usa el mismo resumen: se para mientras tanto y sigue al terminar.
+    if addon.Sweep then addon.Sweep:stop() end
+    local query = { searchString = name, sorts = { { sortOrder = PRICE_ORDER, reverseSort = false } },
+        filters = {}, itemClassFilters = {} }
+    self.finding = itemID
+    if not self:browse(query) then finishFind(nil); return false end
+    local mine = findToken
+    addon.Timer.after(8, function() if mine == findToken and Scanner.finding then finishFind(nil) end end, OWNER .. "-find")
+    return true
+end
+
+local function onFindResults()
+    local itemID = Scanner.finding
+    if not itemID then return end
+    local results = api("C_AuctionHouse.GetBrowseResults")
+    if type(results) ~= "table" then return end
+    local best, bestPrice
+    for _, info in ipairs(results) do
+        local key = type(info) == "table" and info.itemKey
+        local price = key and tonumber(info.minPrice)
+        if key and tonumber(key.itemID) == itemID and price and price > 0 and (not bestPrice or price < bestPrice) then
+            best, bestPrice = key, price
+        end
+    end
+    finishFind(best)
 end
 
 -- Descuenta unidades compradas, las más baratas primero, sin esperar a la siguiente consulta.
@@ -595,9 +666,13 @@ addon.Modules:register("scanner", {
             if not started and reason == "cooldown" then scheduleRetry() end
             addon.Events:send("GOLDPILOT_AH_OPENED")
         end)
+        addon.Events:subscribe("scanner", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", onFindResults)
         addon.Events:subscribe("scanner", "AUCTION_HOUSE_CLOSED", function()
             Scanner.isOpen = false
             Scanner.pending = nil
+            Scanner.finding = nil
+            findToken = findToken + 1
+            addon.Timer.cancelAll(OWNER .. "-find")
             Scanner:stopLive()
             Scanner.live = {}
             liveToken = liveToken + 1

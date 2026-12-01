@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.42.1] - 2026-12-01
+
+### Corregido
+- Abrir Ganancias con `/gpilot ganancias` o los Ajustes desde la pestaña de la subasta marca también su pestaña en la ventana (antes quedaba marcada la anterior).
+- El logo de la ventana ya no tapa el principio de Ganancias ni los botones General y Subasta de Ajustes.
+- Equipo con variantes (sufijos) que se quedaba en «Comprobando…»: si la búsqueda no encuentra anuncios, GoldPilot busca el objeto por su nombre para dar con la variante más barata y comprueba esa.
+- Las consultas a la subasta esperan mientras está abierta la ficha de compra o venta de Blizzard, para no provocar su error al publicar (`itemKeyInfo` nil).
+
 ## [0.42.0] - 2026-12-01
 
 ### Añadido

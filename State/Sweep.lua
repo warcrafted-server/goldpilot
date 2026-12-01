@@ -168,7 +168,7 @@ start = function()
     if Sweep.running then return end
     if addon.Scanner:scanDue() then yieldToScan(); return end
     if not allowed() then return end
-    if addon.Scanner.pending or not throttleReady() then schedule(0.5, start); return end
+    if addon.Scanner.pending or addon.Scanner.finding or not throttleReady() then schedule(0.5, start); return end
     Sweep.round = Sweep.round + 1
     Sweep.running, Sweep.seen, Sweep.checked = true, 0, 0
     Sweep.wholeRound = Sweep.round % FULL_EVERY == 1
