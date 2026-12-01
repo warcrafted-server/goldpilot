@@ -55,6 +55,10 @@ State/Sweep.lua
 State/AuctionHouse.lua
 UI/Theme.lua
 UI/Widgets.lua
+UI/AuctionTabs.lua
+UI/Alert.lua
+UI/ScanBar.lua
+UI/Sniper.lua
 UI/SellAssist.lua
 UI/MyAuctions.lua
 UI/Main.lua

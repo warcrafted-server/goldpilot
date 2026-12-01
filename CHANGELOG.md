@@ -9,6 +9,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Gangas bajo el precio de vendedor (de AHBot) con margen y ganancia mínimos, y tope de compra para objetos que aún no has vendido al vendedor.
 - Lista negra automática de lo que el mercader no compra.
 - Vigilancia continua de la subasta con la pestaña abierta: lo que baja del precio de vendedor se comprueba al momento y lo vendido se retira.
+- Pestaña GoldPilot en la subasta: gangas bajo el precio de vendedor y compra a un clic con seguro de precio (cancela si el servidor pide más), avisos y barra de progreso del escaneo.
 
 ### Cambiado
 - Un único acceso a la subasta (el de AHBot): el escaneo completo cuenta el límite de 15 min desde la petición, no lanza otras consultas en su primer minuto y aprovecha el de otros addons; los precios del tooltip, las bolsas y Mis subastas se piden por la misma cola, después de lo urgente.

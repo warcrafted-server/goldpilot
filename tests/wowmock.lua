@@ -22,6 +22,18 @@ function CreateFrame(kind, name, parent, template)
     function frame:RegisterForDrag() end
     function frame:SetClampedToScreen() end
     function frame:IsShown() return not self.hidden end
+    function frame:SetShown(value) if value then self.hidden = false else self.hidden = true end end
+    function frame:IsVisible() return not self.hidden end
+    function frame:SetAlpha(value) self.alpha = value end
+    function frame:GetAlpha() return self.alpha or 1 end
+    function frame:GetParent() return self.parent end
+    function frame:GetScript(script) return self.scripts and self.scripts[script] end
+    function frame:EnableMouseWheel() end
+    function frame:RegisterForClicks() end
+    function frame:SetStatusBarTexture(value) self.statusBarTexture = value end
+    function frame:SetStatusBarColor(r, g, b) self.statusBarColor = { r, g, b } end
+    function frame:SetID(value) self.id = value end
+    function frame:GetID() return self.id end
     function frame:SetWidth(w) self.width = w end
     function frame:SetHeight(h) self.height = h end
     function frame:GetHeight() return self.height or 360 end
@@ -62,6 +74,9 @@ function CreateFrame(kind, name, parent, template)
         function texture:SetPoint(...) self.point = { ... } end
         function texture:SetAllPoints() end
         function texture:SetColorTexture(...) self.color = { ... } end
+        function texture:SetTexCoord(...) self.texCoord = { ... } end
+        function texture:SetBlendMode(value) self.blendMode = value end
+        function texture:SetShown(value) self.hidden = not value end
         function texture:Show() self.hidden = false end
         function texture:Hide() self.hidden = true end
         return texture
@@ -83,11 +98,14 @@ function CreateFrame(kind, name, parent, template)
         function font:SetText(value) self.value = value end
         function font:SetWordWrap(value) self.wordWrap = value end
         function font:SetWidth(value) self.width = value end
+        function font:SetHeight(value) self.height = value end
+        function font:SetSize(w, h) self.width, self.height = w, h end
         function font:SetJustifyH(value) self.justify = value end
         function font:GetText() return self.value end
         function font:SetPoint(...) self.point = { ... } end
         function font:ClearAllPoints() self.point = nil end
         function font:SetTextColor(...) self.color = { ... } end
+        function font:SetShown(value) self.hidden = not value end
         function font:Hide() self.hidden = true end
         function font:Show() self.hidden = false end
         return font
@@ -127,7 +145,48 @@ function time() return 200000 end
 function date(format, value) return os.date(format, value) end
 function UnitName() return "Player" end
 Minimap = { GetShape = function() return "ROUND" end, GetCenter = function() return 0, 0 end }
-GameTooltip = { SetOwner = function() end, AddLine = function() end, Show = function() end, Hide = function() end }
+GameTooltip = { SetOwner = function() end, AddLine = function() end, AddDoubleLine = function() end,
+    Show = function() end, Hide = function() end }
+function GetTime() return 100 end
+function IsShiftKeyDown() return false end
+function hooksecurefunc(target, name, callback)
+    if type(target) == "string" then target, name, callback = _G, target, callback end
+    local original = target[name]
+    target[name] = function(...)
+        local count, results = select("#", ...), { original(...) }
+        callback(...)
+        return unpack(results, 1, count)
+    end
+end
+function PanelTemplates_SetNumTabs(frame, count) frame.numTabs = count end
+function PanelTemplates_TabResize() end
+AuctionHouseFrameDisplayMode = { Buy = { "BrowseResultsFrame" }, Sell = { "SellFrame" } }
+-- La ventana de subasta no existe hasta que se abre: se crea en las pruebas que la necesitan.
+function mock.auctionHouseFrame()
+    local auction = CreateFrame("Frame", nil, UIParent)
+    auction.Tabs = {
+        CreateFrame("Button", nil, auction), CreateFrame("Button", nil, auction), CreateFrame("Button", nil, auction),
+    }
+    auction.tabsForDisplayMode = { [AuctionHouseFrameDisplayMode.Buy] = 1 }
+    auction.BrowseResultsFrame = CreateFrame("Frame", nil, auction)
+    auction.MoneyFrameBorder = CreateFrame("Frame", nil, auction)
+    function auction:SetDisplayMode(mode)
+        if self.displayMode == mode then return end
+        self.displayMode = mode
+        for _, modes in pairs(AuctionHouseFrameDisplayMode) do
+            for _, key in ipairs(modes) do
+                local child = self[key]
+                if child then child:Hide() end
+            end
+        end
+        for _, key in ipairs(mode) do
+            local child = self[key]
+            if child then child:Show() end
+        end
+    end
+    function auction:SelectBrowseResult(result) self.selected = result end
+    return auction
+end
 SlashCmdList = {}
 C_Timer = { After = function(_, fn) mock.timers[#mock.timers + 1] = fn end }
 mock.loot = {}

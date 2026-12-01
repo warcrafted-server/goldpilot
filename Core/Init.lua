@@ -198,11 +198,24 @@ SLASH_GOLDPILOT1 = "/goldpilot"
 SLASH_GOLDPILOT2 = "/gpilot"
 SlashCmdList.GOLDPILOT = command
 
+-- La ventana de subasta tiene sus propios marcos: las pestañas se añaden en cuanto exista,
+-- aunque se cargue después que GoldPilot (al abrir la subasta por primera vez).
+local AH_UI = "Blizzard_AuctionHouseUI"
+
 addon.Events:subscribe("core", "ADDON_LOADED", function(name)
+    if name == AH_UI then
+        addon.Events:send("GOLDPILOT_AH_UI_LOADED")
+        return
+    end
     if name ~= addonName then return end
     GoldPilotDB = GoldPilotDB or {}
     GoldPilotCharDB = GoldPilotCharDB or {}
     if not addon.Migrations:run(GoldPilotDB) then addon.safeMode = true end
     addon.loaded = true
 end)
-addon.Events:subscribe("core", "PLAYER_LOGIN", function() addon.Modules:enableAll() end)
+addon.Events:subscribe("core", "PLAYER_LOGIN", function()
+    addon.Modules:enableAll()
+    local ok, loaded = addon.Compat.call("C_AddOns.IsAddOnLoaded", AH_UI)
+    if not ok then ok, loaded = addon.Compat.call("IsAddOnLoaded", AH_UI) end
+    if ok and loaded then addon.Events:send("GOLDPILOT_AH_UI_LOADED") end
+end)
