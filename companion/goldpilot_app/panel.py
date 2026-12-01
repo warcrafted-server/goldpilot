@@ -278,6 +278,19 @@ def _positivo(value):
     return int(number)
 
 
+def _cantidad(value):
+    """Entero no negativo (unidades que faltan o compradas), o None si no hay dato."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number < 0 or not number.is_integer():
+        return None
+    return int(number)
+
+
 def _lista(account, prices):
     shopping = account.get("shopping")
     if isinstance(shopping, dict):
@@ -309,6 +322,8 @@ def _lista(account, prices):
             "max": maximo,
             "ahora": ahora,
             "comprar": ahora is not None and ahora <= maximo,
+            "faltan": _cantidad(entry.get("qty")),
+            "compradas": _cantidad(entry.get("bought")),
         })
     rows.sort(key=lambda row: (0 if row["comprar"] else 1, row["nombre"] or "", row["id"]))
     return rows

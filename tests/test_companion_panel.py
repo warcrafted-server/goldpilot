@@ -809,9 +809,12 @@ class PanelServerTests(unittest.TestCase):
             {"nombre": "Hierba", "itemID": 123, "balance": 253},
         ])
         self.assertEqual(datos["lista"], [
-            {"id": 123, "nombre": "Hierba", "max": 100, "ahora": 90, "comprar": True},
-            {"id": 456, "nombre": "Espada", "max": 400, "ahora": 500, "comprar": False},
-            {"id": 789, "nombre": "Rara", "max": 10, "ahora": None, "comprar": False},
+            {"id": 123, "nombre": "Hierba", "max": 100, "ahora": 90, "comprar": True,
+             "faltan": None, "compradas": None},
+            {"id": 456, "nombre": "Espada", "max": 400, "ahora": 500, "comprar": False,
+             "faltan": None, "compradas": None},
+            {"id": 789, "nombre": "Rara", "max": 10, "ahora": None, "comprar": False,
+             "faltan": None, "compradas": None},
         ])
         self.assertEqual([row["clave"] for row in datos["reventas"]],
                          ["1000", "1001", "1002", "1003", "1004"])
@@ -839,6 +842,24 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(datos["lista"], [])
         self.assertEqual(datos["reventas"], [])
         self.assertIsNone(datos["foto"])
+
+    def test_lista_accepts_old_and_new_shopping_entries(self):
+        account = {
+            "shopping": {
+                123: {"itemID": 123, "max": 100},
+                456: {"itemID": 456, "max": 400, "qty": 25, "bought": 5},
+                789: {"itemID": 789, "max": 10, "qty": 0, "bought": 30},
+                999: {"itemID": 999, "max": 5, "qty": "3", "bought": "2"},
+                111: {"itemID": 111, "max": 5, "qty": "x", "bought": -1},
+            },
+            "namesById": {123: "Vieja", 456: "Nueva", 789: "Completa", 999: "Texto", 111: "Mala"},
+        }
+        rows = {row["id"]: row for row in panel._lista(account, {})}
+        self.assertEqual((rows[123]["faltan"], rows[123]["compradas"]), (None, None))
+        self.assertEqual((rows[456]["faltan"], rows[456]["compradas"]), (25, 5))
+        self.assertEqual((rows[789]["faltan"], rows[789]["compradas"]), (0, 30))
+        self.assertEqual((rows[999]["faltan"], rows[999]["compradas"]), (3, 2))
+        self.assertEqual((rows[111]["faltan"], rows[111]["compradas"]), (None, None))
 
     def test_new_routes_keep_host_check_and_security_headers(self):
         for path in ("/api/buscar?q=pano", "/api/objeto?clave=1&casa=Alliance",

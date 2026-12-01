@@ -13,6 +13,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 - Un único acceso a la subasta (el de AHBot): el escaneo completo cuenta el límite de 15 min desde la petición, no lanza otras consultas en su primer minuto y aprovecha el de otros addons; los precios del tooltip, las bolsas y Mis subastas se piden por la misma cola, después de lo urgente.
+- La lista de la compra (antes «Mi lista») tiene cantidad y su propia pestaña GP Compras en la subasta; se compra con el mismo botón y seguro de precio, y la vigilancia avisa cuando algo baja de tu máximo.
 
 ### Eliminado
 - Panel de Gangas junto a la pestaña Comprar, gangas de reventa bajo la mediana, tope por rotación y «Mi lista» antigua (las sustituyen las pestañas de compra portadas de AHBot).

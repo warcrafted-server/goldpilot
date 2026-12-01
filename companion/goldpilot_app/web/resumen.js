@@ -174,6 +174,9 @@
     var vacio = elemento("resumen-lista-vacia");
     GoldPilot.vaciar(lista);
     vacio.hidden = filas.length > 0;
+    var conFaltan = filas.some(function (compra) {
+      return compra.faltan !== null && compra.faltan !== undefined;
+    });
     filas.forEach(function (compra) {
       var nodo = fila();
       if (compra.comprar) {
@@ -185,6 +188,9 @@
       precios.appendChild(texto("Tu precio: " + textoImporte(compra.max)));
       precios.appendChild(texto("Ahora: " + (hayNumero(compra.ahora)
         ? formatoOro(compra.ahora) : "sin datos")));
+      if (conFaltan && compra.faltan !== null && compra.faltan !== undefined) {
+        precios.appendChild(texto("Faltan: " + compra.faltan));
+      }
       nodo.appendChild(precios);
       if (compra.comprar) {
         nodo.appendChild(texto("¡A tu precio!", "resumen-compra"));

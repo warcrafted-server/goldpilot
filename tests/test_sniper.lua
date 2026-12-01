@@ -113,7 +113,7 @@ return {
         evaluate(addon, 2592, { 5, 100 })
 
         local tab = addon.Sniper.tab
-        assert(tab and auction.Tabs[4] == tab and auction.numTabs == 4, "pestaña añadida a la subasta")
+        assert(tab and auction.Tabs[4] == tab and auction.numTabs == 5, "pestaña añadida a la subasta")
         assert(auction.tabsForDisplayMode[addon.Sniper.DISPLAY_MODE] == 4, "modo de pantalla registrado")
         auction:SetDisplayMode(tab.displayMode)
         assert(addon.Sniper.frame:IsShown(), "al pulsar la pestaña se ve el contenido")

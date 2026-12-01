@@ -51,6 +51,7 @@ State/Vendor.lua
 State/Scanner.lua
 State/ScanPrices.lua
 Engine/Deals.lua
+Engine/Shopping.lua
 State/Sweep.lua
 State/AuctionHouse.lua
 UI/Theme.lua
@@ -59,6 +60,7 @@ UI/AuctionTabs.lua
 UI/Alert.lua
 UI/ScanBar.lua
 UI/Sniper.lua
+UI/Shopping.lua
 UI/SellAssist.lua
 UI/MyAuctions.lua
 UI/Main.lua

@@ -125,6 +125,45 @@ local function command(input)
             addon.Log:info(string.format(nowWatched and addon.L.WATCH_ON or addon.L.WATCH_OFF, argument))
             if addon.InventoryUI and addon.InventoryUI.refresh then addon.InventoryUI:refresh() end
         end
+    elseif subcommand == "lista" or subcommand == "list" then
+        local rest = string.match(input or "", "^%s*%S+%s*(.-)%s*$") or ""
+        local itemID = tonumber(string.match(rest, "item:(%d+)"))
+        local priceText, qtyText
+        if itemID then
+            local tokens = {}
+            for token in string.gmatch(rest, "%S+") do tokens[#tokens + 1] = token end
+            priceText, qtyText = tokens[#tokens - 1], tokens[#tokens]
+        else
+            local id, price, qty = string.match(rest, "^(%d+)%s+(%S+)%s+(%S+)")
+            itemID, priceText, qtyText = tonumber(id), price, qty
+        end
+        if itemID then
+            local max, qty = addon.parseMoney(priceText), tonumber(qtyText)
+            if not addon.Shopping.set(itemID, max, qty) then
+                addon.Log:info(addon.L.SHOP_INVALID)
+                return
+            end
+            local entry = addon.Shopping.get(itemID)
+            addon.Log:info(string.format(addon.L.SHOP_SAVED, addon.Vendor.meta(itemID).name,
+                addon.Theme.money(entry.max), entry.qty))
+            return
+        end
+        local auction = _G.AuctionHouseFrame
+        if addon.ShoppingUI and auction and auction:IsShown() then
+            addon.ShoppingUI:attach()
+            addon.Tabs.select(addon.ShoppingUI.DISPLAY_MODE)
+            return
+        end
+        local list = addon.Shopping.list()
+        if #list == 0 then
+            addon.Log:info(addon.L.SHOP_EMPTY)
+            return
+        end
+        for _, entry in ipairs(list) do
+            addon.Log:info(string.format("%s: %s %s; %s %d", entry.name, addon.L.SHOP_TIP_MAX,
+                addon.Theme.money(entry.max) .. addon.L.PER_UNIT, addon.L.SHOP_TIP_WANTED, entry.wanted))
+        end
+        return
     elseif subcommand == "version" then
         addon.Log:info(string.format(addon.L.VERSION, addon.version))
     elseif subcommand == "minimap" then

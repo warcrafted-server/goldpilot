@@ -91,6 +91,20 @@ addon.Migrations.steps[4] = function(db)
     end
 end
 
+-- La «Mi lista» antigua guardaba solo el precio máximo: pasa a la lista de la compra con
+-- cantidad por defecto y sin compras; lo que no tiene un máximo válido no sirve.
+addon.Migrations.steps[5] = function(db)
+    if type(db.shopping) ~= "table" then return end
+    for key, entry in pairs(db.shopping) do
+        local max = type(entry) == "table" and tonumber(entry.max) or nil
+        if not max or max < 1 then
+            db.shopping[key] = nil
+        elseif not tonumber(entry.qty) then
+            db.shopping[key] = { max = math.floor(max), qty = 200, bought = 0 }
+        end
+    end
+end
+
 function addon.Migrations:run(db)
     local schema = tonumber(db.schema) or 0
     while schema < #self.steps do

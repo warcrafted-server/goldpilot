@@ -1,8 +1,8 @@
 return {
-    ["migración inicial establece esquema 4 sin tocar datos"] = function(addon)
+    ["migración inicial establece esquema 5 sin tocar datos"] = function(addon)
         local db = { keep = true }
         assert(addon.Migrations:run(db))
-        assert(db.schema == 4 and db.keep)
+        assert(db.schema == 5 and db.keep)
     end,
     ["migración 2 renombra claves y resuelve colisiones por observación reciente"] = function(addon)
         local function observation(t, d, w)
@@ -19,7 +19,7 @@ return {
             houses = { ["Alliance-unknown"] = { lastSeen = 30 }, Alliance = { lastSeen = 20 } },
             chars = { ["Warren-unknown"] = { seen = 10 }, Warren = { seen = 20 } },
         }
-        assert(addon.Migrations:run(db) and db.schema == 4)
+        assert(addon.Migrations:run(db) and db.schema == 5)
         assert(addon.Prices.get(db, "Alliance", 25).t == 20 and addon.Prices.get(db, "Alliance", 36).t == 40)
         assert(addon.Prices.get(db, "Horde", 25).t == 60 and addon.Prices.get(db, "Horde", 35).t == 55)
         assert(db.prices.Alliance[25] == "20:4:5:6|1:2:3:4|2:3:4:5")
@@ -35,12 +35,12 @@ return {
             [102] = { last = { t = 2, min = 3, p50 = 4, qty = 5 }, d = "10:6:7:8", w = "1:9:10:11" },
             [999] = { last = { t = 3, min = 4, p50 = 5, qty = 6 } },
         } }, ledger = { keep = true }, mailSeen = { keep = true } }
-        assert(addon.Migrations:run(db) and db.schema == 4)
+        assert(addon.Migrations:run(db) and db.schema == 5)
         assert(db.prices.empty and not db.prices.h[100] and not db.prices.h[101])
         assert(db.prices.h[102] == "2:3:4:5|10:6:7:8|1:9:10:11" and db.prices.h[999] == "3:4:5:6||")
         assert(db.ledger.keep and db.mailSeen.keep)
         local bare = { schema = 2 }
-        assert(addon.Migrations:run(bare) and bare.schema == 4)
+        assert(addon.Migrations:run(bare) and bare.schema == 5)
     end,
     ["migración fallida conserva copia y activa modo seguro"] = function(addon)
         local previous = addon.Migrations.steps[3]
@@ -99,7 +99,7 @@ return {
     end,
     ["ADDON_LOADED crea las bases y migra"] = function(addon, mock)
         mock.fire("ADDON_LOADED", "GoldPilot")
-        assert(GoldPilotDB.schema == 4 and GoldPilotCharDB and addon.loaded)
+        assert(GoldPilotDB.schema == 5 and GoldPilotCharDB and addon.loaded)
     end,
     ["gp watch alterna el seguimiento con enlace o número"] = function(addon, mock)
         mock.items = { [25] = { sell = 1, stack = 1, class = 0, bind = 0 } }
