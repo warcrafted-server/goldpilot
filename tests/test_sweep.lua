@@ -1,0 +1,201 @@
+local function setup(addon, mock)
+    UnitFactionGroup = function() return "Alliance" end
+    local clock = 500000
+    time = function() return clock end
+    local timers, seq = {}, 0
+    C_Timer.After = function(seconds, fn)
+        seq = seq + 1
+        timers[#timers + 1] = { at = clock + (tonumber(seconds) or 0), seq = seq, fn = fn }
+    end
+    local function advance(seconds)
+        local target = clock + seconds
+        local guard = 0
+        while true do
+            guard = guard + 1
+            assert(guard < 5000, "bucle de temporizadores")
+            table.sort(timers, function(a, b)
+                if a.at ~= b.at then return a.at < b.at end
+                return a.seq < b.seq
+            end)
+            local timer = timers[1]
+            if not timer or timer.at > target then break end
+            table.remove(timers, 1)
+            clock = math.max(clock, timer.at)
+            timer.fn()
+        end
+        clock = target
+    end
+    mock.items = {
+        [2589] = { name = "Lino", sell = 22, stack = 20, class = 0 },
+        [2770] = { name = "Cobre", sell = 10, stack = 10, class = 0 },
+        [2592] = { name = "Lana", sell = 33, stack = 20, class = 0 },
+        [1001] = { name = "Espada", sell = 300, stack = 1, class = 2 },
+    }
+    -- Otros archivos de prueba dejan las bolsas simuladas en globales; sin esto, al abrir la
+    -- subasta la cola de fondo pediría objetos y ensuciaría las pruebas con consultas ajenas.
+    C_Container = nil
+    GetInventoryItemID = nil
+    NUM_TOTAL_EQUIPPED_BAG_SLOTS = nil
+    NUM_BANKBAGSLOTS = nil
+    GoldPilotDB = { settings = { minMargin = 0, minProfit = 1, fullScan = false }, scan = { t = clock } }
+    addon.Tabs = { anyShown = function() return true end }
+    local state = { browse = 0, more = 0, searches = {}, items = {}, results = {}, loaded = 0 }
+    C_AuctionHouse = {
+        MakeItemKey = function(id, level) return { itemID = id, itemLevel = level or 0 } end,
+        GetItemKeyInfo = function() return { isCommodity = false } end,
+        GetAuctionHouseCut = function() return 0.05 end,
+        IsThrottledMessageSystemReady = function() return true end,
+        SendSearchQuery = function(key) state.searches[#state.searches + 1] = key.itemID end,
+        SendBrowseQuery = function()
+            state.browse = state.browse + 1
+            state.loaded = math.min(2, #state.results)
+            C_Timer.After(0.2, function() mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end)
+        end,
+        RequestMoreBrowseResults = function()
+            state.more = state.more + 1
+            state.loaded = math.min(state.loaded + 2, #state.results)
+            C_Timer.After(0.2, function() mock.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED") end)
+        end,
+        HasFullBrowseResults = function() return state.loaded >= #state.results end,
+        GetBrowseResults = function()
+            local results = {}
+            for i = 1, state.loaded do
+                results[i] = {
+                    itemKey = { itemID = state.results[i][1] }, minPrice = state.results[i][2], totalQuantity = 1,
+                }
+            end
+            return results
+        end,
+        GetNumItemSearchResults = function(key) return #(state.items[key.itemID] or {}) end,
+        GetItemSearchResultInfo = function(key, index)
+            local entry = state.items[key.itemID][index]
+            return { buyoutAmount = entry[1], quantity = entry[2], auctionID = key.itemID * 1000 + index }
+        end,
+    }
+    addon.Modules:enableAll()
+    mock.fire("AUCTION_HOUSE_SHOW")
+    return { state = state, advance = advance, now = function() return clock end }
+end
+
+return {
+    ["sweep pide la búsqueda urgente del mínimo y no lista hasta confirmarla"] = function(addon, mock)
+        local h = setup(addon, mock)
+        h.state.results = { { 2592, 20 } }
+        addon.Sweep:start()
+        h.advance(1)
+        assert(addon.Sweep.round >= 1 and h.state.browse >= 1, "la ronda se lanza")
+        assert(h.state.searches[#h.state.searches] == 2592, "el mínimo bajo vendedor pide la búsqueda urgente")
+        assert(addon.Deals.items[2592] == nil, "el mínimo del resumen no se lista sin confirmarlo")
+        h.state.items[2592] = { { 20, 5 } }
+        mock.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 2592 })
+        assert(addon.Deals.items[2592] and addon.Deals.items[2592].min == 20, "confirmado el precio, se lista")
+        addon.Sweep:stop()
+    end,
+
+    ["sweep retira o corrige la ganga cuando el mínimo del resumen sube"] = function(addon, mock)
+        local h = setup(addon, mock)
+        local house = addon.Scanner.house("Alliance")
+        house.byItem[2770] = { 1, 1 }
+        addon.Deals.evaluate(2770)
+        assert(addon.Deals.items[2770] and addon.Deals.items[2770].min == 1)
+
+        -- El mínimo real (9) ya no deja nada de lo guardado por debajo: se retira.
+        h.state.results = { { 2770, 9 } }
+        addon.Sweep:start()
+        h.advance(1)
+        assert(addon.Deals.items[2770] == nil, "una puja más alta que lo guardado retira la ganga")
+        addon.Sweep:stop()
+        addon.Scanner:release(2770)
+
+        -- Con una lista que conserva algo por encima del mínimo, la ganga se corrige.
+        house.byItem[2770] = { 1, 1, 9, 1 }
+        addon.Deals.evaluate(2770)
+        assert(addon.Deals.items[2770].min == 1)
+        h.state.results = { { 2770, 5 } }
+        addon.Sweep:start()
+        h.advance(1)
+        assert(addon.Deals.items[2770] and addon.Deals.items[2770].min == 9, "la ganga se corrige al mínimo real")
+        addon.Sweep:stop()
+    end,
+
+    ["sweep retira al acabar la ronda las gangas que no ha visto"] = function(addon, mock)
+        local h = setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[1001] = { 250, 1 }
+        addon.Deals.evaluate(1001)
+        assert(addon.Deals.items[1001] ~= nil)
+        h.state.results = {}
+        addon.Sweep:start()
+        h.advance(1)
+        assert(addon.Deals.items[1001] == nil, "lo vendido desaparece al cerrar la ronda")
+        assert(addon.Scanner.house("Alliance").byItem[1001] == nil)
+        addon.Sweep:stop()
+    end,
+
+    ["sweep corta la ronda por encima del vendedor más alto conocido"] = function(addon, mock)
+        local h = setup(addon, mock)
+        h.state.results = { { 2592, 33 } }
+        addon.Sweep:start()
+        h.advance(1)
+        assert(h.state.more == 0, "la primera ronda es entera")
+        assert(addon.Sweep.round == 1)
+
+        -- Segunda ronda (ya se puede cortar por precio): dos páginas pendientes y un mínimo
+        -- por encima del vendedor más alto visto (33).
+        h.state.results = { { 2592, 20 }, { 3000, 400 }, { 2592, 20 }, { 2592, 20 } }
+        h.advance(0.5)
+        assert(addon.Sweep.round >= 2)
+        assert(h.state.more == 0, "no pide más páginas: el precio ya supera cualquier ganga")
+        assert(not addon.Sweep.running, "la ronda se da por terminada")
+        addon.Sweep:stop()
+    end,
+
+    ["sweep sin pestaña a la vista no consulta la subasta"] = function(addon, mock)
+        local h = setup(addon, mock)
+        addon.Tabs.anyShown = function() return false end
+        addon.Sweep:start()
+        h.advance(5)
+        assert(h.state.browse == 0, "pestaña oculta: no se envía el resumen")
+        assert(not addon.Sweep:watching())
+
+        addon.Tabs = nil
+        addon.Sweep:start()
+        h.advance(5)
+        assert(h.state.browse == 0, "sin pestañas de GoldPilot tampoco")
+    end,
+
+    ["sweep no envía el resumen durante el primer minuto del escaneo completo"] = function(addon, mock)
+        local h = setup(addon, mock)
+        GoldPilotDB.settings.fullScan = true
+        addon.Scanner.inProgress = true
+        addon.Scanner.waitingSince = h.now()
+        assert(addon.Scanner:scanDue(), "hay un escaneo completo en marcha")
+        addon.Sweep:start()
+        h.advance(5)
+        assert(h.state.browse == 0, "la vigilancia deja paso al escaneo")
+
+        addon.Scanner.inProgress = false
+        h.advance(2)
+        assert(h.state.browse >= 1, "pasado el minuto, la vigilancia vuelve")
+        addon.Sweep:stop()
+    end,
+
+    ["sweep consulta el resumen por Scanner:browse y Scanner:browseMore"] = function(addon, mock)
+        local h = setup(addon, mock)
+        h.state.results = { { 2589, 30 }, { 2770, 10 }, { 2592, 33 }, { 1001, 300 } }
+        local saw = { browse = 0, more = 0 }
+        local browse, browseMore = addon.Scanner.browse, addon.Scanner.browseMore
+        addon.Scanner.browse = function(self, query)
+            saw.browse = saw.browse + 1
+            return browse(self, query)
+        end
+        addon.Scanner.browseMore = function(self)
+            saw.more = saw.more + 1
+            return browseMore(self)
+        end
+        addon.Sweep:start()
+        h.advance(1)
+        assert(saw.browse >= 1 and saw.browse == h.state.browse, "el resumen se pide por el Scanner")
+        assert(saw.more >= 1 and saw.more == h.state.more, "las páginas siguientes también")
+        addon.Sweep:stop()
+    end,
+}
