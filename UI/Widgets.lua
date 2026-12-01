@@ -534,4 +534,30 @@ function Widgets.smallCheckbox(parent, label, checked, callback)
     return box
 end
 
+-- Deslizador por pasos: su valor es el índice dentro de la lista, no el importe.
+function Widgets.slider(parent, steps, onChange)
+    local slider = frame("Slider", nil, parent, "OptionsSliderTemplate")
+    slider:SetSize(200, 16)
+    slider:SetMinMaxValues(1, math.max(1, #steps))
+    if slider.SetValueStep then slider:SetValueStep(1) end
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    slider.steps = steps
+    -- La plantilla rotula Low/High/Text con el nombre del marco; aquí el texto va en la fila.
+    for _, part in ipairs({ slider.Text, slider.Low, slider.High }) do
+        if part and part.Hide then part:Hide() end
+    end
+    slider:SetScript("OnValueChanged", function(self, value)
+        if self.syncing then return end
+        if onChange then onChange(value) end
+    end)
+    return slider
+end
+
+function Widgets.editBox(parent, width, height)
+    local box = frame("EditBox", nil, parent, "InputBoxTemplate")
+    box:SetSize(width or 72, height or 20)
+    box:SetAutoFocus(false)
+    return box
+end
+
 return Widgets

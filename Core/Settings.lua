@@ -40,13 +40,17 @@ end
 
 function Settings.define(definition)
     if type(definition) ~= "table" or type(definition.key) ~= "string" or definition.key == "" then return nil end
-    if definition.type ~= "toggle" then return nil end
+    if definition.type ~= "toggle" and definition.type ~= "number" then return nil end
     if Settings.byKey[definition.key] then return Settings.byKey[definition.key] end
     local section = definition.section or "general"
     local entry = {
         key = definition.key,
         type = definition.type,
-        default = definition.default == true,
+        default = definition.type == "number" and (tonumber(definition.default) or 0) or definition.default == true,
+        min = tonumber(definition.min),
+        max = tonumber(definition.max),
+        steps = definition.steps,
+        format = definition.format, -- "money" (cobres) o "percent"
         section = section,
         label = definition.label or definition.key,
         order = tonumber(definition.order) or 0,
@@ -78,6 +82,13 @@ function Settings.set(key, value)
     local definition = Settings.byKey[key]
     if not definition then return false, "unknown" end
     if definition.type == "toggle" and type(value) ~= "boolean" then return false, "type" end
+    if definition.type == "number" then
+        value = tonumber(value)
+        if not value then return false, "type" end
+        value = math.floor(value + 0.5)
+        if definition.min and value < definition.min then value = definition.min end
+        if definition.max and value > definition.max then value = definition.max end
+    end
     GoldPilotDB = GoldPilotDB or {}
     GoldPilotDB.settings = GoldPilotDB.settings or {}
     if definition.set then
@@ -167,10 +178,6 @@ Settings.define{
 }
 
 Settings.define{
-    key = "fullScan", type = "toggle", default = true, section = "gathering", label = "SETTING_FULLSCAN", order = 1,
-}
-
-Settings.define{
     key = "hud", type = "toggle", default = true, section = "gathering", label = "SETTING_HUD", order = 2,
     apply = function(value)
         if addon.SessionHUD and addon.SessionHUD.setEnabled then addon.SessionHUD:setEnabled(value) end
@@ -209,4 +216,46 @@ Settings.define{
 
 Settings.define{
     key = "appPrices", type = "toggle", default = true, section = "prices", label = "SETTING_APP_PRICES", order = 1,
+}
+
+Settings.define{
+    key = "sniper", type = "toggle", default = true, section = "auction", label = "SETTING_SNIPER", order = 1,
+}
+
+Settings.define{
+    key = "fullScan", type = "toggle", default = true, section = "auction", label = "SETTING_FULLSCAN", order = 2,
+}
+
+Settings.define{
+    key = "continuous", type = "toggle", default = true, section = "auction", label = "SETTING_CONTINUOUS", order = 3,
+}
+
+-- Ganancia mínima en cobres de la compra que hace el botón; el deslizador va por estos pasos
+-- porque los beneficios útiles abarcan varios órdenes de magnitud.
+Settings.define{
+    key = "minProfit", type = "number", default = 50, min = 1, max = 100000, format = "money",
+    steps = { 1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000 },
+    section = "auction", label = "SETTING_MINPROFIT", order = 4,
+}
+
+-- Margen mínimo por unidad (% bajo el precio de vendedor): limita el oro arriesgado por
+-- cobre ganado, que es lo que se pierde si el mercader no acepta el objeto.
+Settings.define{
+    key = "minMargin", type = "number", default = 10, min = 0, max = 50, format = "percent",
+    steps = { 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50 },
+    section = "auction", label = "SETTING_MINMARGIN", order = 5,
+}
+
+Settings.define{
+    key = "maxUntested", type = "number", default = 10000, min = 0, max = 1000000, format = "money",
+    steps = { 0, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000 },
+    section = "auction", label = "SETTING_MAXUNTESTED", order = 6,
+}
+
+Settings.define{
+    key = "affordable", type = "toggle", default = true, section = "auction", label = "SETTING_AFFORDABLE", order = 7,
+}
+
+Settings.define{
+    key = "sound", type = "toggle", default = true, section = "auction", label = "SETTING_SOUND", order = 8,
 }

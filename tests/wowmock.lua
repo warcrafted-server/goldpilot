@@ -36,6 +36,15 @@ function CreateFrame(kind, name, parent, template)
     function frame:GetText() return self.value end
     function frame:SetChecked(value) self.checked = value == true end
     function frame:GetChecked() return self.checked end
+    function frame:SetMinMaxValues(min, max) self.minValue, self.maxValue = min, max end
+    function frame:SetValueStep(value) self.valueStep = value end
+    function frame:SetValue(value)
+        self.value = value
+        local handler = self.scripts and self.scripts.OnValueChanged
+        if handler then handler(self, value) end
+    end
+    function frame:GetValue() return self.value end
+    function frame:HasFocus() return self.focused == true end
     function frame:SetHighlightTexture(value) self.highlight = value end
     function frame:SetBackdrop(value) self.backdrop = value end
     function frame:SetBackdropColor(...) self.backdropColor = { ... } end

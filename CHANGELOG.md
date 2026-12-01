@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Añadido
+- Ajustes con deslizador y valor exacto, y página Subasta en la pestaña Ajustes.
+
 ## [0.41.0] - 2026-11-30
 
 ### Cambiado

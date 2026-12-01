@@ -11,7 +11,7 @@ return {
         end
         assert(GoldPilotDB == nil)
         local sections = addon.Settings.sections()
-        assert(#sections == 4)
+        assert(#sections == 5)
     end,
     ["los ajustes se guardan en los mismos campos de siempre"] = function(addon)
         assert(addon.Settings.set("minimap", false) == true)
@@ -61,7 +61,10 @@ return {
         assert(fields[1].key == "tooltipFields.vendor" and fields[4].key == "tooltipFields.advice")
         local prices = addon.Settings.list("prices")
         assert(#prices == 1 and prices[1].key == "appPrices" and prices[1].default == true)
-        assert(#addon.Settings.list("gathering") == 4)
+        assert(#addon.Settings.list("gathering") == 3)
+        local auction = addon.Settings.list("auction")
+        assert(#auction == 8)
+        assert(auction[1].key == "sniper" and auction[2].key == "fullScan" and auction[8].key == "sound")
     end,
     ["/gpilot set lista, cambia y avisa de las claves o valores incorrectos"] = function(addon, mock)
         SlashCmdList.GOLDPILOT("set fullScan off")
@@ -85,5 +88,55 @@ return {
         assert(ref and ref.class == "EXT" and ref.price == 100)
         assert(addon.Settings.set("appPrices", false) == true)
         assert(addon.Valuation.reference({}, "casa", 25, 1000) == nil)
+    end,
+    ["los ajustes numéricos tienen pasos, redondean y se acotan"] = function(addon)
+        GoldPilotDB = nil
+        assert(addon.Settings.get("minProfit") == 50)
+        assert(addon.Settings.get("minMargin") == 10)
+        assert(addon.Settings.get("maxUntested") == 10000)
+        local profit = addon.Settings.byKey.minProfit
+        assert(profit.type == "number" and profit.min == 1 and profit.max == 100000)
+        assert(profit.format == "money" and #profit.steps == 15)
+        local margin = addon.Settings.byKey.minMargin
+        assert(margin.format == "percent" and #margin.steps == 26)
+        assert(addon.Settings.set("minProfit", 12.6) == true)
+        assert(addon.Settings.get("minProfit") == 13)
+        assert(addon.Settings.set("minProfit", 0) == true)
+        assert(addon.Settings.get("minProfit") == 1)
+        assert(addon.Settings.set("minMargin", 99) == true)
+        assert(addon.Settings.get("minMargin") == 50)
+        assert(addon.Settings.set("minMargin", -5) == true)
+        assert(addon.Settings.get("minMargin") == 0)
+        assert(addon.Settings.set("minMargin", "abc") == false)
+        assert(addon.Settings.get("minMargin") == 0)
+        assert(addon.Settings.set("maxUntested", "2500") == true)
+        assert(addon.Settings.get("maxUntested") == 2500)
+    end,
+    ["parseMoney entiende oro, plata, cobre y cobres sueltos"] = function(addon)
+        assert(addon.parseMoney("2g50s10c") == 25010)
+        assert(addon.parseMoney("75s") == 7500)
+        assert(addon.parseMoney("30c") == 30)
+        assert(addon.parseMoney("120") == 120)
+        assert(addon.parseMoney("1o") == 10000)
+        assert(addon.parseMoney("abc") == nil)
+        assert(addon.parseMoney(nil) == nil)
+    end,
+    ["/gpilot set acepta dinero y porcentaje en los ajustes numéricos"] = function(addon, mock)
+        SlashCmdList.GOLDPILOT("set minProfit 1g20s")
+        assert(addon.Settings.get("minProfit") == 12000)
+        assert(mock.output[#mock.output]:find(string.format(addon.L.SETTINGS_CHANGED, "minProfit",
+            addon.Theme.money(12000)), 1, true))
+        SlashCmdList.GOLDPILOT("set MINMARGIN 15%")
+        assert(addon.Settings.get("minMargin") == 15)
+        SlashCmdList.GOLDPILOT("set minMargin abc")
+        assert(addon.Settings.get("minMargin") == 15)
+        assert(mock.output[#mock.output]:find(string.format(addon.L.SETTINGS_INVALID, "minMargin"), 1, true))
+        SlashCmdList.GOLDPILOT("set")
+        local percentLine, moneyLine
+        for _, line in ipairs(mock.output) do
+            if line:find("minMargin = 15 %", 1, true) then percentLine = line end
+            if line:find("minProfit = " .. addon.Theme.money(12000), 1, true) then moneyLine = line end
+        end
+        assert(percentLine and moneyLine)
     end,
 }

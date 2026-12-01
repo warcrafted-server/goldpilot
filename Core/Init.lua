@@ -3,6 +3,32 @@ _G.GoldPilot = addon
 addon.name = addonName
 addon.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(addonName, "Version")) or "desconocida"
 
+-- Importes escritos a mano: «2g50s10c», «75s», «30c», «1o» o un número suelto en cobres.
+local function parseMoney(text)
+    text = string.lower(text or "")
+    if string.match(text, "^%d+$") then return tonumber(text) end
+    local total, found = 0, false
+    for amount, unit in string.gmatch(text, "(%d+)%s*([gsco])") do
+        local factor = (unit == "g" or unit == "o") and 10000 or unit == "s" and 100 or 1
+        total, found = total + tonumber(amount) * factor, true
+    end
+    return found and total or nil
+end
+addon.parseMoney = parseMoney
+
+local function describe(definition, value)
+    if definition.format == "percent" then return tostring(value) .. " %" end
+    if definition.type == "number" then return addon.Theme.money(value) end
+    return value == true and addon.L.SETTINGS_ON or addon.L.SETTINGS_OFF
+end
+
+local function findDefinition(key)
+    local wanted = string.lower(key or "")
+    for _, definition in ipairs(addon.Settings.definitions) do
+        if string.lower(definition.key) == wanted then return definition end
+    end
+end
+
 local function sessionValues(session)
     local ok, current = addon.Compat.call("time")
     current = ok and tonumber(current) or 0
@@ -27,27 +53,35 @@ local function command(input)
             addon.Log:info(addon.L.SETTINGS_LIST_HEADER)
             for _, section in ipairs(addon.Settings.sections()) do
                 for _, definition in ipairs(addon.Settings.list(section)) do
-                    local current = addon.Settings.get(definition.key) == true
                     addon.Log:info(string.format(addon.L.SETTINGS_LINE, definition.key,
-                        current and addon.L.SETTINGS_ON or addon.L.SETTINGS_OFF, addon.L[definition.label]))
+                        describe(definition, addon.Settings.get(definition.key)), addon.L[definition.label]))
                 end
             end
             return
         end
-        if addon.Settings.get(key) == nil then
+        local definition = findDefinition(key)
+        if not definition then
             addon.Log:info(string.format(addon.L.SETTINGS_UNKNOWN, key))
             return
         end
-        local text = string.lower(argument or "")
         local value
-        if text == "on" or text == "true" or text == "1" then value = true
-        elseif text == "off" or text == "false" or text == "0" then value = false end
-        if value == nil or not addon.Settings.set(key, value) then
+        if definition.type == "number" then
+            if definition.format == "percent" then
+                value = tonumber((string.gsub(argument or "", "[%%%s]", "")))
+            else
+                value = parseMoney(argument)
+            end
+        else
+            local text = string.lower(argument or "")
+            if text == "on" or text == "true" or text == "1" then value = true
+            elseif text == "off" or text == "false" or text == "0" then value = false end
+        end
+        if value == nil or not addon.Settings.set(definition.key, value) then
             addon.Log:info(string.format(addon.L.SETTINGS_INVALID, key))
             return
         end
-        addon.Log:info(string.format(addon.L.SETTINGS_CHANGED, key,
-            value and addon.L.SETTINGS_ON or addon.L.SETTINGS_OFF))
+        addon.Log:info(string.format(addon.L.SETTINGS_CHANGED, definition.key,
+            describe(definition, addon.Settings.get(definition.key))))
         return
     elseif subcommand == "ledger" or subcommand == "libro" then
         local ok, now = addon.Compat.call("time")

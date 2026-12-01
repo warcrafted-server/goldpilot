@@ -3,6 +3,13 @@ local _, addon = ...
 addon.Main = { tabs = {}, tabOrder = {}, registeredTabs = {} }
 local Main = addon.Main
 
+-- El valor puede cambiar desde /gpilot set con la pestaña abierta: solo se reescribe la casilla.
+addon.Events:subscribe("main", "GOLDPILOT_SETTING_CHANGED", function(key)
+    local page = Main.pages and Main.pages.settings
+    local row = page and page.rows and page.rows[key]
+    if row and row.refresh then row.refresh() end
+end)
+
 local function inCombat()
     return InCombatLockdown and InCombatLockdown()
 end
@@ -16,6 +23,206 @@ end
 local function setPoint(frame, saved)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", UIParent, "CENTER", tonumber(saved.x) or 0, tonumber(saved.y) or 0)
+end
+
+-- Paso más cercano al valor guardado (puede venir de /gpilot set con otro importe).
+local function nearestStep(steps, value)
+    local best = 1
+    for index, step in ipairs(steps) do
+        if math.abs(step - value) < math.abs(steps[best] - value) then best = index end
+    end
+    return best
+end
+
+-- Importe sin iconos ni colores, editable: «2g50s», «75s», «30c».
+local function plainMoney(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local text = ""
+    if gold > 0 then text = text .. gold .. "g" end
+    if silver > 0 then text = text .. silver .. "s" end
+    if rest > 0 or text == "" then text = text .. rest .. "c" end
+    return text
+end
+
+local function valueText(definition, value)
+    if definition.format == "percent" then return tostring(value) .. " %" end
+    return plainMoney(value)
+end
+
+local function parseValue(definition, text)
+    if definition.format == "percent" then return tonumber((string.gsub(text or "", "[%%%s]", ""))) end
+    return addon.parseMoney(text)
+end
+
+local function settingsContainer(page)
+    local container = CreateFrame("Frame", nil, page)
+    container:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+    container:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    return container
+end
+
+local function buildGeneralSettings(page, root, sync)
+    local function column(left, right)
+        local panel = addon.Widgets.panel(root, root.GetFrameLevel and root:GetFrameLevel())
+        panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -52)
+        panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", right, 16)
+        return panel
+    end
+    local function fill(panel, sections, x)
+        local y = -16
+        for _, section in ipairs(sections) do
+            local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y)
+            title:SetText(addon.L["SETTING_" .. string.upper(section)])
+            y = y - 24
+            for _, definition in ipairs(addon.Settings.list(section)) do
+                local box = addon.Widgets.checkbox(root, addon.L[definition.label],
+                    addon.Settings.get(definition.key) == true, function(checked)
+                        if inCombat() then return end
+                        addon.Settings.set(definition.key, checked)
+                        sync()
+                    end)
+                box:SetPoint("TOPLEFT", root, "TOPLEFT", x, y - 52)
+                page.checkboxes[definition.key] = box
+                y = y - 32
+            end
+            if section == "prices" then
+                page.marketAge = page.marketAge or panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                page.marketAge:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y - 4)
+                page.marketAge:SetWidth(320); page.marketAge:SetJustifyH("LEFT")
+                page.marketSource = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                page.marketSource:SetPoint("TOPLEFT", page.marketAge, "BOTTOMLEFT", 0, -6)
+                page.marketSource:SetWidth(320); page.marketSource:SetJustifyH("LEFT")
+                page.marketSource:SetText(addon.L.SETTING_APP_PRICES_SOURCE)
+                page.marketSource:SetTextColor(0.65, 0.65, 0.65)
+                page.marketReload = page.marketReload or addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
+                page.marketReload:SetSize(160, 24); page.marketReload:SetPoint("TOPLEFT", page.marketSource, "BOTTOMLEFT", 0, -4)
+                page.marketReload:SetText(addon.L.MARKET_RELOAD)
+                page.marketReload:SetScript("OnClick", function() addon.Market.reload() end)
+                y = y - 94
+            end
+            y = y - 16
+        end
+    end
+    local leftSections, rightSections = {}, {}
+    for _, section in ipairs(addon.Settings.sections()) do
+        if section ~= "auction" then
+            if section == "fields" or section == "prices" then rightSections[#rightSections + 1] = section
+            else leftSections[#leftSections + 1] = section end
+        end
+    end
+    fill(column(14, 376), leftSections, 24)
+    fill(column(384, 746), rightSections, 394)
+end
+
+-- Cada ajuste numérico ocupa una fila: nombre y ayuda arriba, deslizador por pasos y casilla abajo.
+local function buildNumberSetting(page, panel, definition, y)
+    local row = CreateFrame("Frame", nil, panel)
+    row:SetSize(330, 44)
+    row:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, y)
+
+    local label = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    label:SetText(addon.L[definition.label])
+
+    local tip = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    tip:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -13)
+    tip:SetWidth(330)
+    if tip.SetWordWrap then tip:SetWordWrap(false) end
+    if tip.SetTextColor then tip:SetTextColor(0.64, 0.58, 0.49) end
+    tip:SetText(addon.L[definition.label .. "_TIP"] or "")
+
+    local box
+    local function refresh()
+        if box and not box:HasFocus() then
+            box:SetText(valueText(definition, addon.Settings.get(definition.key)))
+        end
+    end
+    local slider = addon.Widgets.slider(row, definition.steps, function(index)
+        if inCombat() then return end
+        local step = definition.steps[math.floor(tonumber(index) + 0.5)]
+        if not step then return end
+        addon.Settings.set(definition.key, step)
+        refresh()
+    end)
+    slider:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -26)
+    box = addon.Widgets.editBox(row)
+    box:SetPoint("LEFT", slider, "RIGHT", 12, 0)
+    box:SetScript("OnEnterPressed", function(self)
+        if inCombat() then return end
+        local value = parseValue(definition, self:GetText())
+        if value then addon.Settings.set(definition.key, value) end
+        self:ClearFocus()
+        refresh()
+        slider.syncing = true
+        slider:SetValue(nearestStep(definition.steps,
+            tonumber(addon.Settings.get(definition.key)) or definition.default))
+        slider.syncing = false
+    end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); refresh() end)
+    box:SetScript("OnEditFocusLost", refresh)
+
+    local current = tonumber(addon.Settings.get(definition.key)) or definition.default
+    slider.syncing = true
+    slider:SetValue(nearestStep(definition.steps, current))
+    slider.syncing = false
+    box:SetText(valueText(definition, current))
+
+    page.rows[definition.key] = { definition = definition, slider = slider, box = box, refresh = refresh }
+    return y - 48
+end
+
+local function buildAuctionSettings(page, root, sync)
+    local panel = addon.Widgets.panel(root, root.GetFrameLevel and root:GetFrameLevel())
+    panel:SetPoint("TOPLEFT", root, "TOPLEFT", 14, -52)
+    panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", 376, 16)
+    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
+    title:SetText(addon.L.SETTING_AUCTION)
+    local y = -34
+    for _, definition in ipairs(addon.Settings.list("auction")) do
+        if definition.type == "number" then
+            y = buildNumberSetting(page, panel, definition, y)
+        else
+            local box = addon.Widgets.checkbox(panel, addon.L[definition.label],
+                addon.Settings.get(definition.key) == true, function(checked)
+                    if inCombat() then return end
+                    addon.Settings.set(definition.key, checked)
+                    sync()
+                end)
+            box:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, y)
+            page.checkboxes[definition.key] = box
+            y = y - 32
+        end
+    end
+end
+
+local function buildSettingsPageButtons(page)
+    page.pageButtons = {}
+    local buttons = {
+        { name = "general", label = addon.L.SETTING_GENERAL },
+        { name = "auction", label = addon.L.SETTING_AUCTION },
+    }
+    local offset = 14
+    for _, entry in ipairs(buttons) do
+        local button = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
+        button:SetSize(96, 24)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", offset, -12)
+        button.caption = entry.label
+        button:SetText(entry.label)
+        button:SetScript("OnClick", function() page.selectPage(entry.name) end)
+        page.pageButtons[entry.name] = button
+        offset = offset + 100
+    end
+end
+
+local function paintSettingsPageButtons(page, name)
+    if not page or not page.pageButtons then return end
+    for pageName, button in pairs(page.pageButtons) do
+        local active = pageName == name
+        button:SetText((active and "|cffffd100" or "") .. button.caption .. (active and "|r" or ""))
+    end
 end
 
 local function buildWindow()
@@ -79,6 +286,15 @@ local function buildWindow()
             for key, box in pairs(page.checkboxes or {}) do
                 box:SetChecked(addon.Settings.get(key) == true)
             end
+            for _, row in pairs(page.rows or {}) do
+                local current = tonumber(addon.Settings.get(row.definition.key)) or row.definition.default
+                if row.refresh then row.refresh() end
+                if row.slider then
+                    row.slider.syncing = true
+                    row.slider:SetValue(nearestStep(row.definition.steps, current))
+                    row.slider.syncing = false
+                end
+            end
             if page.marketAge then
                 local houseKey = addon.AuctionHouse.houseKey()
                 local house = addon.Market.house(houseKey)
@@ -101,59 +317,32 @@ local function buildWindow()
                 if house and enabled then page.marketReload:Show() else page.marketReload:Hide() end
             end
         end
-        if not page.checkboxes then
+        if not page.built then
+            page.built = true
             page.checkboxes = {}
-            local function column(left, right)
-                local panel = addon.Widgets.panel(page, page.GetFrameLevel and page:GetFrameLevel())
-                panel:SetPoint("TOPLEFT", page, "TOPLEFT", left, -52)
-                panel:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", right, 16)
-                return panel
-            end
-            local function fill(panel, sections, x)
-                local y = -16
-                for _, section in ipairs(sections) do
-                    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y)
-                    title:SetText(addon.L["SETTING_" .. string.upper(section)])
-                    y = y - 24
-                    for _, definition in ipairs(addon.Settings.list(section)) do
-                        local box = addon.Widgets.checkbox(page, addon.L[definition.label],
-                            addon.Settings.get(definition.key) == true, function(checked)
-                                if inCombat() then return end
-                                addon.Settings.set(definition.key, checked)
-                                sync()
-                            end)
-                        box:SetPoint("TOPLEFT", page, "TOPLEFT", x, y - 52)
-                        page.checkboxes[definition.key] = box
-                        y = y - 32
-                    end
-                    if section == "prices" then
-                        page.marketAge = page.marketAge or panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                        page.marketAge:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y - 4)
-                        page.marketAge:SetWidth(320); page.marketAge:SetJustifyH("LEFT")
-                        page.marketSource = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                        page.marketSource:SetPoint("TOPLEFT", page.marketAge, "BOTTOMLEFT", 0, -6)
-                        page.marketSource:SetWidth(320); page.marketSource:SetJustifyH("LEFT")
-                        page.marketSource:SetText(addon.L.SETTING_APP_PRICES_SOURCE)
-                        page.marketSource:SetTextColor(0.65, 0.65, 0.65)
-                        page.marketReload = page.marketReload or addon.Widgets.frame("Button", nil, panel, "UIPanelButtonTemplate")
-                        page.marketReload:SetSize(160, 24); page.marketReload:SetPoint("TOPLEFT", page.marketSource, "BOTTOMLEFT", 0, -4)
-                        page.marketReload:SetText(addon.L.MARKET_RELOAD)
-                        page.marketReload:SetScript("OnClick", function() addon.Market.reload() end)
-                        y = y - 94
-                    end
-                    y = y - 16
+            page.rows = {}
+            page.containers = {
+                general = settingsContainer(page),
+                auction = settingsContainer(page),
+            }
+            buildGeneralSettings(page, page.containers.general, sync)
+            buildAuctionSettings(page, page.containers.auction, sync)
+            buildSettingsPageButtons(page)
+            page.selectPage = function(name)
+                if inCombat() then return false end
+                if name ~= "auction" then name = "general" end
+                GoldPilotCharDB = GoldPilotCharDB or {}
+                GoldPilotCharDB.settingsPage = name
+                page.currentPage = name
+                for pageName, container in pairs(page.containers) do
+                    if pageName == name then container:Show() else container:Hide() end
                 end
+                paintSettingsPageButtons(page, name)
+                sync()
+                return true
             end
-            local leftSections, rightSections = {}, {}
-            for _, section in ipairs(addon.Settings.sections()) do
-                if section == "fields" or section == "prices" then rightSections[#rightSections + 1] = section
-                else leftSections[#leftSections + 1] = section end
-            end
-            fill(column(14, 376), leftSections, 24)
-            fill(column(384, 746), rightSections, 394)
         end
-        sync()
+        page.selectPage(GoldPilotCharDB and GoldPilotCharDB.settingsPage)
     end)
     for _, tab in ipairs(Main.registeredTabs) do
         if tab.name ~= "inventory" and tab.name ~= "now" and
