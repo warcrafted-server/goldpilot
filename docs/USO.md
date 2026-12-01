@@ -1,0 +1,82 @@
+# Uso de GoldPilot Forever
+
+Guía detallada del addon. Para instalarlo y para la visión del producto, consulta el [README](../README.md) y la [propuesta](PROPUESTA.md).
+
+## Órdenes
+
+- `/gpilot` o `/gpilot window`: abre o cierra la ventana principal.
+- `/gpilot help`: muestra la ayuda; `/gpilot version`, la versión.
+- `/gpilot scan`: lanza un escaneo completo de la subasta abierta.
+- `/gpilot lista` o `/gpilot lista <enlace o id> <precio> <cantidad>`: abre GP Compras o añade un objeto a la lista de la compra.
+- `/gpilot ganancias`: abre GP Ganancias en la subasta o la página Ganancias de la ventana.
+- `/gpilot watch <enlace>`: sigue o deja de seguir un objeto.
+- `/gpilot ledger`: resume las operaciones del mes; `/gpilot bags`, el valor estimado de las bolsas.
+- `/gpilot session [end]` y `/gpilot hud`: consultan o cierran la sesión de recolección y muestran u ocultan su panel.
+- `/gpilot route`: resume el estado de la ruta; `/gpilot minimap`, muestra u oculta el botón del minimapa.
+- `/gpilot set [<clave> on|off|valor]`: lista los ajustes o cambia uno.
+- `/gpilot diag [ah|recetas]`: genera un diagnóstico del cliente y de las ventanas abiertas.
+
+## Tooltips
+
+Pasa el cursor por un objeto compatible para ver su precio de vendedor y, si se ha observado, su precio de subasta, la antigüedad y la recomendación. Mantén **Mayús** para ver más detalle. Las líneas se pueden activar o desactivar en Ajustes.
+
+## La subasta
+
+GoldPilot tiene un único acceso a la subasta: el escaneo completo, las consultas de precios y la vigilancia pasan por la misma cola. Las consultas forzadas (tras una compra) van primero; después las urgentes (gangas nuevas), las gangas a la vista y, por último, los precios del tooltip, las bolsas y el banco.
+
+### Escaneo completo
+
+- Al abrir la subasta, GoldPilot hace un escaneo completo si la casilla de Ajustes está activa (lo está por defecto): descarga el listado entero en 30-40 s y de ahí salen los precios y las medianas.
+- El servidor permite uno cada 15 minutos, contados desde la petición. Una barra fina junto a la subasta muestra el progreso y cuándo estará disponible el siguiente; un clic en ella lo pide.
+- `/gpilot scan` lo lanza a mano con la subasta abierta. Si otro addon lanza un escaneo, GoldPilot aprovecha sus datos.
+- Al terminar, el chat muestra `Subasta: N objetos leídos` y la vigilancia empieza a trabajar con lo leído.
+
+### Vigilancia continua
+
+Con una pestaña de GoldPilot a la vista y la vigilancia activada, GoldPilot recorre el resumen de la subasta por precio: lo que baja del precio de vendedor se comprueba al momento, lo que sube se corrige o se retira, y lo que ya no aparece se da por vendido. No consulta nada cuando la pestaña no está a la vista, para no pisar al jugador ni a otros addons.
+
+### Comprar: pestaña GoldPilot
+
+La pestaña **GoldPilot** de la subasta lista las gangas por beneficio: objetos por debajo del precio de vendedor que dejan al menos la ganancia y el margen mínimos de Ajustes. Las que aún no se han comprobado en vivo salen en gris.
+
+- **Comprar** paga como máximo el coste mostrado; si el precio sube antes de confirmarse, la compra se cancela sola. **Mayús** compra una sola unidad.
+- En equipo, el clic compra el anuncio más barato entero, al precio mostrado. Si el juego no deja comprar equipo desde GoldPilot, el botón **Ver** lo abre en la pestaña Comprar.
+- Los objetos que aún no se han vendido al mercader salen marcados **sin probar** y la compra se limita al tope de la página Subasta.
+- Un aviso arriba en la pantalla y la barra de progreso informan de las gangas nuevas y del escaneo.
+
+### Lista de la compra: pestaña GP Compras
+
+Cada objeto de la lista guarda un precio máximo por unidad y las unidades que quieres. Se añade con **Mayús+clic derecho** sobre un objeto (bolsas o resultados de la pestaña Comprar), con el botón **+ Lista** de la ficha de un objeto en Comprar, o arrastrándolo al botón Añadir. Clic derecho en una fila para editar el máximo y la cantidad.
+
+La columna «Faltan» descuenta lo comprado y el botón de compra usa el mismo seguro de precio que las gangas. La vigilancia avisa cuando algo baja de tu máximo. Las compras de la lista no cuentan como negocio en Ganancias.
+
+### Ganancias: pestaña GP Ganancias
+
+La pestaña **GP Ganancias** de la subasta y la página **Ganancias** de `/gpilot` muestran el registro del negocio: invertido, vendido al vendedor, ganancia, rendimiento y pérdidas de hoy, esta semana, este mes, 7 y 30 días, y por objetos, por semanas o por meses (13 de cada).
+
+Solo se anotan las gangas compradas con GoldPilot y las unidades de esos objetos vendidas al mercader. Lo de la lista de la compra no cuenta. Vende con clic derecho: arrastrar el objeto al mercader no se anota.
+
+### Mis subastas
+
+En la pestaña Subastas, **Mis subastas** marca tus anuncios rebajados, los que van bien y los vendidos, y permite cancelar los rebajados con doble confirmación. Comprueba en vivo el precio actual de otros vendedores, también por variante del equipo, y te dice al momento si te han rebajado y a cuánto volver a ponerla.
+
+### Vender
+
+Al poner un objeto para vender en la subasta, el asistente muestra referencias, ofertas de otros vendedores, precio sugerido, neto y depósito, y permite rellenar el precio; tú decides si lo publicas.
+
+## La ventana `/gpilot`
+
+Tiene seis pestañas: Ahora, Inventario, Comercio, Ganancias, Zonas y Ajustes.
+
+- **Ahora** reúne consejos para vender, recoger correo y revisar objetos guardados en otros personajes. Con la aplicación de escritorio en marcha unos días, avisa de qué tienes en las bolsas que hoy vale bastante más o menos de lo habitual, para venderlo ya o esperar. Selecciona una tarjeta para ver el motivo y los objetos más valiosos; desde las tarjetas de venta puedes abrir Inventario. El botón de ámbito cambia entre el personaje actual y toda la cuenta.
+- **Inventario** muestra el valor neto de lo vendible, el valor si todo se vende al vendedor, los objetos sin precio y las observaciones viejas. Filtra por nombre, oculta reservados y selecciona un objeto para ver cantidades por personaje y ubicación, precios y recomendación. Reservar aparta toda la cantidad (Mayús reserva una unidad más); Seguir añade el objeto a las consultas de subasta.
+- **Comercio** reúne ventas, compras y devoluciones agrupadas por objeto: filtra por personaje o cuenta y por los últimos 7 días, 30 días o todo el historial, y resume los precios medios, la ganancia de reventa, las ventas al vendedor de lo comprado, las existencias sin vender y el balance.
+- **Ganancias** es el mismo informe de la pestaña GP Ganancias, con la ventana abierta.
+- **Zonas** reúne el oro por hora medido de cada zona y el historial de sesiones; crea una ruta compacta de recolección de hierbas y minerales que busca una zona rentable para una vuelta de 5 a 15 minutos. Se dibuja en el mapa del mundo, sigue tu posición, resalta la siguiente parada, puede marcarla en TomTom y ajusta el valor de los puntos con las visitas con y sin nodo.
+- **Ajustes** se divide en General y Subasta. General tiene el botón del minimapa, las líneas del tooltip, el asistente de venta, Mis subastas, los precios de la aplicación (con su antigüedad y el botón «Actualizar precios») y las opciones de recolección (panel de sesión, TomTom y recordar el terreno). Subasta tiene las pestañas de GoldPilot, el escaneo completo al abrir, la vigilancia continua, la ganancia mínima, el margen mínimo, el tope sin probar, «Solo lo que puedo pagar» y el aviso sonoro. Los tres valores se ajustan con un deslizador y un valor exacto.
+
+Cualquier botín de nodos y criaturas (desuello incluido) abre un panel movible con el oro por hora de la sesión; pasa a pausa si dejas de recoger y resume la sesión en el chat al terminar. El panel se muestra u oculta con la casilla de Ajustes. Tras 20 minutos activos, Ahora añade el consejo de tu mejor zona.
+
+## Si venías de AHBot
+
+GoldPilot absorbe AHBot: ya no hacen falta los dos addons. En el primer inicio de sesión, deja **AHBot activo** para que el juego cargue sus datos; GoldPilot importa una vez su lista de la compra, su registro de ganancias y su lista negra, y lo dice en el chat. Después desactiva AHBot: si los dos están activos a la vez, los dos consultan la subasta y se pisan.

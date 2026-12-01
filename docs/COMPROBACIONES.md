@@ -179,6 +179,22 @@ Con el paquete publicable (`python tools/empaquetar.py`, descomprimir `dist/Gold
 - [ ] Ajustes: los textos caben en su columna y las casillas responden.
 - [ ] «Subasta del banco» con un objeto dice «visto hace…».
 
+## 0.42.0
+
+- [ ] Con AHBot instalado y activo, al entrar la primera vez el chat dice cuántos objetos de la lista de la compra, días de ganancias y objetos de la lista negra se han importado, y avisa de que conviene desactivarlo.
+- [ ] Con AHBot ya desactivado, al volver a entrar no se repite la importación ni salen errores.
+- [ ] El escaneo completo arranca al abrir la subasta y el siguiente se puede pedir a los 15 min; sin AHBot responde a la primera y no se pisa con otras consultas.
+- [ ] La pestaña GoldPilot sale en la subasta, la barra dice el próximo escaneo y un clic en ella lo pide.
+- [ ] Compra de una commodity con el botón Comprar: se compra al precio mostrado; si el servidor pide más, se cancela sola.
+- [ ] Compra de equipo: compra el anuncio más barato, Mayús compra una sola unidad y, si el servidor lo registra como puja, lo avisa.
+- [ ] Un objeto que aún no se ha vendido al mercader sale marcado «sin probar» y la compra respeta el tope de la página Subasta.
+- [ ] Al intentar vender al mercader algo que no compra, sale el aviso de la lista negra y el objeto deja de salir como ganga.
+- [ ] GP Compras: añadir con Mayús+clic derecho y con «+ Lista», editar máximo y cantidad, y comprar desde la lista.
+- [ ] GP Ganancias y la página Ganancias de `/gpilot`: cambian de período (hoy, semana, mes, 7 y 30 días) y agrupan por semanas y meses.
+- [ ] Mis subastas comprueba en vivo el precio actual, también por variante de equipo, y avisa al momento si te han rebajado.
+- [ ] El tooltip muestra precio de vendedor, precio de subasta con su antigüedad y el detalle con Mayús.
+- [ ] Ajustes: la página Subasta muestra el deslizador y el valor exacto de ganancia mínima, margen mínimo y tope sin probar, y las casillas responden.
+
 ## Diagnóstico de la subasta
 
 - [ ] Abre la casa de subastas y escribe `/gpilot diag ah`: el chat explica los pasos.

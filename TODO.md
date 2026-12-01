@@ -2,11 +2,7 @@
 
 ## Alta
 
-- [ ] Probar en juego «Vender al vendedor» con las subastas del programa (0.40.0) y que `GoldPilotDB.vendorPrices` se rellene.
-
-- [ ] Probar en juego el precio en vivo de Gangas y Mi lista
-
-- [ ] Probar en juego el tope de compra de Gangas
+- [ ] Probar en el juego la 0.42.0 (ver [docs/COMPROBACIONES.md](docs/COMPROBACIONES.md))
 
 - [ ] Probar en juego Mis subastas en vivo, también con equipo de sufijo
 
@@ -15,8 +11,7 @@
 - [ ] Programa local (`.agents/plans/goldpilot-app/`): antes de distribuirlo, revisar las condiciones de uso de la API de Blizzard y empaquetarlo.
 - [ ] Probar en juego los precios del programa: tooltip de un objeto sin escanear, `/gpilot diag`, botón y antigüedad.
 - [ ] Blackwater: el programa local no baja la casa neutral porque el addon no guarda precios con esa clave.
-- [ ] Probar en juego Mi lista con precios de la aplicación sin escaneo, el asterisco y el aviso.
-- [ ] Probar en juego: Comercio, ventas a vendedor, «Cancelar» en Mis subastas y quitar objetos de Mi lista.
+- [ ] Probar en juego: Comercio, ventas a vendedor y «Cancelar» en Mis subastas.
 
 - [ ] Probar en juego las tarjetas de Ahora para vender ya o esperar con varios días de datos de la aplicación.
 
@@ -44,7 +39,8 @@
 
 - Tiempos de reaparición de nodos: la observación propia no los predice con muchos jugadores por capa (D8).
 - Escaneo de resumen como el de Auctionator: el completo da también la mediana, en 30-40 s sin tirones.
-- Automatizar acciones de subasta: requiere clic del jugador y rozaría las normas. Las compras de gangas las hace el addon AHBot; el botón «Comprar siguiente» (0.41.0) se guarda sin unir en la rama `addon-0.41-comprar-siguiente`. Nunca un bot fuera del juego.
+- Automatizar acciones de subasta: requiere clic del jugador y rozaría las normas. Nunca un bot fuera del juego.
+- Rama `addon-0.41-comprar-siguiente`: la sustituye la compra a un clic de AHBot (0.42.0).
 - Comprar en la subasta para vender al vendedor como fuente de oro: medido el 2026-11-29, los bots lo dejan a 1 cobre del precio de vendedor (≈0,15 o por casa). Se mantiene la sección, pero no se invierte más en ella.
 - Base de precios empaquetada en el addon: datos viejos presentados como actuales.
 - Rotación estimada con la API de Blizzard y un recolector en un VPS: haría depender el addon de un servidor privado y no serviría a quien lo descargue.

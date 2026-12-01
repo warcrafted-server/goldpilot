@@ -8,6 +8,7 @@ Registro breve de las decisiones importantes: contexto, decisión, alternativas 
 - **Decisión:** GoldPilot se centra en recomendar, explicar y medir el beneficio real; obtiene precios de sus propias observaciones y de su aplicación opcional.
 - **Actualización (2026-11-24):** a petición del autor se hace escaneo completo al abrir la subasta (30-40 s, límite de 15 min), como fuente de datos propia; la diferencia sigue siendo la recomendación.
 - **Aceptada (2026-11-26):** la función principal es decir qué es lo mejor en cada momento para ganar el máximo oro. El escaneo es el medio. Las herramientas de subasta (vender, mis subastas, comprar) entran para poder prescindir de Auctionator, siempre al servicio del consejo.
+- **Actualización (2026-12-01):** la fusión con AHBot (D18) mantiene esta decisión: GoldPilot sigue aconsejando y ahora también compra en la subasta, siempre con un clic del jugador.
 
 ## D2. Clase de dato obligatoria en cada cifra — aceptada (2026-11-26)
 
@@ -107,3 +108,9 @@ Registro breve de las decisiones importantes: contexto, decisión, alternativas 
 
 - **Decisión:** la pestaña principal será «Ahora»: una lista corta de acciones ordenadas por oro por hora o por ganancia, cada una con su porqué y su confianza. Las demás pestañas (Inventario, Libro, Rutas) la alimentan.
 - **Orden:** primero lo que ya se puede aconsejar con datos (vender, recoger correo, reservar), y se amplía según haya sesión de recolección y rutas.
+
+## D18. Fusión de AHBot — aceptada (2026-12-01)
+
+- **Contexto:** AHBot y GoldPilot, del mismo autor, consultaban la subasta a la vez y se pisaban. Con los dos activos, el escaneo completo de AHBot no respondió en toda una noche; con GoldPilot desactivado respondió a la primera en 20 s (228 023 anuncios).
+- **Decisión:** un único acceso a la subasta (`State/Scanner.lua`, portado de AHBot) y todo lo que aportaba AHBot se porta a GoldPilot: gangas bajo el precio de vendedor, lista de la compra, registro de ganancias, vigilancia continua, lista negra del mercader y compra a un clic. Desaparece el apartado de gangas antiguo. El negocio que se persigue es comprar en la subasta y vender al vendedor.
+- **Descartado:** mantener los dos addons activos y seguir con el escaneo propio de GoldPilot en paralelo al de AHBot, que es lo que hacía que las consultas se pisaran.

@@ -21,7 +21,7 @@ Core/                    Init, Events, Modules, Compat, Log, Diag, Migrations, S
 Locales/                 Locale.lua, enUS.lua, esES.lua
 Data/Local/              Semillas de wowdata solo para pruebas locales (ignorada por git y por .pkgmeta)
 Store/                   Almacén de precios, historial, libro de operaciones (subasta y vendedor) y visitas de la ruta (lógica pura)
-State/                   Colectores: Bags, Bank, Money, AuctionHouse, Mail, Loot, Professions, RoutePlan, RouteFollow, Location
+State/                   Colectores: Bags, ItemData, Vendor, Scanner, ScanPrices, Sweep, Merchant, AuctionHouse, Mail, Loot, Professions, Maintenance, Trail, RoutePlan, RouteFollow
 Engine/                  Valoración, asistente de venta, asesor, proveedores de recomendaciones y rutas de recolección (lógica pura)
 Sources/                 Fuentes de precio propias y datos externos de la aplicación, si se habilitan
 UI/                      Tema, ventana principal, pestañas, tooltip, asistente de venta, HUD de sesión, mapa y rutas
@@ -83,6 +83,14 @@ GoldPilotDB = {
   chars = { ["Nombre-Ruleset"] = { money=, bags={[itemID]=n}, bank={...}, bankSeen=t, profs={...} } },
   watch = { [itemKey] = true },
   reserved = { [itemID] = n },
+  deals = { ["<houseKey>"] = { t=, items={ [itemID]={ precio, unidades, ... } } } },
+  unsellable = { [itemID] = true },   -- el mercader no compra este objeto (lista negra)
+  vendorOK = { [itemID] = true },     -- el mercader ya ha comprado este objeto
+  shopping = { [itemID] = { max=, qty=, bought= } },  -- lista de la compra (cuenta)
+  profit = { stock={ ["Nombre-Reino"]={ [itemID]={qty=, cost=} } },
+             days={ ["AAAA-MM-DD"]={ bought=, spent=, sold=, revenue=, profit=, items={...} } } },
+  buy = { noDirectItem=, manualConfirm= },  -- seguros de la compra a un clic
+  importedAHBot = true,               -- ya se importaron los datos de AHBot
   sessions = { { start=t, stop=t, char="Nombre", active=n, coin=, loots=, nodes=, items={[itemKey]=n},
                  lastMap=mapID, maps={[mapID]={active=, coin=, items={[itemKey]=n}}} }, ... },
             -- últimas 50 sesiones de recolección, resumidas
@@ -104,21 +112,30 @@ GoldPilotDB = {
 
 | Colector | Lee | Cuándo |
 |---|---|---|
-| `Bags`, `Money` | contenido de bolsas y oro | `BAG_UPDATE_DELAYED` (agrupado), `PLAYER_MONEY` |
-| `Bank` | banco y bolsas del banco; si PocketBank está instalado, sus existencias de toda la cuenta (su API pública, en tiempo de ejecución) | Al abrir el banco |
-| `AuctionHouse` | resultados de búsquedas, propias, cola de consultas | Solo con la subasta abierta |
+| `Bags` | bolsas, equipo puesto y banco del personaje, y su oro | `BAG_UPDATE_DELAYED` (agrupado), apertura del banco |
+| `Vendor`, `ItemData` | precio de vendedor, nombre, icono y si es commodity; datos estáticos del objeto y precio guardado | Cuando el cliente carga el objeto |
+| `Scanner` | escaneo completo, búsquedas en vivo y resumen de la subasta | Solo con la subasta abierta |
+| `ScanPrices` | precios del escaneo agrupados por clave (el equipo por variante) | Al leer cada anuncio del escaneo |
+| `Sweep` | resumen de la subasta en bucle, por precio, entre escaneos | Con una pestaña de GoldPilot a la vista |
+| `Merchant` | ventas al mercader y rechazos (lista negra) | Con el mercader abierto |
+| `AuctionHouse` | resultados de búsquedas y cola de consultas de precios | Solo con la subasta abierta |
 | `Mail` | facturas de subasta y correos de caducidad | Al abrir el buzón |
 | `Loot` | objeto, cantidad, origen (nodo, PNJ) y mapa | `LOOT_READY` / `LOOT_CLOSED` |
 | `Professions` | profesiones y nivel; recetas al abrir la ventana (`State/Professions.lua` lee la habilidad sin caché para las rutas) | `SKILL_LINES_CHANGED`, apertura de profesión |
-| `Location` | mapa y zona | `ZONE_CHANGED_NEW_AREA` |
 
-**Cola de consultas a la subasta**: prioridad (objeto que el jugador va a vender > seguidos > bolsas > reactivos), una consulta en vuelo a la vez, se pausa con los eventos de límite y se reanuda; se detiene al cerrar la subasta.
+**Punto único de acceso a la subasta**: solo `State/Scanner.lua` llama a `C_AuctionHouse.ReplicateItems`, `SendSearchQuery`, `SendBrowseQuery` y `RequestMoreBrowseResults`. Los demás módulos piden por él o escuchan lo que lee, y una prueba (`tests/test_acceso_unico.py`) lo comprueba.
+
+**Cola de consultas a la subasta**: forzadas (tras una compra) > urgentes (gangas nuevas de la vigilancia) > visibles (gangas a la vista sin comprobar en 20 s) > fondo (precio del tooltip, bolsas y banco). Una consulta en vuelo a la vez, se pausa con los eventos de límite y con el escaneo completo, y se detiene al cerrar la subasta.
 
 ## 7. Motor (`Engine/`)
 
 `Engine/Sell.lua` calcula el precio sugerido, el mínimo que supera al vendedor y el neto tras comisión y depósito sin acceder a la API del juego.
 
-`Engine/Deals.lua` evalúa gangas de vendedor y reventa a partir de precios observados e historial diario, sin acceder a la API del juego.
+`Engine/Deals.lua` evalúa gangas bajo el precio de vendedor a partir de los precios del escaneo, con margen y ganancia mínimos, «solo lo que puedo pagar» y un tope por compra para los objetos que aún no se han vendido al mercader (`GoldPilotDB.vendorOK`), sin acceder a la API del juego.
+
+`Engine/Shopping.lua` mantiene la lista de la compra (precio máximo por unidad, cantidad y unidades compradas) y evalúa las ofertas que caben en ese máximo, sin acceder a la API del juego.
+
+`Engine/Profit.lua` registra cada ganga comprada con GoldPilot y las unidades de esos objetos vendidas al mercader: stock por personaje y totales por día con 400 días de historial, para el informe por períodos, semanas y meses, el rendimiento y las pérdidas.
 
 `Engine/Trading.lua` calcula medias de compra y venta, reventa FIFO, existencias y balance del historial del libro, sin acceder a la API del juego.
 
@@ -138,14 +155,20 @@ Puntuación: `beneficio esperado × confianza × liquidez × peso del perfil`, c
 
 `UI/SellAssist.lua` lee las ofertas y el depósito en la subasta, muestra el consejo junto al formulario de venta y rellena el precio solo cuando el jugador pulsa el botón.
 
-`UI/Deals.lua` muestra gangas o «Mi lista» junto a la pestaña Comprar, abre el objeto seleccionado en la interfaz de Blizzard y avisa de precios que cumplen el máximo guardado; no ejecuta compras. `Store/Shopping.lua` conserva los máximos por objeto en `GoldPilotDB.shopping` y evalúa observaciones recientes.
+`UI/AuctionTabs.lua` añade a la ventana de la subasta las pestañas propias (GoldPilot, GP Compras y GP Ganancias), con su modo de pantalla y el panel lateral de respaldo; se activan o desactivan con el ajuste de la página Subasta.
+
+`UI/Sniper.lua` muestra la pestaña GoldPilot: gangas bajo el precio de vendedor, compra a un clic con seguro de precio (cancela si el servidor pide más, espera la confirmación tardía hasta 60 s y usa `PlaceBid` para equipo) y aviso de las gangas nuevas. `UI/Alert.lua` lleva ese aviso y `UI/ScanBar.lua`, el progreso del escaneo y el próximo disponible.
+
+`UI/Shopping.lua` muestra la pestaña GP Compras con el máximo y la cantidad de cada objeto; se añade con Mayús+clic derecho o «+ Lista» y la compra la hace el mismo botón de Sniper.
+
+`UI/ProfitUI.lua` muestra la pestaña GP Ganancias en la subasta y la página Ganancias de `/gpilot`: hoy, semana, mes, 7 y 30 días, por objetos, semanas y meses, con rendimiento y pérdidas.
 
 `UI/TradingUI.lua` muestra la pestaña Comercio con el resumen del libro (ventas, compras y devoluciones por objeto) y el comercio: período, personaje o cuenta, filtros de reventa, valor estimado de las existencias, balance y el desglose de cada venta.
 
 - Tema derivado de `lorewake/Lorewake/UI/Theme.lua` (mismo autor; se copia y adapta, no se comparte en tiempo de ejecución).
 - Componentes reutilizables: ventana con pestañas, lista con secciones + ficha, franja de métricas, insignia de clase de dato, mini tendencia de texto (▲ ▼ ●) en lugar de gráficas.
 - Tooltip: ganchos con `TooltipDataProcessor` (HER, verificar); dos líneas como máximo, ampliables con Mayús.
-- Panel de subasta anclado a la ventana de la subasta; se crea al primer `AUCTION_HOUSE_SHOW`.
+- Panel lateral de respaldo de las pestañas propias (si el cliente no deja añadirlas) y de Mis subastas; se crea al primer `AUCTION_HOUSE_SHOW`.
 - HUD de sesión de recolección, movible y desactivable.
 - Pestaña Zonas (`UI/Zones.lua`): oro por hora medido por zona, sesiones guardadas y creación de rutas; `UI/RouteMap.lua` dibuja la ruta activa sobre el mapa del mundo con líneas y paradas numeradas.
 - Nada se crea ni se redibuja en combate.
