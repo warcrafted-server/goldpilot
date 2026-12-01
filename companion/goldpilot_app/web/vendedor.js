@@ -7,7 +7,8 @@
 (function () {
   var GoldPilot = window.GoldPilot;
   var formatoOro = window.formatoOro;
-  if (!GoldPilot || !formatoOro) {
+  var grafico = window.grafico;
+  if (!GoldPilot || !formatoOro || !grafico) {
     return;
   }
 
@@ -154,6 +155,333 @@
     }
   };
 
+  // Informe del negocio con el vendedor: se construye aquí porque la pestaña no tiene
+  // hueco propio en index.html y todo el texto debe pintarse con textContent.
+  var negocioDatos = null;
+  var negocioPeriodo = "d30";
+  var negocioGranularidad = "semanas";
+
+  function crear(nombre, clase, texto) {
+    var nodo = document.createElement(nombre);
+    if (clase) {
+      nodo.className = clase;
+    }
+    if (texto !== undefined && texto !== null) {
+      nodo.textContent = texto;
+    }
+    return nodo;
+  }
+
+  function crearTarjeta(id, titulo) {
+    var tarjeta = crear("article", "tarjeta");
+    tarjeta.appendChild(crear("h2", null, titulo));
+    var valor = crear("p", "valor", "—");
+    valor.id = id;
+    tarjeta.appendChild(valor);
+    return tarjeta;
+  }
+
+  function crearCajaTabla(id) {
+    var caja = crear("div", "tabla-caja");
+    var tabla = crear("table", "tabla");
+    tabla.id = id;
+    tabla.appendChild(crear("thead"));
+    tabla.appendChild(crear("tbody"));
+    caja.appendChild(tabla);
+    return caja;
+  }
+
+  function crearSelector(id, opciones, valor) {
+    var selector = crear("select");
+    selector.id = id;
+    opciones.forEach(function (opcion) {
+      var nodo = crear("option", null, opcion[1]);
+      nodo.value = opcion[0];
+      selector.appendChild(nodo);
+    });
+    selector.value = valor;
+    return selector;
+  }
+
+  function montarNegocio() {
+    var panel = elemento("panel-vendedor");
+    if (!panel) {
+      return;
+    }
+    var bloque = crear("div", "negocio");
+    bloque.appendChild(crear("h3", "titulo-seccion",
+      "Tu negocio con el vendedor"));
+    bloque.appendChild(crear("p", "detalle",
+      "Comprar en la subasta y vender al vendedor: lo invertido, lo cobrado y la ganancia de cada periodo."));
+    var vacio = crear("p", "detalle", "Aún no hay compras registradas por GoldPilot.");
+    vacio.id = "negocio-vacio";
+    vacio.hidden = true;
+    bloque.appendChild(vacio);
+
+    var contenido = crear("div");
+    contenido.id = "negocio-contenido";
+
+    var filtros = crear("div", "filtros");
+    var campo = crear("label", "campo-filtro");
+    campo.appendChild(crear("span", null, "Periodo"));
+    var selector = crearSelector("negocio-periodo", [
+      ["hoy", "Hoy"], ["semana", "Esta semana"], ["mes", "Este mes"],
+      ["d7", "7 días"], ["d30", "30 días"]
+    ], negocioPeriodo);
+    campo.appendChild(selector);
+    filtros.appendChild(campo);
+    contenido.appendChild(filtros);
+
+    var tarjetas = crear("div", "tarjetas");
+    tarjetas.appendChild(crearTarjeta("negocio-invertido", "Invertido"));
+    tarjetas.appendChild(crearTarjeta("negocio-vendido", "Vendido"));
+    tarjetas.appendChild(crearTarjeta("negocio-ganancia", "Ganancia"));
+    tarjetas.appendChild(crearTarjeta("negocio-rendimiento", "Rendimiento"));
+    tarjetas.appendChild(crearTarjeta("negocio-perdidas", "Pérdidas"));
+    contenido.appendChild(tarjetas);
+
+    var bloqueGraficos = crear("div", "mercado-bloque");
+    bloqueGraficos.appendChild(crear("h4", "titulo-seccion", "Cada semana o cada mes"));
+    var filtrosGrafico = crear("div", "filtros");
+    var campoGrafico = crear("label", "campo-filtro");
+    campoGrafico.appendChild(crear("span", null, "Agrupar por"));
+    var granularidad = crearSelector("negocio-granularidad", [
+      ["semanas", "Por semanas"], ["meses", "Por meses"]
+    ], negocioGranularidad);
+    campoGrafico.appendChild(granularidad);
+    filtrosGrafico.appendChild(campoGrafico);
+    bloqueGraficos.appendChild(filtrosGrafico);
+    var cajaBarras = crear("div", "grafico-caja");
+    cajaBarras.id = "negocio-grafico-barras";
+    bloqueGraficos.appendChild(cajaBarras);
+    var cajaGanancia = crear("div", "grafico-caja");
+    cajaGanancia.id = "negocio-grafico-ganancia";
+    bloqueGraficos.appendChild(cajaGanancia);
+    contenido.appendChild(bloqueGraficos);
+
+    var bloqueObjetos = crear("div", "mercado-bloque");
+    bloqueObjetos.appendChild(crear("h4", "titulo-seccion", "Por objeto (30 días)"));
+    bloqueObjetos.appendChild(crearCajaTabla("negocio-objetos"));
+    var vacioObjetos = crear("p", "detalle", "Sin movimientos de objetos en los últimos 30 días.");
+    vacioObjetos.id = "negocio-objetos-vacio";
+    vacioObjetos.hidden = true;
+    bloqueObjetos.appendChild(vacioObjetos);
+    contenido.appendChild(bloqueObjetos);
+
+    var bloqueSinVender = crear("div", "mercado-bloque");
+    bloqueSinVender.appendChild(crear("h4", "titulo-seccion", "Comprado sin vender"));
+    var totalSinVender = crear("p", "detalle");
+    totalSinVender.id = "negocio-sin-vender-total";
+    bloqueSinVender.appendChild(totalSinVender);
+    bloqueSinVender.appendChild(crearCajaTabla("negocio-sin-vender"));
+    var vacioSinVender = crear("p", "detalle", "No queda nada comprado por vender.");
+    vacioSinVender.id = "negocio-sin-vender-vacio";
+    vacioSinVender.hidden = true;
+    bloqueSinVender.appendChild(vacioSinVender);
+    contenido.appendChild(bloqueSinVender);
+
+    bloque.appendChild(contenido);
+    var aviso = elemento("vendedor-aviso");
+    if (aviso && aviso.parentNode === panel) {
+      panel.insertBefore(bloque, aviso);
+    } else {
+      panel.insertBefore(bloque, panel.firstChild);
+    }
+
+    selector.addEventListener("change", function () {
+      negocioPeriodo = selector.value;
+      pintarNegocio(negocioDatos);
+    });
+    granularidad.addEventListener("change", function () {
+      negocioGranularidad = granularidad.value;
+      pintarNegocio(negocioDatos);
+    });
+  }
+
+  montarNegocio();
+
+  var TABLA_NEGOCIO = new Tabla("negocio-objetos", [
+    columnaTexto("Nombre", nodoNombre),
+    columnaCantidad("Compradas", "compradas"),
+    columnaCantidad("Vendidas", "vendidas"),
+    columnaImporte("Invertido", "invertido"),
+    columnaImporte("Vendido", "vendido"),
+    {
+      titulo: "Ganancia",
+      numerica: true,
+      clase: function (fila) {
+        return claseImporte(fila.ganancia);
+      },
+      pintar: function (fila) {
+        return textoImporte(fila.ganancia);
+      }
+    },
+    {
+      titulo: "Rendimiento",
+      numerica: true,
+      pintar: function (fila) {
+        return hayNumero(fila.rendimiento)
+          ? Number(fila.rendimiento).toLocaleString("es-ES") + " %" : "—";
+      }
+    },
+    columnaImporte("Pérdidas", "perdidas", true)
+  ]);
+
+  var TABLA_SIN_VENDER = new Tabla("negocio-sin-vender", [
+    columnaTexto("Nombre", nodoNombre),
+    columnaCantidad("Unidades", "unidades"),
+    columnaImporte("Coste", "coste"),
+    columnaImporte("Valor al vendedor", "valor")
+  ]);
+
+  function claseImporte(valor) {
+    if (!hayNumero(valor) || Number(valor) === 0) {
+      return "";
+    }
+    return Number(valor) < 0 ? "negativo" : "positivo";
+  }
+
+  function etiquetaCorta(valor) {
+    var texto = String(valor || "");
+    if (texto.length === 10) {
+      return texto.slice(8, 10) + "/" + texto.slice(5, 7);
+    }
+    if (texto.length === 7) {
+      return texto.slice(5, 7) + "/" + texto.slice(2, 4);
+    }
+    return texto;
+  }
+
+  function marcaFecha(valor) {
+    var texto = String(valor || "");
+    var completa = texto.length === 7 ? texto + "-01" : texto;
+    var marca = new Date(completa + "T12:00:00").getTime();
+    return isFinite(marca) ? marca / 1000 : null;
+  }
+
+  function pintarValor(id, texto, clase) {
+    var nodo = elemento(id);
+    if (!nodo) {
+      return;
+    }
+    nodo.textContent = texto;
+    nodo.className = "valor" + (clase ? " " + clase : "");
+  }
+
+  function pintarPeriodo(periodo) {
+    periodo = periodo || {};
+    pintarValor("negocio-invertido", textoImporte(periodo.invertido));
+    pintarValor("negocio-vendido", textoImporte(periodo.vendido));
+    pintarValor("negocio-ganancia", textoImporte(periodo.ganancia),
+      claseImporte(periodo.ganancia));
+    pintarValor("negocio-rendimiento", hayNumero(periodo.rendimiento)
+      ? Number(periodo.rendimiento).toLocaleString("es-ES") + " %" : "—");
+    pintarValor("negocio-perdidas", textoImporte(periodo.perdidas),
+      hayNumero(periodo.perdidas) && Number(periodo.perdidas) > 0 ? "negativo" : "");
+  }
+
+  function pintarGraficosNegocio(datos) {
+    var cajaBarras = elemento("negocio-grafico-barras");
+    var cajaGanancia = elemento("negocio-grafico-ganancia");
+    if (!cajaBarras || !cajaGanancia) {
+      return;
+    }
+    // Con medio año de semanas se rotulan una de cada dos para que no se solapen.
+    var filas = negocioGranularidad === "semanas"
+      ? (datos.semanas || []).slice(0, 26) : (datos.meses || []);
+    filas = filas.slice().reverse();
+    var etiquetas = [];
+    var invertido = [];
+    var vendido = [];
+    var puntos = [];
+    filas.forEach(function (fila, indice) {
+      etiquetas.push(negocioGranularidad === "semanas" && indice % 2
+        ? "" : etiquetaCorta(fila.etiqueta));
+      invertido.push(Number(fila.invertido) || 0);
+      vendido.push(Number(fila.vendido) || 0);
+      var marca = marcaFecha(fila.etiqueta);
+      if (marca !== null) {
+        puntos.push([marca, Number(fila.ganancia) || 0]);
+      }
+    });
+    grafico.barrasDobles(cajaBarras, {
+      etiquetas: etiquetas,
+      series: [
+        { nombre: "Invertido", color: "#ff5040", valores: invertido },
+        { nombre: "Vendido", color: "#66e066", valores: vendido }
+      ],
+      formatoY: formatoOro
+    });
+    grafico.lineas(cajaGanancia, {
+      series: [{ nombre: "Ganancia", color: "#e6b84a", puntos: puntos }],
+      formatoY: formatoOro
+    });
+  }
+
+  var CAMPOS_NEGOCIO = ["invertido", "vendido", "ganancia", "coste_vendido", "perdidas",
+    "perdidas_uds", "fallidas", "compradas", "vendidas"];
+
+  // Un día con solo pérdidas o compras fallidas también es registro; y el mes más
+  // antiguo del gráfico puede caer fuera de las 56 semanas.
+  function hayRegistroNegocio(datos) {
+    var filas = (datos.semanas || []).concat(datos.meses || []);
+    for (var i = 0; i < filas.length; i += 1) {
+      var fila = filas[i] || {};
+      for (var c = 0; c < CAMPOS_NEGOCIO.length; c += 1) {
+        if ((Number(fila[CAMPOS_NEGOCIO[c]]) || 0) !== 0) {
+          return true;
+        }
+      }
+    }
+    var sinVender = datos.sin_vender || {};
+    return (Number(sinVender.unidades) || 0) > 0;
+  }
+
+  function pintarNegocio(datos) {
+    negocioDatos = datos || null;
+    var contenido = elemento("negocio-contenido");
+    var vacio = elemento("negocio-vacio");
+    if (!contenido || !vacio) {
+      return;
+    }
+    if (!datos || !hayRegistroNegocio(datos)) {
+      contenido.hidden = true;
+      // Sin datos del addon no se afirma que no haya compras: solo se vacía el informe.
+      vacio.hidden = !datos;
+      pintarPeriodo({});
+      TABLA_NEGOCIO.pintar([]);
+      TABLA_SIN_VENDER.pintar([]);
+      var cajaBarras = elemento("negocio-grafico-barras");
+      var cajaGanancia = elemento("negocio-grafico-ganancia");
+      if (cajaBarras) {
+        GoldPilot.vaciar(cajaBarras);
+      }
+      if (cajaGanancia) {
+        GoldPilot.vaciar(cajaGanancia);
+      }
+      return;
+    }
+    contenido.hidden = false;
+    vacio.hidden = true;
+    pintarPeriodo((datos.periodos || {})[negocioPeriodo] || {});
+    pintarGraficosNegocio(datos);
+    TABLA_NEGOCIO.pintar(datos.por_objeto || []);
+    var sinVender = datos.sin_vender || {};
+    TABLA_SIN_VENDER.pintar(sinVender.objetos || []);
+    var total = elemento("negocio-sin-vender-total");
+    if (total) {
+      var objetos = sinVender.objetos || [];
+      total.textContent = objetos.length
+        ? textoCantidad(sinVender.unidades) + " unidades · coste " + textoImporte(sinVender.coste)
+          + " · a precio de vendedor " + textoImporte(sinVender.valor_vendedor) + "."
+        : "";
+    }
+    var vacioSinVender = elemento("negocio-sin-vender-vacio");
+    if (vacioSinVender) {
+      vacioSinVender.hidden = (sinVender.objetos || []).length > 0;
+    }
+  }
+
   var TABLA_AHORA = new Tabla("vendedor-ahora", [
     columnaTexto("Nombre", nodoNombre),
     columnaCantidad("Unidades", "unidades"),
@@ -270,6 +598,7 @@
     TABLA_AHORA.pintar(datos.ahora || []);
     TABLA_FRECUENCIA.pintar(datos.frecuencia || []);
     pintarMias(datos.mias);
+    pintarNegocio(datos.negocio);
   }
 
   function vaciarTodo() {
@@ -277,6 +606,7 @@
     TABLA_FRECUENCIA.pintar([]);
     TABLA_AL_VENDEDOR.pintar([]);
     TABLA_EN_SUBASTA.pintar([]);
+    pintarNegocio(null);
     ["vendedor-ahora-vacio", "vendedor-frecuencia-vacio",
       "vendedor-al-vendedor-vacio", "vendedor-en-subasta-vacio"].forEach(function (id) {
       var nodo = elemento(id);

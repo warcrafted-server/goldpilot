@@ -1,5 +1,7 @@
 """Lectura de los datos que el addon guarda en las SavedVariables del juego."""
 
+import re
+from datetime import date
 from pathlib import Path
 
 from . import savedvars
@@ -78,6 +80,77 @@ def _vendor_prices(value):
     return prices
 
 
+_PROFIT_CAMPOS = ("bought", "spent", "sold", "revenue", "profit", "cost", "lost", "lostQty",
+                  "failed")
+_PROFIT_DIA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _numero(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _plain(value):
+    number = float(value)
+    return int(number) if number.is_integer() else number
+
+
+def _profit_entry(value):
+    entry = value if isinstance(value, dict) else {}
+    return {field: _plain(_numero(entry.get(field)) or 0) for field in _PROFIT_CAMPOS}
+
+
+def _profit_stock(value):
+    stock = {}
+    if not isinstance(value, dict):
+        return stock
+    for character, entries in value.items():
+        if not isinstance(character, str) or not isinstance(entries, dict):
+            continue
+        items = {}
+        for item_id, entry in entries.items():
+            if (not isinstance(item_id, int) or isinstance(item_id, bool) or item_id <= 0
+                    or not isinstance(entry, dict)):
+                continue
+            qty, cost = _numero(entry.get("qty")), _numero(entry.get("cost"))
+            if qty is None or cost is None:
+                continue
+            items[item_id] = {"qty": _plain(qty), "cost": _plain(cost)}
+        if items:
+            stock[character] = items
+    return stock
+
+
+def _profit_days(value):
+    # Los días antiguos pueden no traer items, cost, lost ni failed: cuentan como ceros.
+    days = {}
+    if not isinstance(value, dict):
+        return days
+    for key, day in value.items():
+        if not isinstance(key, str) or not _PROFIT_DIA.match(key):
+            continue
+        try:
+            date.fromisoformat(key)
+        except ValueError:
+            continue
+        if not isinstance(day, dict):
+            continue
+        row = _profit_entry(day)
+        row["items"] = {}
+        entries = day.get("items")
+        if isinstance(entries, dict):
+            for item_id, entry in entries.items():
+                if (isinstance(item_id, int) and not isinstance(item_id, bool) and item_id > 0
+                        and isinstance(entry, dict)):
+                    row["items"][item_id] = _profit_entry(entry)
+        days[key] = row
+    return days
+
+
+def _profit(value):
+    value = value if isinstance(value, dict) else {}
+    return {"stock": _profit_stock(value.get("stock")), "days": _profit_days(value.get("days"))}
+
+
 def _data(path, mtime, values):
     database = values.get("GoldPilotDB")
     if not isinstance(database, dict):
@@ -95,6 +168,7 @@ def _data(path, mtime, values):
         "vendorPrices": _vendor_prices(database.get("vendorPrices")),
         "personal": database.get("personal"),
         "houses": _section_dict(database.get("houses")),
+        "profit": _profit(database.get("profit")),
     }
 
 

@@ -407,6 +407,14 @@ select:focus-visible,
   margin-top: 24px;
 }
 
+.negocio {
+  margin-bottom: 28px;
+}
+
+.negocio .tarjetas {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
 .tabla-caja {
   overflow-x: auto;
 }

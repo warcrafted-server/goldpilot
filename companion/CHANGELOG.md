@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## [0.19.0] - 2026-12-01
+
+### Añadido
+
+- Informe del negocio con el vendedor en la pestaña Vendedor del panel: lo invertido, lo vendido, la ganancia y las pérdidas por periodo, por semana y por mes, con el rendimiento, el detalle por objeto, gráficas y lo comprado que queda sin vender.
+
+### Cambiado
+
+- La lista de la compra del panel muestra las unidades que faltan.
+
 ## [0.18.0] - 2026-11-29
 
 ### Añadido

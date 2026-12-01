@@ -53,6 +53,40 @@ class NamesByIdTests(unittest.TestCase):
         self.assertEqual(data["itemNames"], {})
         self.assertEqual(data["namesById"], {})
         self.assertEqual(data["vendorPrices"], {})
+        self.assertEqual(data["profit"], {"stock": {}, "days": {}})
+
+    def test_profit_is_read_and_sanitized(self):
+        data = self.load(
+            'GoldPilotDB = { profit = {\n'
+            '  stock = { Ana = { [111] = { qty = 5, cost = 500 }, [0] = { qty = 1, cost = 1 },\n'
+            '                     ["2"] = { qty = 1, cost = 1 }, [222] = { qty = "x", cost = 1 },\n'
+            '                     [333] = { qty = 2, cost = "x" } } },\n'
+            '  days = {\n'
+            '    ["2026-12-01"] = { bought = 10, spent = 1000, sold = 4, revenue = 2000,\n'
+            '      profit = 1400, cost = 400, lost = 50, lostQty = 1, failed = 2,\n'
+            '      items = { [111] = { bought = 6, spent = 600, sold = 4 }, [0] = { bought = 1 },\n'
+            '                ["9"] = { bought = 1 } } },\n'
+            '    ["2026-11-15"] = { bought = 3, spent = 30, sold = 3, revenue = 60, profit = 30 },\n'
+            '    ["2026-13-01"] = { bought = 1 },\n'
+            '    ["01-12-2026"] = { bought = 1 },\n'
+            '    [20261201] = { bought = 1 },\n'
+            '  },\n'
+            '} }\n')
+        self.assertEqual(data["profit"]["stock"], {"Ana": {111: {"qty": 5, "cost": 500}}})
+        days = data["profit"]["days"]
+        self.assertEqual(set(days), {"2026-12-01", "2026-11-15"})
+        self.assertEqual(days["2026-12-01"], {
+            "bought": 10, "spent": 1000, "sold": 4, "revenue": 2000, "profit": 1400,
+            "cost": 400, "lost": 50, "lostQty": 1, "failed": 2,
+            "items": {111: {
+                "bought": 6, "spent": 600, "sold": 4, "revenue": 0, "profit": 0,
+                "cost": 0, "lost": 0, "lostQty": 0, "failed": 0,
+            }},
+        })
+        self.assertEqual(days["2026-11-15"], {
+            "bought": 3, "spent": 30, "sold": 3, "revenue": 60, "profit": 30,
+            "cost": 0, "lost": 0, "lostQty": 0, "failed": 0, "items": {},
+        })
 
 
 if __name__ == "__main__":

@@ -120,7 +120,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.18.0")
+        self.assertEqual(state["version"], "0.19.0")
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])
@@ -530,9 +530,18 @@ class PanelServerTests(unittest.TestCase):
         gross = 10, cut = 0, net = 10 },
     },
   },
+  profit = {
+    stock = { Ana = { [123] = { qty = 2, cost = 200 } } },
+    days = {
+      ["%s"] = { bought = 2, spent = 200, sold = 0, revenue = 0, profit = 0, cost = 0,
+        lost = 0, lostQty = 0, failed = 1,
+        items = { [123] = { bought = 2, spent = 200 } } },
+    },
+  },
   itemNames = { Espada = 123, Mineral = 999, Rara = 789 },
 }
-""" % (now - 1000, now - 900), encoding="utf-8")
+""" % (now - 1000, now - 900, time.strftime("%Y-%m-%d", time.localtime(now))),
+            encoding="utf-8")
 
     def test_seller_endpoint_with_photos_hourly_and_own_sales(self):
         now = 500 * 86400
@@ -598,6 +607,18 @@ class PanelServerTests(unittest.TestCase):
             "en_subasta": [{"nombre": "Mineral", "id": 999, "unidades": 2,
                             "neto_unitario": 5, "vendedor": 20, "perdido": 30}],
         })
+        negocio = datos["negocio"]
+        self.assertEqual(negocio["periodos"]["hoy"]["invertido"], 200)
+        self.assertEqual(negocio["periodos"]["hoy"]["compradas"], 2)
+        self.assertEqual(negocio["periodos"]["hoy"]["fallidas"], 1)
+        self.assertEqual(negocio["sin_vender"], {
+            "unidades": 2, "coste": 200, "valor_vendedor": 300,
+            "objetos": [{"id": 123, "nombre": "Espada", "unidades": 2, "coste": 200,
+                         "valor": 300}],
+        })
+        self.assertEqual(negocio["por_objeto"][0]["nombre"], "Espada")
+        self.assertIsNone(negocio["por_objeto"][0]["rendimiento"])
+        self.assertEqual((len(negocio["semanas"]), len(negocio["meses"])), (56, 13))
         self.assertNotIn(str(self.home), text)
         self.assertNotIn(str(self.root), text)
 
@@ -611,6 +632,8 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(datos["frecuencia"], [])
         self.assertIsNone(datos["mias"])
         self.assertEqual(datos["sin_vendedor"], 0)
+        self.assertEqual(datos["negocio"]["periodos"]["hoy"]["invertido"], 0)
+        self.assertEqual(datos["negocio"]["sin_vender"]["unidades"], 0)
 
         (self.home / "ultima-2-objetos.json.gz").write_bytes(b"no es gzip")
         response = self.get("/api/vendedor?casa=Alliance")

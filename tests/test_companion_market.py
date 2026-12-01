@@ -36,7 +36,7 @@ class MarketTests(unittest.TestCase):
                 lua.execute((folder / "Market.lua").read_text(encoding="utf-8"))
                 market = lua.globals().GoldPilotMarket
                 self.assertEqual(market.format, 1)
-                self.assertEqual(market.app, "0.18.0")
+                self.assertEqual(market.app, "0.19.0")
                 house = market.houses.Alliance
                 self.assertEqual(house.t, 1_800_003_600)
                 self.assertEqual(house["items"][123], "11:21:6:21:72.0:1")

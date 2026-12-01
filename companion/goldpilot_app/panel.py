@@ -7,11 +7,12 @@ import subprocess
 import sys
 import time
 import zlib
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, categorias, cli, comercio, cuenta, mercado, patrones, vendedor
+from . import __version__, categorias, cli, comercio, cuenta, mercado, negocio, patrones, vendedor
 from .store import Store, fold
 
 
@@ -508,12 +509,14 @@ def _vendedor(home, config, casa, now):
     account = _account(home)
     ledger = account.get("ledger") if account is not None else []
     ledger = ledger if isinstance(ledger, list) else []
+    profit = account.get("profit") if account is not None else None
     item_names = account.get("itemNames") if account is not None else None
     addon_vendor = account.get("vendorPrices") if account is not None else None
     addon_names = account.get("namesById") if account is not None else None
     addon_names = addon_names if isinstance(addon_names, dict) else {}
 
-    ids = set(photo_ids) | _ledger_ids(ledger, item_names)
+    profit_ids = negocio.item_ids(profit)
+    ids = set(photo_ids) | _ledger_ids(ledger, item_names) | profit_ids
     vendor = {}
     if isinstance(addon_vendor, dict):
         vendor = {item_id: price for item_id, price in addon_vendor.items()
@@ -562,6 +565,10 @@ def _vendedor(home, config, casa, now):
                 if row.get("nombre") is None:
                     row["nombre"] = nombre(row.get("id"))
 
+    nombres_negocio = {item_id: nombre(item_id) for item_id in profit_ids
+                       if nombre(item_id) is not None}
+    negocio_datos = negocio.report(profit, date(*time.localtime(now)[:3]), vendor, nombres_negocio)
+
     return {
         "foto": foto,
         "ahora": ahora[:_AHORA_MAXIMO],
@@ -569,6 +576,7 @@ def _vendedor(home, config, casa, now):
         "frecuencia": frecuencia[:_FRECUENCIA_MAXIMA],
         "mias": mias,
         "sin_vendedor": len(photo_ids - set(vendor)),
+        "negocio": negocio_datos,
     }
 
 
