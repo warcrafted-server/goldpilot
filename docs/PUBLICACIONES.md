@@ -66,6 +66,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.42.2 | 0d360cc | La comprobación tras una compra cancelada no espera a la cola de fondo | no | no |
 | 0.43.0 | c34fdb1 | Ventana de la subasta movible | no | no |
 | 0.43.1 | 62de5bd | La ganga se retira al cancelar por el seguro de precio | no | no |
+| 0.44.0 | ec416e5 | Lista negra a mano y rechazo del mercader detectado por la bolsa | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
