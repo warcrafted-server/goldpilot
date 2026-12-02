@@ -16,13 +16,36 @@ end
 local function shown(object) return object and call(object, "IsShown") == true end
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
 -- Gangas y Mis subastas comparten el comprobador en vivo: ocultar una no debe retirar los ids de la otra.
+local watchState
 local function clearLive()
+    watchState = nil
     addon.Scanner:watch({})
 end
+
+-- watch() reordena la cola del comprobador; con el mismo conjunto de ids no aporta nada.
+local function setLive(ids)
+    local map, count = {}, 0
+    for _, id in ipairs(ids) do
+        id = tonumber(id)
+        if id and not map[id] then map[id] = true; count = count + 1 end
+    end
+    if watchState and watchState.count == count then
+        local same = true
+        for id in pairs(map) do
+            if not watchState.map[id] then same = false; break end
+        end
+        if same then return end
+    end
+    watchState = { map = map, count = count }
+    addon.Scanner:watch(ids)
+end
+
 local function api(path, ...)
     local ok, a, b = addon.Compat.call(path, ...)
     if ok then return a, b end
 end
+
+local render
 
 local function createPanel(parent)
     if MyAuctions.frame or not parent or inCombat() then return MyAuctions.frame end
@@ -41,7 +64,26 @@ local function createPanel(parent)
         value:SetWordWrap(false)
         local button = addon.Widgets.frame("Button", nil, frame, "UIPanelButtonTemplate")
         button:SetSize(66, 18)
-        frame.rows[i] = { label = label, value = value, button = button }
+        local widgets = { label = label, value = value, button = button }
+        -- El cierre se crea una sola vez y lee los datos guardados por la última pasada.
+        button:SetScript("OnClick", function()
+            local row = widgets.row
+            if not row or row.state ~= "undercut" or inCombat() then return end
+            local auctionID = row.auction.auctionID
+            local now = time()
+            if MyAuctions.confirmID == auctionID and now <= (MyAuctions.confirmUntil or 0) then
+                MyAuctions.confirmID = nil
+                local ok = addon.Compat.call("C_AuctionHouse.CancelAuction", auctionID)
+                if ok then addon.Log:info(string.format(addon.L.MYAUCTIONS_CANCELED, addon.Theme.money(row.suggestion and row.suggestion.price or math.max(1, row.min - 1)))) end
+            else
+                MyAuctions.confirmID, MyAuctions.confirmUntil = auctionID, now + 4
+                local cost = api("C_AuctionHouse.GetCancelCost", auctionID)
+                MyAuctions.confirmText = cost and (addon.L.MYAUCTIONS_CONFIRM .. " " .. addon.Theme.money(cost)) or addon.L.MYAUCTIONS_CONFIRM
+                widgets.button:SetText(MyAuctions.confirmText)
+                addon.Timer.after(4, function() if MyAuctions.confirmID == auctionID then MyAuctions.confirmID = nil; render() end end, MyAuctions.owner)
+            end
+        end)
+        frame.rows[i] = widgets
     end
     frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     frame.more:SetFont("Fonts/FRIZQT__.TTF", 10, "")
@@ -113,7 +155,7 @@ local function converted()
 end
 MyAuctions.convertOwned = converted
 
-local function render()
+function render()
     if inCombat() then return end
     local auction = _G and _G.AuctionHouseFrame
     local panel = createPanel(auction)
@@ -125,7 +167,7 @@ local function render()
     for _, entry in ipairs(auctions) do
         if tonumber(entry.status) ~= 1 and #ids < 25 then ids[#ids + 1] = entry.itemID end
     end
-    addon.Scanner:watch(ids)
+    setLive(ids)
     local rows, summary = addon.Owned.review(auctions, function(key, owned)
         local db = GoldPilotDB or {}
         local houseKey = addon.AuctionHouse:houseKey()
@@ -150,6 +192,7 @@ local function render()
     local count = math.min(8, #rows)
     for index, widgets in ipairs(panel.rows) do
         local row = rows[index]
+        widgets.row = row
         if row then
             local y = -(panel.contentTop + 20) - (index - 1) * ROW_HEIGHT
             widgets.label:ClearAllPoints(); widgets.label:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, y)
@@ -181,21 +224,6 @@ local function render()
                 -- Se redibuja cada 0,5 s: mientras espera la confirmación debe conservar el «¿Seguro?».
                 local confirming = MyAuctions.confirmID == row.auction.auctionID and MyAuctions.confirmText
                 widgets.button:SetText(confirming or addon.L.MYAUCTIONS_CANCEL); widgets.button:Show()
-                widgets.button:SetScript("OnClick", function()
-                    if inCombat() then return end
-                    local now = time()
-                    if MyAuctions.confirmID == row.auction.auctionID and now <= (MyAuctions.confirmUntil or 0) then
-                        MyAuctions.confirmID = nil
-                        local ok = addon.Compat.call("C_AuctionHouse.CancelAuction", row.auction.auctionID)
-                        if ok then addon.Log:info(string.format(addon.L.MYAUCTIONS_CANCELED, addon.Theme.money(row.suggestion and row.suggestion.price or math.max(1, row.min - 1)))) end
-                    else
-                        MyAuctions.confirmID, MyAuctions.confirmUntil = row.auction.auctionID, now + 4
-                        local cost = api("C_AuctionHouse.GetCancelCost", row.auction.auctionID)
-                        MyAuctions.confirmText = cost and (addon.L.MYAUCTIONS_CONFIRM .. " " .. addon.Theme.money(cost)) or addon.L.MYAUCTIONS_CONFIRM
-                        widgets.button:SetText(MyAuctions.confirmText)
-                        addon.Timer.after(4, function() if MyAuctions.confirmID == row.auction.auctionID then MyAuctions.confirmID = nil; render() end end, MyAuctions.owner)
-                    end
-                end)
             else widgets.button:Hide() end
         else widgets.label:Hide(); widgets.value:Hide(); widgets.button:Hide(); if widgets.state then widgets.state:Hide() end end
     end

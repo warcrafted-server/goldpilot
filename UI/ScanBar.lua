@@ -129,7 +129,9 @@ function ScanBar:attach()
     local elapsed = 1
     frame:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
-        if elapsed < 0.05 then return end
+        -- En reposo solo cambian el reloj y la antigüedad: 0,05 s únicamente con progreso animado.
+        local interval = ScanBar.animating and 0.05 or 1
+        if elapsed < interval then return end
         elapsed = 0
         ScanBar:update()
     end)
@@ -144,6 +146,7 @@ function ScanBar:update()
     local frame = self.frame
     if not frame then return end
     local phase, value, label = describe()
+    self.animating = phase == "waiting" or phase == "processing" or phase == "analyzing"
     local color = COLORS[phase]
     frame.bar:SetStatusBarColor(color[1], color[2], color[3])
     frame.bar:SetValue(value)

@@ -47,8 +47,12 @@ local function blacklisted()
 end
 
 -- Objetos que GoldPilot conoce: último escaneo de la subasta, gangas, lista de la compra,
--- ganancias, nombres aprendidos del libro y bolsas.
+-- ganancias, nombres aprendidos del libro y bolsas. Se guarda mientras la ventana está abierta;
+-- el contenido de las bolsas y los datos del escaneo no cambian con cada pulsación del buscador.
+local candidateCache
+
 local function candidates()
+    if candidateCache then return candidateCache end
     local ids = {}
     local function add(id) id = tonumber(id); if id and id > 0 then ids[id] = true end end
     for id in pairs(addon.Scanner.house().byItem or {}) do add(id) end
@@ -68,6 +72,7 @@ local function candidates()
         local slots = tonumber((call("C_Container.GetContainerNumSlots", bag))) or 0
         for slot = 1, slots do add((call("C_Container.GetContainerItemID", bag, slot))) end
     end
+    candidateCache = ids
     return ids
 end
 
@@ -168,6 +173,7 @@ function BlacklistUI:render()
 end
 
 local function refresh()
+    candidateCache = nil
     if BlacklistUI.frame and BlacklistUI.frame:IsShown() then BlacklistUI:render() end
 end
 
@@ -298,6 +304,7 @@ function BlacklistUI:open()
         return false
     end
     if not self.frame then self.frame = build() end
+    candidateCache = nil
     self.frame:Show()
     self:render()
     return true

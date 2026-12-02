@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.7] - 2026-12-03
+
+### Cambiado
+- Menos trabajo en segundo plano: la barra de escaneo se refresca una vez por segundo cuando no escanea, Mis subastas no repite consultas sin cambios y el buscador de la lista negra no recorre todo en cada letra.
+
 ## [0.46.6] - 2026-12-03
 
 ### Corregido

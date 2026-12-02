@@ -29,7 +29,7 @@ return {
         local oldEnqueue = addon.AuctionHouse.enqueue
         local auction, auctionsFrame = CreateFrame("Frame"), CreateFrame("Frame")
         auctionsFrame:Show(); auction.AuctionsFrame = auctionsFrame; _G.AuctionHouseFrame = auction
-        local canceled, queried, enqueued, watched = nil, 0, 0, nil
+        local canceled, queried, enqueued, watched, watchCalls = nil, 0, 0, nil, 0
         local live = {
             [102] = { t = 199999, min = 50, variants = { ["102:1234"] = { min = 120 } } },
         }
@@ -47,7 +47,7 @@ return {
             CancelAuction = function(id) canceled = id end,
         }
         addon.Scanner.liveFor = function(id) return live[id] end
-        addon.Scanner.watch = function(_, ids) watched = ids end
+        addon.Scanner.watch = function(_, ids) watched = ids; watchCalls = watchCalls + 1 end
         addon.Valuation.value = function() return {} end
         addon.AuctionHouse.enqueue = function() enqueued = enqueued + 1 end
         addon.Modules:enableAll()
@@ -66,8 +66,10 @@ return {
         mock.fire("AUCTION_HOUSE_SHOW"); mock.flushTimers()
         assert(queried == 1 and addon.MyAuctions.frame:IsShown())
         assert(#watched == 3 and watched[1] == 100 and watched[2] == 102 and watched[3] == 104, "comprueba solo las no vendidas")
+        assert(watchCalls == 1, "un solo aviso con los mismos ids")
         assert(not (addon.SellAssist.frame and addon.SellAssist.frame:IsShown()))
         mock.fire("OWNED_AUCTIONS_UPDATED")
+        assert(watchCalls == 1, "no se vuelve a llamar a Scanner:watch si los ids no cambian")
         assert(addon.MyAuctions.frame.summary:GetText():find("0 undercut", 1, true))
         live[100] = { t = 199999, min = 80 }
         addon.Events:send("GOLDPILOT_LIVE_PRICE", 100)
