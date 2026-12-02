@@ -533,9 +533,9 @@ local function observeLoot()
     end
     local log = GoldPilotDB.diag.botin or {}
     -- LOOT_READY se dispara dos veces por cada ventana de botín.
-    local before, first = log[#log], entry.objetos[1]
-    if before and first and before.objetos[1] and first.guid and before.objetos[1].guid == first.guid
-        and before.objetos[1].itemID == first.itemID and (entry.t or 0) - (before.t or 0) <= 2 then return end
+    local before, firstItem = log[#log], entry.objetos[1]
+    if before and firstItem and before.objetos[1] and firstItem.guid and before.objetos[1].guid == firstItem.guid
+        and before.objetos[1].itemID == firstItem.itemID and (entry.t or 0) - (before.t or 0) <= 2 then return end
     GoldPilotDB.diag.botin = log
     log[#log + 1] = entry
     while #log > 300 do table.remove(log, 1) end

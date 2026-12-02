@@ -1,6 +1,6 @@
 local _, addon = ...
 
-addon.Migrations = { steps = { [1] = function(db) end } }
+addon.Migrations = { steps = { [1] = function() end } }
 
 addon.Migrations.steps[2] = function(db)
     local function mergeSections(sectionName, timestamp)

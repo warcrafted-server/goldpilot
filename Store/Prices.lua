@@ -152,7 +152,7 @@ function Prices.get(db, houseKey, itemKey)
     local house = db and db.prices and db.prices[houseKey]
     local value = house and house[itemKey]
     if type(value) == "string" then
-        local fields, daily, weekly = string.match(value, "^([^|]*)|([^|]*)|([^|]*)$")
+        local fields = string.match(value, "^([^|]*)|([^|]*)|([^|]*)$")
         if not fields then return nil end
         local t, min, p50, qty = string.match(fields, "^([^:]+):([^:]+):([^:]+):([^:]+)$")
         if not t then return nil end

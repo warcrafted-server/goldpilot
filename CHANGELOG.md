@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.45.1] - 2026-12-02
+
+### Cambiado
+- Código revisado con luacheck (`.luacheckrc` y paso en el CI): variables sin usar o repetidas y nombres que tapaban otros. Sin cambios para el jugador.
+
 ## [0.45.0] - 2026-12-02
 
 ### Añadido

@@ -16,3 +16,9 @@ jobs:
       - run: pip install lupa
       - run: python -m unittest discover -s tests -p "test_companion_*.py"
       - run: python tests/run.py
+
+  luacheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: lunarmodules/luacheck@v1

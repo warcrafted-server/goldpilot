@@ -579,7 +579,6 @@ end
 
 -- Clave real de un equipo con variantes: búsqueda por nombre en el resumen de la subasta,
 -- que trae una clave por variante con su mínimo. Se queda la más barata y se vuelve a buscar.
-local PRICE_ORDER = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
 local FIND_AGAIN = 5 * 60
 local findTried, findToken = {}, 0
 

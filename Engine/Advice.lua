@@ -25,7 +25,7 @@ local function summarize(rows, kind, where, char, seen, ctx, opts)
         gain = 0, confidence = 0, count = 0, items = {}, _oldest = nil }
     local weighted, weight = 0, 0
     for _, row in ipairs(rows) do
-        local take = false
+        local take
         if kind == "vendor" then
             take = row.action == "vendor" and row.qtyAuction > 0 and row.vendorUnit ~= nil
                 and (row.ahUnit ~= nil or quality(ctx, row.key) == 0)

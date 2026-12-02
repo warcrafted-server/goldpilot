@@ -253,7 +253,7 @@ function TradingUI:build(page)
     self.scopeButton:SetScript("OnClick", function()
         if combat() then return end
         GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.ledgerAccount = not (GoldPilotCharDB.ledgerAccount == true)
+        GoldPilotCharDB.ledgerAccount = GoldPilotCharDB.ledgerAccount ~= true
         self:refresh()
     end)
     self.personalButton = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")

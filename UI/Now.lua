@@ -300,7 +300,7 @@ function NowUI:build(page)
     self.scopeButton:SetScript("OnClick", function()
         if combat() then return end
         GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.nowAccount = not (GoldPilotCharDB.nowAccount == true)
+        GoldPilotCharDB.nowAccount = GoldPilotCharDB.nowAccount ~= true
         self:refresh()
     end)
     self.scopeButton:SetScript("OnEnter", function(button)

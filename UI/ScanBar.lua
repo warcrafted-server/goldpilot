@@ -117,17 +117,17 @@ function ScanBar:attach()
     frame:SetScript("OnClick", function()
         if addon.Scanner:state() == "idle" then addon.Scanner:command() end
     end)
-    frame:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    frame:SetScript("OnEnter", function(button)
+        GameTooltip:SetOwner(button, "ANCHOR_TOP")
         GameTooltip:SetText(L.TAB_TITLE, 1, 0.82, 0)
-        GameTooltip:AddLine(self.text:GetText(), 1, 1, 1, true)
+        GameTooltip:AddLine(button.text:GetText(), 1, 1, 1, true)
         if addon.Scanner:state() == "idle" then GameTooltip:AddLine(L.BAR_CLICK, 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local elapsed = 1
-    frame:SetScript("OnUpdate", function(self, delta)
+    frame:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
         if elapsed < 0.05 then return end
         elapsed = 0

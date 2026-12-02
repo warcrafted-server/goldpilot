@@ -109,14 +109,14 @@ local function applyWaypoint(self)
     if ok and uid ~= nil and uid ~= false then self.waypoint = uid end
 end
 
-local function refreshViews(self)
+local function refreshViews()
     if addon.RouteMap and addon.RouteMap.refresh then pcall(addon.RouteMap.refresh, addon.RouteMap) end
     if addon.ZonesUI and addon.ZonesUI.refresh then pcall(addon.ZonesUI.refresh, addon.ZonesUI) end
 end
 
 local function moved(self)
     applyWaypoint(self)
-    refreshViews(self)
+    refreshViews()
 end
 
 local schedule

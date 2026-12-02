@@ -126,16 +126,16 @@ local function render()
         if tonumber(entry.status) ~= 1 and #ids < 25 then ids[#ids + 1] = entry.itemID end
     end
     addon.Scanner:watch(ids)
-    local rows, summary = addon.Owned.review(auctions, function(key, auction)
+    local rows, summary = addon.Owned.review(auctions, function(key, owned)
         local db = GoldPilotDB or {}
         local houseKey = addon.AuctionHouse:houseKey()
         local value = addon.Valuation.value(db, houseKey, key, time())
         local data = { ref = value.ref and value.ref.price, vendor = value.vendor and value.vendor.price }
-        local live = addon.Scanner.liveFor(auction.itemID, time())
+        local live = addon.Scanner.liveFor(owned.itemID, time())
         -- Una consulta sin respuesta deja fecha pero ni precio ni «sin anuncios»: no cuenta como comprobada.
         if not live or not (live.min or live.gone) then data.checking = true; return data end
         data.live, data.t = true, live.t
-        if auction.commodity == false and type(key) == "string" and string.find(key, ":", 1, true) then
+        if owned.commodity == false and type(key) == "string" and string.find(key, ":", 1, true) then
             -- Cada sufijo del equipo es un mercado aparte: un anuncio de otro sufijo no te rebaja el tuyo.
             local variant = live.variants and live.variants[key]
             if variant then data.min = variant.min else data.gone = true end
