@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
+from goldpilot_app import __version__
 from goldpilot_app.market import write_market
 from goldpilot_app.store import Store
 
@@ -36,7 +37,7 @@ class MarketTests(unittest.TestCase):
                 lua.execute((folder / "Market.lua").read_text(encoding="utf-8"))
                 market = lua.globals().GoldPilotMarket
                 self.assertEqual(market.format, 1)
-                self.assertEqual(market.app, "0.19.0")
+                self.assertEqual(market.app, __version__)
                 house = market.houses.Alliance
                 self.assertEqual(house.t, 1_800_003_600)
                 self.assertEqual(house["items"][123], "11:21:6:21:72.0:1")

@@ -16,7 +16,7 @@ from unittest.mock import patch
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
-from goldpilot_app import categorias, cli, panel
+from goldpilot_app import __version__, categorias, cli, panel
 from goldpilot_app.store import Store
 
 START = 1795795200
@@ -120,7 +120,7 @@ class PanelServerTests(unittest.TestCase):
         self.assertEqual(response.getheader("Content-Type"), "application/json; charset=utf-8")
         text = response.read().decode("utf-8")
         state = json.loads(text)
-        self.assertEqual(state["version"], "0.19.0")
+        self.assertEqual(state["version"], __version__)
         self.assertFalse(state["en_marcha"])
         self.assertEqual(state["casas"], [{"faccion": "Alliance", "id": 2}])
         self.assertEqual(state["fotos"], [{"casa": 2, "flujo": "objects", "t": START, "horas": 0.0}])

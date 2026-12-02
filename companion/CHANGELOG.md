@@ -5,6 +5,7 @@
 ### Corregido
 
 - La prueba del comercio por día suponía la hora de España y fallaba en el CI (UTC); ahora agrupa los días con la misma zona horaria que el código.
+- Las pruebas leen la versión del programa en lugar de llevarla escrita.
 
 ## [0.19.0] - 2026-12-01
 
