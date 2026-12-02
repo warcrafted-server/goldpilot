@@ -156,7 +156,7 @@ GameTooltip = { SetOwner = function() end, AddLine = function() end, AddDoubleLi
 function GetTime() return 100 end
 function IsShiftKeyDown() return false end
 function hooksecurefunc(target, name, callback)
-    if type(target) == "string" then target, name, callback = _G, target, callback end
+    if type(target) == "string" then target, name, callback = _G, target, name end
     local original = target[name]
     target[name] = function(...)
         local count, results = select("#", ...), { original(...) }

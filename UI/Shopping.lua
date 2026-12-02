@@ -107,7 +107,9 @@ local function createRow(content, index)
     row.buy:SetPoint("RIGHT", row, "RIGHT", -2, 0)
     row.buy:SetScript("OnClick", function(self) addon.Sniper:buy(self:GetParent().entry, IsShiftKeyDown()) end)
     row:SetScript("OnClick", function(self, button)
-        if button == "RightButton" and self.entry then ShoppingUI:open(self.entry.itemID) end
+        if not self.entry then return end
+        if addon.BlacklistUI.isAddClick(button) then addon.BlacklistUI.addFromClick(self.entry.itemID)
+        elseif button == "RightButton" then ShoppingUI:open(self.entry.itemID) end
     end)
     row:SetScript("OnEnter", showTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -399,7 +401,7 @@ local function buildContent(auction)
 
     content.status = fontString(content, "GameFontNormal", "LEFT")
     content.status:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -10)
-    content.status:SetPoint("RIGHT", content, "RIGHT", -130, 0)
+    content.status:SetPoint("RIGHT", content, "RIGHT", -236, 0)
 
     content.addButton = addon.Widgets.frame("Button", nil, content, "UIPanelButtonTemplate")
     content.addButton:SetSize(110, 22)
@@ -407,6 +409,8 @@ local function buildContent(auction)
     content.addButton:SetText(L.SHOP_ADD)
     content.addButton:SetScript("OnClick", pickCursor)
     content.addButton:SetScript("OnReceiveDrag", pickCursor)
+    content.blacklistButton = addon.BlacklistUI.button(content)
+    content.blacklistButton:SetPoint("RIGHT", content.addButton, "LEFT", -6, 0)
 
     -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
     local header = CreateFrame("Frame", nil, content)

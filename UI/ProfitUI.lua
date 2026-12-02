@@ -122,6 +122,11 @@ local function createRow(content, index)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.texts = { name = fontString(row, "GameFontHighlight", "LEFT") }
     for _, column in ipairs(COLUMNS) do row.texts[column.key] = fontString(row, "GameFontHighlightSmall", "RIGHT") end
+    row:RegisterForClicks("RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        local itemID = self.entry and self.entry.itemID
+        if itemID and addon.BlacklistUI.isAddClick(button) then addon.BlacklistUI.addFromClick(itemID) end
+    end)
     row:SetScript("OnEnter", showTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return row
@@ -203,6 +208,8 @@ local function buildContent(parent, name)
         if ProfitUI.mainFrame then ProfitUI.mainFrame.offset = 0 end
         touch()
     end)
+    content.blacklistButton = addon.BlacklistUI.button(content)
+    content.blacklistButton:SetPoint("RIGHT", content.groupButton, "LEFT", -6, 0)
 
     -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
     local header = CreateFrame("Frame", nil, content)

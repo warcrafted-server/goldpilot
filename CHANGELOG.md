@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.45.0] - 2026-12-02
+
+### Añadido
+- Ventana de la lista negra: buscador por nombre entre los objetos que conoce GoldPilot (último escaneo, gangas, lista de la compra, ganancias y bolsas), botón donde soltar un objeto y la lista con «Quitar». Se abre con el botón «Lista negra» de las pestañas GoldPilot, GP Compras y GP Ganancias.
+- Ctrl+clic derecho sobre un objeto lo añade a la lista negra: filas de GoldPilot, GP Compras y GP Ganancias, bolsas y enlaces del chat. Solo añade; quitar se hace en la ventana.
+
+### Cambiado
+- `/gpilot negra` abre la ventana en lugar de poner o quitar objetos por orden.
+
 ## [0.44.0] - 2026-12-02
 
 ### Añadido

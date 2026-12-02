@@ -10,7 +10,8 @@ ADDON = ROOT
 LOCAL = os.path.join(ADDON, "Data", "Local")
 # Solo estas carpetas forman el addon; tests/ y tools/ también tienen Lua o Python.
 ADDON_DIRS = ("Core", "Data", "Engine", "Locales", "Media", "State", "Store", "UI")
-ALLOWED = {"GoldPilot", "GoldPilotDB", "GoldPilotCharDB", "SLASH_GOLDPILOT1", "SLASH_GOLDPILOT2", "GoldPilotMainFrame"}
+ALLOWED = {"GoldPilot", "GoldPilotDB", "GoldPilotCharDB", "SLASH_GOLDPILOT1", "SLASH_GOLDPILOT2", "GoldPilotMainFrame",
+           "GoldPilotBlacklistFrame"}
 
 
 def read(path):

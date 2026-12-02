@@ -22,7 +22,7 @@ local function setup(addon, mock)
     hooksecurefunc = function(target, method, callback)
         if type(target) == "table" then state.containerHook = callback
         elseif target == "UseContainerItem" then state.globalHook = method
-        else state.buybackHook = method end
+        elseif target == "BuybackItem" then state.buybackHook = method end
     end
     BuybackItem = function() end
     GetBuybackItemInfo = function() return "Ore", "texture", 15, 3 end
@@ -125,16 +125,4 @@ return {
         assert(not addon.Vendor.unsellable(804), "una bolsa con cosas dentro no se vende, pero no es rechazo")
     end,
 
-    ["lista negra a mano: Ctrl+clic derecho en la ganga y /gpilot negra"] = function(addon, mock)
-        setup(addon, mock)
-        addon.Scanner.house("Alliance").byItem[2592] = { 5, 100 }
-        addon.Deals.evaluate(2592)
-        assert(addon.Merchant.toggleBlacklist(2592) == true and addon.Deals.items[2592] == nil)
-        SlashCmdList.GOLDPILOT("negra")
-        assert(mock.output[#mock.output]:find("Wool", 1, true), "lista lo que hay")
-        SlashCmdList.GOLDPILOT("negra |cffffffff|Hitem:2592|h[Wool]|h|r")
-        assert(not addon.Vendor.unsellable(2592), "la orden con el enlace lo quita")
-        SlashCmdList.GOLDPILOT("negra 2592")
-        assert(addon.Vendor.unsellable(2592))
-    end,
 }

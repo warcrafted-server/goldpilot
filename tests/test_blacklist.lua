@@ -1,0 +1,70 @@
+local function setup(addon, mock)
+    mock.combat = false
+    UnitFactionGroup = function() return "Alliance" end
+    mock.items = {
+        [5530] = { name = "Polvo cegador", sell = 125, stack = 20, class = 0 },
+        [2592] = { name = "Paño de lana", sell = 33, stack = 20, class = 0 },
+        [2589] = { name = "Paño de lino", sell = 13, stack = 20, class = 0 },
+    }
+    C_Item = C_Item or {}
+    C_Item.GetItemNameByID = function(id) return mock.items[id] and mock.items[id].name end
+    local ctrl = false
+    IsControlKeyDown = function() return ctrl end
+    HandleModifiedItemClick = function() end
+    local clicked = "RightButton"
+    GetMouseButtonClicked = function() return clicked end
+    GoldPilotDB = {}
+    addon.Modules:enableAll()
+    return { ctrl = function(value) ctrl = value end, button = function(value) clicked = value end }
+end
+
+return {
+    ["lista negra: buscar por nombre, añadir, quitar y retirar la ganga"] = function(addon, mock)
+        setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[5530] = { 100, 20 }
+        addon.Scanner.house("Alliance").byItem[2592] = { 20, 10 }
+        addon.Deals.evaluate(5530)
+        assert(addon.Deals.items[5530] ~= nil, "antes era ganga")
+        local found = addon.BlacklistUI.search("polvo")
+        assert(#found == 1 and found[1].itemID == 5530)
+        assert(#addon.BlacklistUI.search("Paño de l") == 1, "solo lo que GoldPilot conoce")
+        assert(#addon.BlacklistUI.search("p") == 0, "al menos dos letras")
+        addon.BlacklistUI:open()
+        local frame = addon.BlacklistUI.frame
+        frame.search:SetText("polvo")
+        frame.search.scripts.OnEnterPressed(frame.search)
+        local row = frame.resultRows[1]
+        assert(row.itemID == 5530 and not row.hidden)
+        row.button.scripts.OnClick(row.button)
+        assert(addon.Vendor.unsellable(5530) and addon.Deals.items[5530] == nil, "añadida y ganga retirada")
+        assert(frame.listRows[1].itemID == 5530 and not frame.listRows[1].hidden)
+        assert(frame.resultRows[1].button.enabled == false, "ya en la lista: no se vuelve a añadir")
+        frame.listRows[1].button.scripts.OnClick(frame.listRows[1].button)
+        assert(not addon.Vendor.unsellable(5530) and frame.listRows[1].hidden, "quitada")
+    end,
+
+    ["lista negra: Ctrl+clic derecho en filas, bolsas y chat solo añade"] = function(addon, mock)
+        local keys = setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[5530] = { 100, 20 }
+        addon.Deals.evaluate(5530)
+        assert(not addon.BlacklistUI.isAddClick("RightButton"), "sin Ctrl no hace nada")
+        keys.ctrl(true)
+        assert(not addon.BlacklistUI.isAddClick("LeftButton"))
+        HandleModifiedItemClick("|cffffffff|Hitem:5530::::|h[Polvo cegador]|h|r")
+        assert(addon.Vendor.unsellable(5530), "desde las bolsas o el chat")
+        HandleModifiedItemClick("|cffffffff|Hitem:5530::::|h[Polvo cegador]|h|r")
+        assert(addon.Vendor.unsellable(5530) and addon.BlacklistUI.frame and not addon.BlacklistUI.frame.hidden,
+            "ya estaba: no lo quita, abre la ventana")
+        keys.button("LeftButton")
+        HandleModifiedItemClick("|cffffffff|Hitem:2592::::|h[Paño de lana]|h|r")
+        assert(not addon.Vendor.unsellable(2592), "Ctrl+clic izquierdo es del juego")
+        assert(addon.BlacklistUI.addFromClick(2592) == true and addon.Vendor.unsellable(2592))
+    end,
+
+    ["lista negra: /gpilot negra abre la ventana"] = function(addon, mock)
+        setup(addon, mock)
+        SlashCmdList.GOLDPILOT("negra")
+        assert(addon.BlacklistUI.frame and not addon.BlacklistUI.frame.hidden)
+        assert(_G.GoldPilotBlacklistFrame == addon.BlacklistUI.frame)
+    end,
+}

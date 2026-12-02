@@ -101,25 +101,6 @@ local function refused(itemID)
 end
 Merchant.refused = refused
 
--- Lista negra a mano (pestaña GoldPilot y /gpilot negra): pone o quita el objeto.
-function Merchant.toggleBlacklist(itemID)
-    itemID = tonumber(itemID)
-    if not itemID then return nil end
-    local name = addon.Vendor.meta(itemID).name
-    local added
-    if addon.Vendor.unsellable(itemID) then
-        addon.Vendor.unmarkUnsellable(itemID)
-        added = false
-        addon.Log:info(string.format(addon.L.BLACKLIST_REMOVED, name))
-    else
-        addon.Vendor.markUnsellable(itemID)
-        added = true
-        addon.Log:info(string.format(addon.L.BLACKLIST_ADDED, name))
-    end
-    if addon.Deals then addon.Deals.evaluate(itemID) end
-    return added
-end
-
 -- Un segundo después del clic, la ranura ya no tiene el objeto (vendido entero) o tiene
 -- menos unidades (vendido en parte). Si sigue igual se mira otra vez a los 3 s: si tampoco ha
 -- cambiado, el mercader no se lo ha llevado. Forever no da los errores de rechazo de Blizzard

@@ -36,6 +36,7 @@ function Vendor.markUnsellable(itemID)
     if not itemID or type(GoldPilotDB) ~= "table" or Vendor.unsellable(itemID) then return false end
     if type(GoldPilotDB.unsellable) ~= "table" then GoldPilotDB.unsellable = {} end
     GoldPilotDB.unsellable[itemID] = true
+    addon.Events:send("GOLDPILOT_BLACKLIST_CHANGED", itemID, true)
     return true
 end
 
@@ -43,6 +44,7 @@ function Vendor.unmarkUnsellable(itemID)
     itemID = validID(itemID)
     if not itemID or not Vendor.unsellable(itemID) then return false end
     GoldPilotDB.unsellable[itemID] = nil
+    addon.Events:send("GOLDPILOT_BLACKLIST_CHANGED", itemID, false)
     return true
 end
 
