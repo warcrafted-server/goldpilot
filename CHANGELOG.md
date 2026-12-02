@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.1] - 2026-12-03
+
+### Corregido
+- La lista negra automática ya no marca por error un objeto vendible: si al vender sale una ventana de confirmación del juego o se cierra el mercader antes de comprobarlo, no cuenta como rechazo.
+- Recomprar al mercader algo vendido deshace también la venta en el informe de ganancias, no solo en el libro.
+
 ## [0.46.0] - 2026-12-02
 
 ### Añadido

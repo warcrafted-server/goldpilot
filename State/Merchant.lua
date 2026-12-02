@@ -87,6 +87,20 @@ local function isContainer(itemID)
     return ok and tonumber(classID) == CONTAINER_CLASS
 end
 
+-- Una ventana de confirmación del juego (objetos reembolsables) retiene la venta hasta que se
+-- responde: mientras esté visible, una ranura sin cambiar no prueba que el mercader la rechace.
+local function popupShown()
+    for index = 1, 4 do
+        local popup = _G["StaticPopup" .. index]
+        local kind = type(popup)
+        if (kind == "table" or kind == "userdata") and type(popup.IsShown) == "function" then
+            local ok, shown = pcall(popup.IsShown, popup)
+            if ok and shown then return true end
+        end
+    end
+    return false
+end
+
 -- El mercader no compra el objeto: a la lista negra y, si se compró con GoldPilot, su coste
 -- es una pérdida.
 local function refused(itemID)
@@ -116,7 +130,13 @@ local function confirmSale(pending)
     end
     if not sold or sold <= 0 then
         if isContainer(pending.itemID) then return end
-        if pending.rechecked then refused(pending.itemID); return end
+        if pending.rechecked then
+            -- Con el mercader ya cerrado o una confirmación pendiente la venta no está resuelta:
+            -- se descarta el pendiente sin marcar nada.
+            if not Merchant.open or popupShown() then return end
+            refused(pending.itemID)
+            return
+        end
         pending.rechecked = true
         pendings[#pendings + 1] = pending
         addon.Timer.after(REFUSAL_DELAY - SALE_DELAY, function() confirmSale(pending) end, "merchant-sale")
@@ -157,12 +177,31 @@ local function usedItem(bag, slot)
     addon.Timer.after(SALE_DELAY, function() confirmSale(pending) end, "merchant-sale")
 end
 
+-- El índice de recompra no trae el ID: se saca de la API nueva o del enlace del objeto.
+local function buybackItemID(index)
+    local ok, itemID = addon.Compat.call("C_Container.GetBuybackItemID", index)
+    if ok and tonumber(itemID) then return tonumber(itemID) end
+    ok, itemID = addon.Compat.call("GetBuybackItemID", index)
+    if ok and tonumber(itemID) then return tonumber(itemID) end
+    local good, link = addon.Compat.call("GetBuybackItemLink", index)
+    if good and type(link) == "string" then
+        return tonumber(string.match(link, "item:(%d+)"))
+    end
+    return nil
+end
+
 local function boughtBack(index)
     if addon.safeMode then return end
     local ok, name, _, _, qty = addon.Compat.call("GetBuybackItemInfo", index)
     if not ok or type(name) ~= "string" or name == "" then return end
+    qty = tonumber(qty) or 1
     GoldPilotDB = GoldPilotDB or {}
-    addon.Ledger.vendorUndo(GoldPilotDB, character(), name, tonumber(qty) or 1)
+    addon.Ledger.vendorUndo(GoldPilotDB, character(), name, qty)
+    -- Si esas unidades se habían contado como venta, la recompra también las deshace.
+    local itemID = buybackItemID(index)
+    if itemID and addon.Profit and addon.Profit.soldToday(itemID) > 0 then
+        addon.Profit.unsold(itemID, qty)
+    end
 end
 
 -- Textos de error del juego que significan «el mercader no compra esto».

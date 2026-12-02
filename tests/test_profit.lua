@@ -130,6 +130,37 @@ return {
         assert(addon.Profit.period("today").lost == 100)
     end,
 
+    ["profit: vender una ganga y recomprarla deja el registro como antes"] = function(addon, mock)
+        mock.items = { [2770] = { name = "Cobre", sell = 30, stack = 10, class = 0 } }
+        GoldPilotDB = { settings = {} }
+        local state = merchantSetup(addon, mock)
+        GetBuybackItemLink = function() return "|cffffffff|Hitem:2770|h[Cobre]|h|r" end
+        addon.Modules:enableAll()
+        addon.Profit.bought(2770, 4, 100)
+        local before = addon.Profit.period("today")
+        assert(before.bought == 4 and before.spent == 100 and before.sold == 0)
+        mock.fire("MERCHANT_SHOW")
+        state.items["0:1"] = { itemID = 2770, stack = 4, link = "|cffffffff|Hitem:2770|h[Cobre]|h|r" }
+        state.containerHook(0, 1)
+        state.items["0:1"] = nil
+        mock.flushTimers()
+        local sold = addon.Profit.period("today")
+        assert(sold.sold == 4 and sold.revenue == 120 and sold.profit == 20 and sold.cost == 100,
+            "la venta se anota: " .. tostring(sold.sold) .. "/" .. tostring(sold.revenue) ..
+            "/" .. tostring(sold.profit))
+        assert(not addon.Profit.inStock(2770))
+        state.buybackHook(1)
+        GetBuybackItemLink = nil
+        local after = addon.Profit.period("today")
+        assert(after.bought == 4 and after.spent == 100, "la compra sigue")
+        assert(after.sold == 0 and after.revenue == 0 and after.profit == 0 and after.cost == 0,
+            "la venta se deshace: " .. tostring(after.sold) .. "/" .. tostring(after.revenue) ..
+            "/" .. tostring(after.profit))
+        assert(addon.Profit.inStock(2770), "las unidades vuelven al stock")
+        local pending, value, cost = addon.Profit.pending()
+        assert(pending == 4 and value == 120 and cost == 100)
+    end,
+
     ["profit: solo cuentan las unidades compradas con GoldPilot y hay resumen al cerrar"] = function(addon, mock)
         mock.items = { [2589] = { name = "Lino", sell = 22, stack = 20, class = 0 } }
         GoldPilotDB = { settings = {} }

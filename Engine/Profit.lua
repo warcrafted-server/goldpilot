@@ -166,6 +166,40 @@ function Profit.sold(itemID, count)
     return units, profit
 end
 
+-- Recompra de unidades vendidas: vuelven al stock y se deshace lo anotado hoy por ellas.
+-- Simétrica a sold; el coste de esas unidades es la diferencia entre su ingreso y su ganancia.
+function Profit.unsold(itemID, count)
+    itemID, count = tonumber(itemID), tonumber(count)
+    if not itemID or not count or count <= 0 then return nil end
+    local day = dayEntry(dayKey(0))
+    local perItem = day and type(day.items) == "table" and day.items[itemID] or nil
+    local sold = perItem and tonumber(perItem.sold) or 0
+    if sold <= 0 then return nil end
+    local units = math.min(count, sold)
+    local revenue = math.floor((tonumber(perItem.revenue) or 0) * units / sold)
+    local cost = math.floor(((tonumber(perItem.revenue) or 0) - (tonumber(perItem.profit) or 0)) * units / sold)
+    local profit = revenue - cost
+    local list = stock()
+    local entry = list[itemID]
+    if not entry then
+        entry = { qty = 0, cost = 0 }
+        list[itemID] = entry
+    end
+    entry.qty = (tonumber(entry.qty) or 0) + units
+    entry.cost = (tonumber(entry.cost) or 0) + cost
+    day.sold = math.max(0, (tonumber(day.sold) or 0) - units)
+    day.revenue = math.max(0, (tonumber(day.revenue) or 0) - revenue)
+    day.profit = (tonumber(day.profit) or 0) - profit
+    day.cost = math.max(0, (tonumber(day.cost) or 0) - cost)
+    perItem.sold = math.max(0, (tonumber(perItem.sold) or 0) - units)
+    perItem.revenue = math.max(0, (tonumber(perItem.revenue) or 0) - revenue)
+    perItem.profit = (tonumber(perItem.profit) or 0) - profit
+    Profit.visit.sold = math.max(0, Profit.visit.sold - units)
+    Profit.visit.profit = Profit.visit.profit - profit
+    addon.Events:send("GOLDPILOT_PROFIT_CHANGED", itemID)
+    return units, profit
+end
+
 -- El mercader no compra un objeto comprado con GoldPilot: todo su coste pasa a pérdidas del
 -- día y sale del stock, porque ya no se podrá vender al vendedor.
 function Profit.lost(itemID)
@@ -201,6 +235,16 @@ function Profit.inStock(itemID)
     if not itemID then return false end
     local entry = stock()[itemID]
     return entry ~= nil and (tonumber(entry.qty) or 0) > 0
+end
+
+-- Unidades de ese objeto vendidas hoy y contadas en el registro (0 si no hay ninguna).
+function Profit.soldToday(itemID)
+    itemID = tonumber(itemID)
+    local profit = data()
+    local key = itemID and dayKey(0)
+    local day = profit and key and profit.days[key]
+    local perItem = type(day) == "table" and type(day.items) == "table" and day.items[itemID] or nil
+    return perItem and tonumber(perItem.sold) or 0
 end
 
 -- Totales entre dos fechas "AAAA-MM-DD", ambas incluidas.

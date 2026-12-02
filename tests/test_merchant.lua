@@ -110,6 +110,36 @@ return {
         assert(not GoldPilotDB.vendorOK or GoldPilotDB.vendorOK[2592] == nil)
     end,
 
+    ["mercader cerrado o confirmación visible a los 3 s: no es un rechazo"] = function(addon, mock)
+        local state = setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[2592] = { 5, 100 }
+        addon.Deals.evaluate(2592)
+        addon.Profit.bought(2592, 100, 500)
+        mock.fire("MERCHANT_SHOW")
+        state.items["0:2"] = { itemID = 2592, stack = 100, link = "|cffffffff|Hitem:2592|h[Wool]|h|r" }
+        state.containerHook(0, 2)
+        mock.flushTimers()
+        assert(addon.Profit.inStock(2592), "sigue en stock tras la primera comprobación")
+        -- El mercader se cierra: la ranura igual no prueba que lo rechace.
+        mock.fire("MERCHANT_CLOSED")
+        mock.flushTimers()
+        assert(not addon.Vendor.unsellable(2592), "con el mercader cerrado no se marca")
+        assert(addon.Deals.items[2592] ~= nil, "la ganga sigue")
+        assert(addon.Profit.inStock(2592) and addon.Profit.period("today").lost == 0,
+            "ni va a pérdidas")
+        -- Con el mercader abierto pero una ventana de confirmación del juego, tampoco.
+        mock.fire("MERCHANT_SHOW")
+        state.containerHook(0, 2)
+        mock.flushTimers()
+        StaticPopup1 = { IsShown = function() return true end }
+        mock.flushTimers()
+        StaticPopup1 = nil
+        assert(not addon.Vendor.unsellable(2592), "un StaticPopup visible no marca")
+        assert(addon.Deals.items[2592] ~= nil, "la ganga sigue con el popup")
+        assert(addon.Profit.inStock(2592) and addon.Profit.period("today").lost == 0,
+            "tampoco va a pérdidas con el popup")
+    end,
+
     ["una venta lenta que llega antes de 3 s no es un rechazo, ni una bolsa llena"] = function(addon, mock)
         local state = setup(addon, mock)
         mock.items[804] = { name = "Bag", sell = 50, stack = 1, class = 1 }
