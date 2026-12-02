@@ -13,6 +13,8 @@ Locales/enUS.lua
 Locales/esES.lua
 Locales/deDE.lua
 Locales/frFR.lua
+Locales/itIT.lua
+Locales/ptBR.lua
 Core/Compat.lua
 Core/ItemKey.lua
 Core/Log.lua
