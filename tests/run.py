@@ -83,9 +83,16 @@ def main():
     before = g.global_names()
 
     addon = g.new_addon(lua.table_from(sources))
-    if g.key_list(addon.LocaleStrings.enUS) != g.key_list(addon.LocaleStrings.esES):
-        print("Claves enUS/esES diferentes", file=sys.stderr)
-        return 1
+    english = addon.LocaleStrings.enUS
+    for locale in sorted(addon.LocaleStrings.keys()):
+        strings = addon.LocaleStrings[locale]
+        if g.key_list(strings) != g.key_list(english):
+            print("Claves de %s diferentes de enUS" % locale, file=sys.stderr)
+            return 1
+        for key in english.keys():
+            if re.findall(r"%[-0-9.]*[sdif%]", str(strings[key])) != re.findall(r"%[-0-9.]*[sdif%]", str(english[key])):
+                print("Formatos distintos en %s.%s" % (locale, key), file=sys.stderr)
+                return 1
     extra = {n for n in g.list_new(before).split(",") if n} - ALLOWED - {"SlashCmdList"}
     if extra:
         print("Globales no permitidos: " + ", ".join(sorted(extra)), file=sys.stderr)
