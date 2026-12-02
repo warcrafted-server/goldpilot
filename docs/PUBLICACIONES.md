@@ -68,6 +68,8 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.43.1 | 62de5bd | La ganga se retira al cancelar por el seguro de precio | no | no |
 | 0.44.0 | ec416e5 | Lista negra a mano y rechazo del mercader detectado por la bolsa | no | no |
 | 0.45.0 | 69e6678 | Ventana de la lista negra con buscador y Ctrl+clic derecho | no | no |
+| 0.45.1 | 5299b44 | Revisión interna con luacheck, sin cambios para el jugador | no | no |
+| 0.46.0 | da49552 | Doce idiomas del cliente y README en inglés | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
