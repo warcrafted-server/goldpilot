@@ -169,10 +169,13 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(sum(fila["ventas_netas"] - fila["gastado"] for fila in dias),
                          resumen["balance"])
         self.assertEqual([fila["dia"] for fila in dias], sorted(fila["dia"] for fila in dias))
-        self.assertEqual(dias, [
-            {"dia": _dia(1_700_000_000), "ventas_netas": 95, "gastado": 0},
-            {"dia": _dia(1_700_000_000 + 86400), "ventas_netas": 0, "gastado": 50},
-        ])
+        # La compra de las 23:13 UTC cae en un día u otro según la zona horaria: se agrupa igual que el código.
+        esperado = {}
+        for t, ventas, gastado in ((1_700_000_000, 95, 0), (1_700_003_600, 0, 40), (1_700_000_000 + 86400, 0, 10)):
+            fila = esperado.setdefault(_dia(t), {"dia": _dia(t), "ventas_netas": 0, "gastado": 0})
+            fila["ventas_netas"] += ventas
+            fila["gastado"] += gastado
+        self.assertEqual(dias, [esperado[dia] for dia in sorted(esperado)])
 
     def test_por_personaje_suma_lo_mismo_que_el_resumen(self):
         since = 1_650_000_000

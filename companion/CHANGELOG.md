@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## [0.19.1] - 2026-12-02
+
+### Corregido
+
+- La prueba del comercio por día suponía la hora de España y fallaba en el CI (UTC); ahora agrupa los días con la misma zona horaria que el código.
+
 ## [0.19.0] - 2026-12-01
 
 ### Añadido
