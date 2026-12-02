@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.4] - 2026-12-03
+
+### Corregido
+- La vigilancia ya no borra gangas caras al cortar una ronda por precio antes de llegar a ellas.
+- Si el cliente no acepta la página siguiente del resumen, la vigilancia lo reintenta al momento en vez de quedarse 15 s parada.
+- La cola de consultas de la subasta no sigue trabajando tras cerrarla y usa la clave exacta del equipo con nivel o sufijo.
+
 ## [0.46.3] - 2026-12-03
 
 ### Corregido

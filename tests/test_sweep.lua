@@ -198,4 +198,64 @@ return {
         assert(saw.more >= 1 and saw.more == h.state.more, "las páginas siguientes también")
         addon.Sweep:stop()
     end,
+
+    ["sweep al cortar por precio conserva las gangas cuyo mínimo no ha llegado a ver"] = function(addon, mock)
+        local h = setup(addon, mock)
+        -- Primera ronda entera: la vigilancia aprende el vendedor de 1001 (300).
+        h.state.results = { { 1001, 300 } }
+        addon.Sweep:start()
+        h.advance(0.5)
+        assert(addon.Sweep.round == 1 and not addon.Sweep.running, "la primera ronda termina entera")
+        addon.Sweep:stop()
+
+        -- Segunda ronda: se corta en 400, por encima del vendedor conocido (300). Las gangas
+        -- inyectadas después de empezar simulan lo que ha aparecido durante la ronda.
+        h.state.results = { { 1001, 300 }, { 3000, 400 }, { 2592, 20 }, { 2592, 20 } }
+        addon.Sweep:start()
+        addon.Deals.items[2001] = { itemID = 2001, min = 500, vendor = 600, below = { 500, 1 },
+            belowQty = 1, belowProfit = 100, belowCost = 500, perUnit = 100, percent = 16 }
+        addon.Deals.items[2002] = { itemID = 2002, min = 250, vendor = 300, below = { 250, 1 },
+            belowQty = 1, belowProfit = 50, belowCost = 250, perUnit = 50, percent = 16 }
+        h.advance(0.5)
+        assert(addon.Sweep.round == 2 and not addon.Sweep.running, "la segunda ronda se corta por precio")
+        assert(addon.Deals.items[2001] ~= nil, "la ganga de mínimo 500 no se ha podido ver y se queda")
+        assert(addon.Deals.items[2002] == nil, "la de mínimo 250 se retira")
+        addon.Sweep:stop()
+    end,
+
+    ["sweep no corta por precio por debajo del vendedor de una ganga conocida"] = function(addon, mock)
+        local h = setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[1001] = { 250, 1 }
+        addon.Deals.evaluate(1001)
+        assert(addon.Deals.items[1001] and addon.Deals.items[1001].vendor == 300, "ganga conocida")
+
+        h.state.results = { { 2592, 33 } }
+        addon.Sweep:start()
+        h.advance(0.5)
+        assert(addon.Sweep.round == 1 and not addon.Sweep.running, "la primera ronda termina entera")
+        addon.Sweep:stop()
+
+        -- El mínimo (40) supera el vendedor visto (33) pero no el de la ganga conocida (300):
+        -- la ronda sigue y pide la página siguiente.
+        h.state.results = { { 2592, 33 }, { 3000, 40 }, { 2592, 20 }, { 2592, 20 } }
+        addon.Sweep:start()
+        h.advance(0.5)
+        assert(addon.Sweep.round == 2 and h.state.more >= 1,
+            "el vendedor de la ganga conocida retrasa el corte por precio")
+        addon.Sweep:stop()
+    end,
+
+    ["sweep reprograma el paso si el cliente rechaza la página siguiente"] = function(addon, mock)
+        local h = setup(addon, mock)
+        h.state.results = { { 2592, 33 }, { 3000, 40 }, { 2592, 20 }, { 2592, 20 } }
+        local calls = 0
+        addon.Scanner.browseMore = function()
+            calls = calls + 1
+            return false
+        end
+        addon.Sweep:start()
+        h.advance(1.2)
+        assert(calls >= 2, "un browseMore que falla reintenta el paso en vez de esperar al STALL")
+        addon.Sweep:stop()
+    end,
 }

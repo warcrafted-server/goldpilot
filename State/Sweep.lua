@@ -112,19 +112,25 @@ end
 local start, yieldToScan
 
 -- Ronda terminada (entera, o cortada porque los precios ya superan cualquier vendedor):
--- las gangas que no han salido en el resumen ya no están en la subasta.
-local function finishRound()
+-- las gangas que no han salido en el resumen ya no están en la subasta. Si la ronda se cortó
+-- por precio, lo que tenía un mínimo mayor aún no se ha podido ver y se queda.
+local function finishRound(priceCut)
     Sweep.running = false
     Sweep.lastRound = now()
     local elapsed = math.max(1, now() - roundStarted)
     Sweep.rate = math.floor(Sweep.checked / elapsed)
     local gone = {}
-    for itemID in pairs(addon.Deals.items) do
-        if not seenRound[itemID] then gone[#gone + 1] = itemID end
+    for itemID, record in pairs(addon.Deals.items) do
+        if not seenRound[itemID] and (not priceCut or (record.min and record.min <= lastPrice)) then
+            gone[#gone + 1] = itemID
+        end
     end
     if addon.Shopping then
-        for itemID in pairs(addon.Shopping.items) do
-            if not seenRound[itemID] and not addon.Deals.items[itemID] then gone[#gone + 1] = itemID end
+        for itemID, record in pairs(addon.Shopping.items) do
+            if not seenRound[itemID] and not addon.Deals.items[itemID]
+                and (not priceCut or (record.min and record.min <= lastPrice)) then
+                gone[#gone + 1] = itemID
+            end
         end
     end
     for _, itemID in ipairs(gone) do setListings(itemID, nil) end
@@ -144,8 +150,9 @@ local function step()
     if addon.Scanner:scanDue() then Sweep.running = false; yieldToScan(); return end
     if not allowed() then Sweep:stop(); return end
     local ok, full = addon.Compat.call("C_AuctionHouse.HasFullBrowseResults")
+    full = ok and full and true or false
     local cut = not Sweep.wholeRound and maxVendor > 0 and lastPrice > maxVendor
-    if (ok and full) or cut then finishRound(); return end
+    if full or cut then finishRound(cut and not full); return end
     -- Primero las consultas de detalle (precio exacto de una ganga); después la página siguiente.
     local scanner = addon.Scanner
     if scanner.pending or #scanner.urgentList > 0 or not throttleReady() then
@@ -154,7 +161,11 @@ local function step()
         return
     end
     waitingThrottle = false
-    addon.Scanner:browseMore()
+    -- Si el cliente no acepta la página siguiente, se reintenta el paso en vez de esperar al STALL.
+    if not scanner:browseMore() then
+        schedule(0.5, step)
+        return
+    end
     schedule(STALL, function() if Sweep.running then Sweep.running = false; start() end end)
 end
 
@@ -173,7 +184,13 @@ start = function()
     Sweep.running, Sweep.seen, Sweep.checked = true, 0, 0
     Sweep.wholeRound = Sweep.round % FULL_EVERY == 1
     seenRound, lastPrice, roundStarted = {}, 0, now()
-    -- La ronda se corta por precio: nunca por debajo del máximo de la lista de la compra.
+    -- La ronda se corta por precio: nunca por debajo del vendedor de una ganga ya conocida
+    -- (puede venir de un escaneo o búsqueda, sin que la vigilancia la haya visto) ni del
+    -- máximo de la lista de la compra.
+    for _, record in pairs(addon.Deals.items) do
+        local vendor = tonumber(record.vendor)
+        if vendor and vendor > maxVendor then maxVendor = vendor end
+    end
     if addon.Shopping then maxVendor = math.max(maxVendor, addon.Shopping.highest()) end
     local sent = addon.Scanner:browse(QUERY)
     if not sent then

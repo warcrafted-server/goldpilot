@@ -225,7 +225,8 @@ end
 
 local function onItemResults(key)
     local itemID = type(key) == "table" and tonumber(key.itemID) or tonumber(key)
-    if current and (itemID == nil or itemID == current) then query(current, itemKey(current), false)
+    if current and (itemID == nil or itemID == current) then
+        query(current, type(key) == "table" and key or itemKey(current), false)
     elseif itemID then observeOther(itemID, type(key) == "table" and key or nil, false) end
 end
 
@@ -235,6 +236,8 @@ local function scanning()
 end
 
 function AuctionHouse:_pump()
+    -- Cerrada la subasta no hay nada que consultar (y los avisos pendientes ya no valen).
+    if not isOpen then return end
     -- El escaneo completo trae todos los precios: la cola espera a que acabe y lo visto sale de ella.
     if scanning() then
         if not retryScheduled then
@@ -261,7 +264,7 @@ function AuctionHouse:_pump()
     if throttleOk and ready == false then
         if not retryScheduled then
             retryScheduled = true
-            addon.Compat.call("C_Timer.After", 1, function() retryScheduled = false; AuctionHouse:_pump() end)
+            addon.Timer.after(1, function() retryScheduled = false; AuctionHouse:_pump() end, "ah-pump")
         end
         return
     end
@@ -281,7 +284,7 @@ function AuctionHouse:_pump()
             queue[#queue + 1] = itemID
             if not retryScheduled then
                 retryScheduled = true
-                addon.Compat.call("C_Timer.After", 0.3, function() retryScheduled = false; AuctionHouse:_pump() end)
+                addon.Timer.after(0.3, function() retryScheduled = false; AuctionHouse:_pump() end, "ah-pump")
             end
             return
         end
@@ -300,12 +303,12 @@ function AuctionHouse:_pump()
     end
     generation = generation + 1
     local ticket = generation
-    addon.Compat.call("C_Timer.After", 8, function()
+    addon.Timer.after(8, function()
         if current == itemID and generation == ticket then
             addon.Scanner:release(itemID)
             finishCurrent("timeout")
         end
-    end)
+    end, "ah-pump")
 end
 
 local function buildQueue()
