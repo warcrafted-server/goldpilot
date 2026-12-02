@@ -17,6 +17,8 @@
 
 ## Media
 
+- [ ] Mis subastas: comprobar en el juego si `GetOwnedAuctionInfo().buyoutAmount` de una pila que no es commodity ya es precio por unidad (el Scanner lo da por hecho y Mis subastas lo divide por la cantidad). Uno de los dos está mal; sin el dato real no se toca. Salió en la auditoría de Gemini del 2026-12-03.
+- [ ] Auditoría (2026-12-03), no arreglado: posible carrera entre `Scanner:findKey` y la vigilancia si el servidor entrega las respuestas del resumen desordenadas. No está demostrada: al empezar la búsqueda la vigilancia se para y cada búsqueda nueva sustituye a la anterior. Vigilar si se pierden gangas tras buscar un equipo con variantes.
 - [ ] Prueba «Routes procesa 600 puntos… en menos de 1,5 segundos» (tests/test_trail_route.lua): depende de la velocidad del equipo y falla con el PC cargado. Medir de otra forma o subir el margen.
 - [ ] Traducciones automáticas (deDE, frFR, itIT, ptBR, ruRU, koKR, zhCN, zhTW): revisarlas con hablantes nativos cuando haya quien.
 - [ ] Ejecutar /gpilot diag recetas en el juego y diseñar «Qué fabricar» con el resultado

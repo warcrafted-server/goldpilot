@@ -70,6 +70,14 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.45.0 | 69e6678 | Ventana de la lista negra con buscador y Ctrl+clic derecho | no | no |
 | 0.45.1 | 5299b44 | Revisión interna con luacheck, sin cambios para el jugador | no | no |
 | 0.46.0 | da49552 | Doce idiomas del cliente y README en inglés | no | no |
+| 0.46.1 | b16eb68 | Mercader: sin lista negra por error con ventanas de confirmación; la recompra deshace la ganancia | no | no |
+| 0.46.2 | fbb11e3 | Compras: seguro con precio 0, sin compras dobles y compra en vuelo al cerrar | no | no |
+| 0.46.3 | cccdd69 | Robustez: eventos, registro, clic derecho del minimapa y pestañas | no | no |
+| 0.46.4 | 2461dfc | Vigilancia: no borra gangas al cortar la ronda; cola de la subasta | no | no |
+| 0.46.5 | 6617378 | Migraciones: copia de seguridad profunda y modo seguro | no | no |
+| 0.46.6 | 379e7af | Combate: sin ventanas en combate | no | no |
+| 0.46.7 | cf7e717 | Rendimiento: barra de escaneo, Mis subastas y buscador de la lista negra | no | no |
+| 0.46.8 | 9e49b74 | Tope acumulado de lo no probado y poda de datos guardados | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
