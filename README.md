@@ -1,4 +1,5 @@
 # GoldPilot Forever
+[English](README.en.md) · Español
 
 Addon de economía para **World of Warcraft: Forever**. Muestra precios de vendedor y precios de la subasta en los tooltips, valora el inventario de bolsas y banco por personaje o para toda la cuenta y compra en la subasta lo que está por debajo del precio de vendedor para venderlo al mercader. Los precios de subasta proceden de lo que el jugador observa al abrir la casa de subastas y, solo si lo usa, del [programa opcional](#programa-opcional); no se leen precios de otros addons. Todas las consultas pasan por un único acceso a la subasta y dejan paso a los escaneos de otros addons.
 
