@@ -13,19 +13,28 @@ local function internal(name)
     return type(name) == "string" and string.sub(name, 1, 10) == "GOLDPILOT_"
 end
 
+-- Copia superficial: un suscriptor puede darse de baja durante el reparto y table.remove desplaza la lista.
+local function copy(list)
+    local out = {}
+    for i = 1, #list do out[i] = list[i] end
+    return out
+end
+
 frame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if not list then return end
-    for i = 1, #list do
-        local entry = list[i]
+    local snapshot = copy(list)
+    for i = 1, #snapshot do
+        local entry = snapshot[i]
         if entry.delay then
             if not pending[event] then
                 pending[event] = true
                 local function dispatch()
                     pending[event] = nil
-                    for j = 1, #list do
-                        if list[j].delay then
-                            local ok, err = pcall(list[j].callback)
+                    local deferred = copy(list)
+                    for j = 1, #deferred do
+                        if deferred[j].delay then
+                            local ok, err = pcall(deferred[j].callback)
                             if not ok then report(event, err) end
                         end
                     end
@@ -48,8 +57,9 @@ end
 function addon.Events:send(message, ...)
     local list = handlers[message]
     if not list then return end
-    for i = 1, #list do
-        local ok, err = pcall(list[i].callback, ...)
+    local snapshot = copy(list)
+    for i = 1, #snapshot do
+        local ok, err = pcall(snapshot[i].callback, ...)
         if not ok then report(message, err) end
     end
 end

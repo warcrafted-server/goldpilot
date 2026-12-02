@@ -162,4 +162,20 @@ return {
         addon.Events:send("GOLDPILOT_PRUEBA")
         assert(first == 0 and second == 1)
     end,
+    ["un suscriptor que se da de baja durante el reparto no rompe a los demás"] = function(addon, mock)
+        local first, second = 0, 0
+        addon.Events:subscribe("uno", "GOLDPILOT_PRUEBA", function()
+            first = first + 1
+            addon.Events:unsubscribe("dos", "GOLDPILOT_PRUEBA")
+        end)
+        addon.Events:subscribe("dos", "GOLDPILOT_PRUEBA", function() second = second + 1 end)
+        addon.Events:send("GOLDPILOT_PRUEBA")
+        assert(first == 1 and second == 1)
+    end,
+    ["log con nil y booleanos convierte los argumentos y no falla"] = function(addon, mock)
+        local before = #mock.output
+        addon.Log:info("valor", nil, true, false, 42)
+        local text = table.concat(mock.output, "\n", before + 1)
+        assert(text:find("valor nil true false 42", 1, true))
+    end,
 }

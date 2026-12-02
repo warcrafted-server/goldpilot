@@ -5,7 +5,9 @@ local levels = { debug = 1, info = 2, warning = 3, error = 4 }
 
 local function write(level, ...)
     if level == "debug" and not (GoldPilotDB and GoldPilotDB.debug) then return end
-    local message = table.concat({ ... }, " ")
+    local parts = {}
+    for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+    local message = table.concat(parts, " ")
     if type(print) == "function" then print("|cffffd100GoldPilot|r [" .. level .. "] " .. message) end
 end
 

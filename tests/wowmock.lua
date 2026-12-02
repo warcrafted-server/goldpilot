@@ -29,7 +29,7 @@ function CreateFrame(kind, name, parent, template)
     function frame:GetParent() return self.parent end
     function frame:GetScript(script) return self.scripts and self.scripts[script] end
     function frame:EnableMouseWheel() end
-    function frame:RegisterForClicks() end
+    function frame:RegisterForClicks(...) self.registeredClicks = { ... } end
     function frame:SetStatusBarTexture(value) self.statusBarTexture = value end
     function frame:SetStatusBarColor(r, g, b) self.statusBarColor = { r, g, b } end
     function frame:SetID(value) self.id = value end

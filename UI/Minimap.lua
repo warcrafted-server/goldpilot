@@ -75,6 +75,7 @@ addon.Modules:register("minimap", {
         button:SetSize(31, 31)
         button:SetFrameStrata("MEDIUM")
         button:EnableMouse(true)
+        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         button:RegisterForDrag("LeftButton")
         -- El botón no se mueve libremente: sigue al cursor solo como ángulo y se queda en el borde.
         local function follow(self)

@@ -94,7 +94,9 @@ function Tabs.applyEnabled()
         entry.tab:SetShown(enabled())
         if auction and auction.displayMode == entry.mode then
             if not enabled() and AuctionHouseFrameDisplayMode then
-                auction:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+                if type(auction.SetDisplayMode) == "function" then
+                    pcall(auction.SetDisplayMode, auction, AuctionHouseFrameDisplayMode.Buy)
+                end
             else
                 entry.content:SetShown(enabled())
             end

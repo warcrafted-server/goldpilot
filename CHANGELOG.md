@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.3] - 2026-12-03
+
+### Corregido
+- Un error de Lua si un módulo dejaba de escuchar un evento mientras se repartía.
+- Los mensajes del registro ya no fallan con valores vacíos.
+- El clic derecho del botón del minimapa (diagnóstico) funciona.
+- Desactivar las pestañas de GoldPilot con una de ellas abierta ya no puede dar error.
+
 ## [0.46.2] - 2026-12-03
 
 ### Corregido
