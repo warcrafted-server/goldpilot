@@ -73,6 +73,22 @@ return {
         addon.Modules:enableAll()
         assert(bad.enabled == false and started)
     end,
+    ["modo seguro solo activa diag y minimap y avisa una vez"] = function(addon, mock)
+        addon.safeMode = true
+        local before = #mock.output
+        addon.Modules:enableAll()
+        local active = {}
+        for _, module in ipairs(addon.Modules.registered) do
+            if module.enabled then active[#active + 1] = module.name end
+        end
+        table.sort(active)
+        assert(#active == 2 and active[1] == "diag" and active[2] == "minimap")
+        local warnings = 0
+        for i = before + 1, #mock.output do
+            if mock.output[i]:find("Modo seguro", 1, true) then warnings = warnings + 1 end
+        end
+        assert(warnings == 1)
+    end,
     ["/gpilot version y /gpilot help usan la localización"] = function(addon, mock)
         SlashCmdList.GOLDPILOT("version")
         SlashCmdList.GOLDPILOT("help")

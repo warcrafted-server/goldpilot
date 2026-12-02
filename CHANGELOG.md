@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.5] - 2026-12-03
+
+### Corregido
+- Si una actualización de los datos guardados falla, la copia de seguridad conserva de verdad el estado anterior y GoldPilot entra en modo seguro sin seguir escribiendo datos (solo quedan el diagnóstico y el botón del minimapa).
+- Una entrada dañada en datos muy antiguos ya no hace fallar la actualización.
+
 ## [0.46.4] - 2026-12-03
 
 ### Corregido

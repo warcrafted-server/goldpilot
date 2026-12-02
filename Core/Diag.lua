@@ -550,6 +550,7 @@ local function observeProfessions()
 end
 
 addon.Modules:register("diag", {
+    safe = true,
     onEnable = function()
         addon.Events:subscribe("diag", "AUCTION_HOUSE_SHOW", observeAuction)
         addon.Events:subscribe("diag", "AUCTION_HOUSE_CLOSED", function() addon.Diag.auctionOpen = false end)

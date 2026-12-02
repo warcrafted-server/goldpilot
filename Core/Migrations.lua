@@ -28,7 +28,7 @@ addon.Migrations.steps[2] = function(db)
                                 target[itemID] = observation
                             end
                         end
-                    elseif type(value) == "table" and (tonumber(value[timestamp]) or 0) > (tonumber(target[timestamp]) or 0) then
+                    elseif type(value) == "table" and type(target) == "table" and (tonumber(value[timestamp]) or 0) > (tonumber(target[timestamp]) or 0) then
                         section[prefix] = value
                     end
                 end
@@ -112,13 +112,36 @@ addon.Migrations.steps[6] = function(db)
     db.vendorOK = {}
 end
 
+-- Copia profunda con memoria de tablas ya copiadas: si una migración muta una subtabla antes
+-- de fallar, db.backup debe conservar lo anterior, y las referencias circulares no deben colgar.
+local function snapshot(value, seen)
+    local copy = {}
+    seen[value] = copy
+    for key, item in pairs(value) do
+        if type(item) == "table" then
+            copy[key] = seen[item] or snapshot(item, seen)
+        else
+            copy[key] = item
+        end
+    end
+    return copy
+end
+
 function addon.Migrations:run(db)
     local schema = tonumber(db.schema) or 0
     while schema < #self.steps do
         local step = self.steps[schema + 1]
         if type(step) ~= "function" then return false end
-        local backup = {}
-        for key, value in pairs(db) do backup[key] = value end
+        local backup, seen = {}, {}
+        for key, value in pairs(db) do
+            if key ~= "backup" then
+                if type(value) == "table" then
+                    backup[key] = seen[value] or snapshot(value, seen)
+                else
+                    backup[key] = value
+                end
+            end
+        end
         local ok, err = pcall(step, db)
         if not ok then
             db.backup = backup

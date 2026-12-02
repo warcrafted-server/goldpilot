@@ -50,4 +50,32 @@ return {
         assert(addon.Migrations:run(db) and db.schema == 6)
         assert(db.vendorOK[5530] == nil and db.unsellable[814] == true)
     end,
+
+    ["migración 2 no falla si una sección ya tiene un valor que no es tabla"] = function(addon)
+        local db = {
+            schema = 1,
+            houses = { ["Alliance-unknown"] = { lastSeen = 30 }, Alliance = "basura" },
+            chars = { ["Warren-unknown"] = { seen = 10 }, Warren = 5 },
+        }
+        assert(addon.Migrations:run(db) and db.schema == 6)
+        assert(db.houses.Alliance == "basura" and db.chars.Warren == 5)
+        assert(db.houses["Alliance-unknown"] == nil and db.chars["Warren-unknown"] == nil)
+    end,
+
+    ["migración fallida guarda la copia profunda con el contenido anterior"] = function(addon)
+        local original = addon.Migrations.steps[3]
+        addon.Migrations.steps[3] = function(db)
+            db.prices.h[1] = "mutado"
+            db.prices.extra = { [1] = "nuevo" }
+            error("fallo")
+        end
+        local db = { schema = 2, prices = { h = { [1] = "antes" } }, keep = true }
+        db.prices.loop = db.prices
+        local ok = addon.Migrations:run(db)
+        addon.Migrations.steps[3] = original
+        assert(not ok and addon.safeMode)
+        assert(db.backup.keep and db.backup.prices.h[1] == "antes")
+        assert(db.backup.prices.extra == nil and db.backup.prices ~= db.prices)
+        assert(db.backup.prices.loop == db.backup.prices)
+    end,
 }

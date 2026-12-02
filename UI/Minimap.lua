@@ -61,6 +61,7 @@ function addon.Minimap:setVisible(visible)
 end
 
 addon.Modules:register("minimap", {
+    safe = true,
     onEnable = function()
         if inCombat() or not CreateFrame or not Minimap then return end
         GoldPilotDB = GoldPilotDB or {}
