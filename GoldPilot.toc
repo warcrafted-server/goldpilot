@@ -11,6 +11,8 @@
 Locales/Locale.lua
 Locales/enUS.lua
 Locales/esES.lua
+Locales/deDE.lua
+Locales/frFR.lua
 Core/Compat.lua
 Core/ItemKey.lua
 Core/Log.lua
