@@ -11,8 +11,8 @@ local COLORS = {
 }
 local ICONS = {
     auction = "INV_Misc_Coin_01", vendor = "INV_Misc_Bag_10", mail = "INV_Letter_15",
-    elsewhere = "INV_Box_01", trend_up = "Spell_ChargePositive",
-    trend_down = "Spell_ChargeNegative", refresh = "INV_Misc_Note_01", zone = "INV_Misc_Map_01",
+    elsewhere = "INV_Box_01", trend_up = "INV_Misc_Gem_Emerald_01",
+    trend_down = "INV_Misc_Gem_Ruby_01", refresh = "INV_Misc_Note_01", zone = "INV_Misc_Map_01",
     sell_now = "INV_Misc_Coin_02", sell_wait = "INV_Misc_PocketWatch_01",
 }
 

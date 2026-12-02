@@ -186,6 +186,12 @@ function Widgets.tabs(parent, onChange)
     return bar
 end
 
+-- Mismo marco que panel, reutilizable sobre objetos ya creados.
+function Widgets.stylePanel(object, color)
+    backdrop(object, color)
+    return object
+end
+
 -- Recuadro oscuro con borde bronce, por detrás de los controles de la página.
 function Widgets.panel(parent, level)
     local panel = frame("Frame", nil, parent, "BackdropTemplate")
@@ -232,6 +238,45 @@ function Widgets.selector(parent, width)
     arrow:SetTexture("Interface/ChatFrame/ChatFrameExpandArrow")
     hoverGlow(button)
     if button.SetNormalFontObject then button:SetNormalFontObject("GameFontNormal") end
+    return button
+end
+
+-- Sub-pestaña plana: sin plantilla ni flecha, con línea dorada que marca la activa.
+function Widgets.subTab(parent, width, label)
+    local button = frame("Button", nil, parent)
+    button:SetSize(width or 96, 24)
+    local border = button:CreateTexture(nil, "BACKGROUND")
+    border:SetAllPoints()
+    border:SetColorTexture(0.42, 0.33, 0.2, 1)
+    local fill = button:CreateTexture(nil, "BORDER")
+    fill:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+    fill:SetColorTexture(0.1, 0.075, 0.05, 1)
+    button.fill = fill
+    local line = button:CreateTexture(nil, "ARTWORK")
+    line:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    line:SetHeight(2)
+    line:SetColorTexture(0.9, 0.72, 0.29, 1)
+    line:Hide()
+    button.line = line
+    hoverGlow(button)
+    button.caption = label or ""
+    button.label = text(button, button.caption, 12)
+    button.label:SetPoint("CENTER", button, "CENTER", 0, 0)
+    function button:setActive(active)
+        self.active = active == true
+        if active then
+            self.line:Show()
+            self.fill:SetColorTexture(0.24, 0.18, 0.09, 1)
+            self.label:SetText("|cffffd100" .. self.caption .. "|r")
+        else
+            self.line:Hide()
+            self.fill:SetColorTexture(0.1, 0.075, 0.05, 1)
+            self.label:SetText(self.caption)
+        end
+    end
+    button:setActive(false)
     return button
 end
 
@@ -299,11 +344,17 @@ function Widgets.list(parent, onSelect, width)
             elseif row.icon then row.icon:Hide() end
             if scroll.selected ~= nil and (data.key or dataIndex) == scroll.selected then
                 row.background:SetColorTexture(0.27, 0.2, 0.1, 0.95)
+                row.band:SetColorTexture(0.9, 0.72, 0.29, 1)
                 row.band:Show()
             else
                 local shade = dataIndex % 2 == 0 and 0.105 or 0.13
                 row.background:SetColorTexture(shade, shade * 0.78, shade * 0.55, 0.8)
-                row.band:Hide()
+                if data.accent then
+                    row.band:SetColorTexture(unpack(data.accent))
+                    row.band:Show()
+                else
+                    row.band:Hide()
+                end
             end
             row:Show()
         end

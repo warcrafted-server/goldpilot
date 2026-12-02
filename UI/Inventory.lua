@@ -53,14 +53,14 @@ end
 local function formatRow(row)
     local name = itemName(row.itemID, row.key)
     local right = row.unitBest and addon.Theme.money(row.valueBest) or addon.L.INVENTORY_NO_PRICE
-    local color
-    if row.stale then color = { 0.5, 0.5, 0.5 }
-    elseif row.action == "auction" then color = { 0.35, 0.9, 0.4 }
-    elseif row.action == "vendor" then color = { 1, 0.8, 0.25 }
-    else color = { 0.65, 0.65, 0.65 } end
+    local actionColor = row.action == "auction" and { 0.35, 0.9, 0.4 }
+        or row.action == "vendor" and { 1, 0.8, 0.25 } or nil
+    local color = row.stale and { 0.5, 0.5, 0.5 } or (row.action == "none" and { 0.65, 0.65, 0.65 } or nil)
     local star = row.watched and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:14|t " or ""
     return { key = row.key, itemID = row.itemID, text = star .. name .. " ×" .. row.qty,
-        right = right, icon = itemIcon(row.itemID, row.key), color = color, rightColor = color,
+        right = right, icon = itemIcon(row.itemID, row.key), color = color,
+        rightColor = row.stale and color or actionColor or color,
+        accent = not row.stale and actionColor or nil,
         row = row, name = name }
 end
 
@@ -228,11 +228,19 @@ function InventoryUI:build(page)
     self.hideCheckbox = addon.Widgets.checkbox(page, addon.L.INVENTORY_HIDE_RESERVED, self.hideReserved, function(value)
         if not inCombat() then self.hideReserved = value; self:refresh() end
     end)
-    self.hideCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -70)
+    self.hideCheckbox:SetSize(24, 24)
+    if self.hideCheckbox.label and self.hideCheckbox.label.SetFont then
+        self.hideCheckbox.label:SetFont("Fonts/FRIZQT__.TTF", 12, "")
+    end
+    self.hideCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
     self.watchedCheckbox = addon.Widgets.checkbox(page, addon.L.INVENTORY_ONLY_WATCHED, self.onlyWatched, function(value)
         if not inCombat() then self.onlyWatched = value; self:refresh() end
     end)
-    self.watchedCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -70)
+    self.watchedCheckbox:SetSize(24, 24)
+    if self.watchedCheckbox.label and self.watchedCheckbox.label.SetFont then
+        self.watchedCheckbox.label:SetFont("Fonts/FRIZQT__.TTF", 12, "")
+    end
+    self.watchedCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)
     self.filterBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     self.filterBox:SetSize(190, 24)
     self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)

@@ -206,11 +206,8 @@ local function buildSettingsPageButtons(page)
     }
     local offset = 76 -- a la derecha del logo de la ventana
     for _, entry in ipairs(buttons) do
-        local button = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
-        button:SetSize(96, 24)
+        local button = addon.Widgets.subTab(page, 96, entry.label)
         button:SetPoint("TOPLEFT", page, "TOPLEFT", offset, -12)
-        button.caption = entry.label
-        button:SetText(entry.label)
         button:SetScript("OnClick", function() page.selectPage(entry.name) end)
         page.pageButtons[entry.name] = button
         offset = offset + 100
@@ -221,7 +218,11 @@ local function paintSettingsPageButtons(page, name)
     if not page or not page.pageButtons then return end
     for pageName, button in pairs(page.pageButtons) do
         local active = pageName == name
-        button:SetText((active and "|cffffd100" or "") .. button.caption .. (active and "|r" or ""))
+        if button.setActive then
+            button:setActive(active)
+        else
+            button:SetText((active and "|cffffd100" or "") .. button.caption .. (active and "|r" or ""))
+        end
     end
 end
 
