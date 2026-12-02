@@ -41,7 +41,7 @@ local function setup(addon, mock)
         GetNumCommoditySearchResults = function() return 0 end,
         GetNumItemSearchResults = function() return 0 end,
     }
-    GoldPilotDB = { schema = 5, settings = { minMargin = 0, minProfit = 1, sniper = true,
+    GoldPilotDB = { schema = 6, settings = { minMargin = 0, minProfit = 1, sniper = true,
         maxUntested = 1000000, sound = true } }
     addon.Modules:enableAll()
     local auction = mock.auctionHouseFrame()

@@ -1,5 +1,5 @@
 return {
-    ["migración 4 marca vendorOK desde el libro y borra los ajustes de gangas antiguos"] = function(addon)
+    ["migraciones 4 y 6: vendorOK vacío (el libro antiguo no es fiable) y sin ajustes de gangas antiguos"] = function(addon)
         local db = {
             schema = 3,
             settings = { deals = {}, dealsSmall = true, dealsAffordable = false, tooltip = false },
@@ -13,10 +13,8 @@ return {
             } },
         }
         assert(addon.Migrations:run(db))
-        assert(db.schema == 5)
-        assert(db.vendorOK[2589] == true and db.vendorOK[2592] == true)
-        assert(db.vendorOK[999] == true, "lo ya probado se conserva")
-        assert(db.vendorOK[1001] == nil and db.vendorOK[2770] == nil)
+        assert(db.schema == 6)
+        assert(next(db.vendorOK) == nil, "cada objeto se vuelve a probar con su primera venta real")
         assert(db.settings.deals == nil and db.settings.dealsSmall == nil and db.settings.dealsAffordable == nil)
         assert(db.settings.tooltip == false)
     end,
@@ -24,7 +22,7 @@ return {
     ["migración 4 no falla sin libro ni ajustes"] = function(addon)
         local db = { schema = 3 }
         assert(addon.Migrations:run(db))
-        assert(db.schema == 5 and type(db.vendorOK) == "table")
+        assert(db.schema == 6 and type(db.vendorOK) == "table")
     end,
 
     ["migración 5 da cantidad a la Mi lista antigua y borra lo que no tiene máximo"] = function(addon)
@@ -36,7 +34,7 @@ return {
             [1002] = "basura",
         } }
         assert(addon.Migrations:run(db))
-        assert(db.schema == 5)
+        assert(db.schema == 6)
         assert(db.shopping[2589].max == 150 and db.shopping[2589].qty == 200 and db.shopping[2589].bought == 0)
         assert(db.shopping[2592].qty == 8 and db.shopping[2592].bought == 2)
         assert(db.shopping[2770] == nil and db.shopping[1001] == nil and db.shopping[1002] == nil)
@@ -44,6 +42,12 @@ return {
 
     ["migración 5 no falla sin lista de la compra"] = function(addon)
         local db = { schema = 4 }
-        assert(addon.Migrations:run(db) and db.schema == 5)
+        assert(addon.Migrations:run(db) and db.schema == 6)
+    end,
+
+    ["migración 6 vacía la lista de probados y deja la lista negra"] = function(addon)
+        local db = { schema = 5, vendorOK = { [5530] = true }, unsellable = { [814] = true } }
+        assert(addon.Migrations:run(db) and db.schema == 6)
+        assert(db.vendorOK[5530] == nil and db.unsellable[814] == true)
     end,
 }

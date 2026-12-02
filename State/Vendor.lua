@@ -39,6 +39,13 @@ function Vendor.markUnsellable(itemID)
     return true
 end
 
+function Vendor.unmarkUnsellable(itemID)
+    itemID = validID(itemID)
+    if not itemID or not Vendor.unsellable(itemID) then return false end
+    GoldPilotDB.unsellable[itemID] = nil
+    return true
+end
+
 -- Sin pedir nada al servidor: nil si el objeto aún no está cargado; 0 si el mercader no lo compra.
 function Vendor.peek(itemID)
     itemID = validID(itemID)

@@ -1,6 +1,6 @@
 local _, addon = ...
 addon.LocaleRegister("enUS", {
-    HELP = "Commands: /gpilot [window], /gpilot help, /gpilot version, /gpilot diag [ah|recipes|recetas], /gpilot route, /gpilot minimap, /gpilot bags, /gpilot scan, /gpilot watch <link>, /gpilot lista [<link or id> <price> <quantity>], /gpilot ledger, /gpilot ganancias, /gpilot session [end], /gpilot hud, /gpilot set [<key> on|off|value]",
+    HELP = "Commands: /gpilot [window], /gpilot help, /gpilot version, /gpilot diag [ah|recipes|recetas], /gpilot route, /gpilot minimap, /gpilot bags, /gpilot scan, /gpilot watch <link>, /gpilot lista [<link or id> <price> <quantity>], /gpilot negra [<link or id>], /gpilot ledger, /gpilot ganancias, /gpilot session [end], /gpilot hud, /gpilot set [<key> on|off|value]",
     SETTINGS_LIST_HEADER = "Settings:",
     SETTINGS_LINE = "%s = %s (%s)",
     SETTINGS_ON = "on",
@@ -470,6 +470,11 @@ addon.LocaleRegister("enUS", {
     SOURCE_SCAN = "full scan",
     TIP_SHIFT = "Shift+click buys a single unit.",
     TIP_ITEM = "Gear: the click buys the whole cheapest auction at the price shown.",
+    TIP_BLACKLIST = "Ctrl+right-click: add to the blacklist (the merchant does not buy it).",
+    BLACKLIST_ADDED = "«%s» is now blacklisted: GoldPilot will no longer list it.",
+    BLACKLIST_REMOVED = "«%s» is no longer blacklisted.",
+    BLACKLIST_LIST = "Blacklist (%d): %s",
+    BLACKLIST_EMPTY = "The blacklist is empty. Add items with /gpilot negra <link> or Ctrl+right-click in the GoldPilot tab.",
     BUY = "Buy",
     VIEW = "View",
     CONFIRM = "Confirm",

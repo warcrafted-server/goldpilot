@@ -409,6 +409,7 @@ local function showTooltip(row)
     else
         GameTooltip:AddLine(L.TIP_ITEM, 0.6, 0.6, 0.6, true)
     end
+    GameTooltip:AddLine(L.TIP_BLACKLIST, 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
 end
 
@@ -433,6 +434,11 @@ local function createRow(content, index)
     row.buy:SetSize(BUY_WIDTH - 6, 20)
     row.buy:SetPoint("RIGHT", row, "RIGHT", -2, 0)
     row.buy:SetScript("OnClick", function(self) Sniper:buy(self:GetParent().deal, IsShiftKeyDown()) end)
+    row:RegisterForClicks("RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        local ok, ctrl = addon.Compat.call("IsControlKeyDown")
+        if button == "RightButton" and ok and ctrl and self.deal then addon.Merchant.toggleBlacklist(self.deal.itemID) end
+    end)
     row:SetScript("OnEnter", showTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row.buy:SetScript("OnEnter", function(self) showTooltip(self:GetParent()) end)

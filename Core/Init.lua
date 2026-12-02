@@ -137,6 +137,21 @@ local function command(input)
             addon.Log:info(string.format(nowWatched and addon.L.WATCH_ON or addon.L.WATCH_OFF, argument))
             if addon.InventoryUI and addon.InventoryUI.refresh then addon.InventoryUI:refresh() end
         end
+    elseif subcommand == "negra" or subcommand == "blacklist" then
+        local argument = string.match(input or "", "^%s*%S+%s+(.-)%s*$") or ""
+        local itemID = tonumber(string.match(argument, "item:(%d+)")) or tonumber(argument)
+        if itemID and itemID > 0 and itemID == math.floor(itemID) then
+            addon.Merchant.toggleBlacklist(itemID)
+            return
+        end
+        local names = {}
+        for id, value in pairs(type(GoldPilotDB) == "table" and type(GoldPilotDB.unsellable) == "table"
+            and GoldPilotDB.unsellable or {}) do
+            if value == true then names[#names + 1] = addon.Vendor.meta(id).name end
+        end
+        table.sort(names)
+        if #names == 0 then addon.Log:info(addon.L.BLACKLIST_EMPTY)
+        else addon.Log:info(string.format(addon.L.BLACKLIST_LIST, #names, table.concat(names, ", "))) end
     elseif subcommand == "lista" or subcommand == "list" then
         local rest = string.match(input or "", "^%s*%S+%s*(.-)%s*$") or ""
         local itemID = tonumber(string.match(rest, "item:(%d+)"))

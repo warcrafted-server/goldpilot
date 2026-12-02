@@ -105,6 +105,13 @@ addon.Migrations.steps[5] = function(db)
     end
 end
 
+-- La lista de probados del paso 4 salía del libro antiguo, que anotaba como vendido lo que el
+-- mercader rechazaba (el polvo cegador quedó como probado). Se vacía: cada objeto vuelve a
+-- probarse con su primera venta real.
+addon.Migrations.steps[6] = function(db)
+    db.vendorOK = {}
+end
+
 function addon.Migrations:run(db)
     local schema = tonumber(db.schema) or 0
     while schema < #self.steps do

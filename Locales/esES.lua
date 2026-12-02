@@ -1,6 +1,6 @@
 local _, addon = ...
 addon.LocaleRegister("esES", {
-    HELP = "Comandos: /gpilot [window], /gpilot help, /gpilot version, /gpilot diag [ah|recipes|recetas], /gpilot route, /gpilot minimap, /gpilot bags, /gpilot scan, /gpilot watch <enlace>, /gpilot lista [<enlace o id> <precio> <cantidad>], /gpilot ledger, /gpilot ganancias, /gpilot session [end], /gpilot hud, /gpilot set [<clave> on|off|valor]",
+    HELP = "Comandos: /gpilot [window], /gpilot help, /gpilot version, /gpilot diag [ah|recipes|recetas], /gpilot route, /gpilot minimap, /gpilot bags, /gpilot scan, /gpilot watch <enlace>, /gpilot lista [<enlace o id> <precio> <cantidad>], /gpilot negra [<enlace o id>], /gpilot ledger, /gpilot ganancias, /gpilot session [end], /gpilot hud, /gpilot set [<clave> on|off|valor]",
     SETTINGS_LIST_HEADER = "Ajustes:",
     SETTINGS_LINE = "%s = %s (%s)",
     SETTINGS_ON = "activado",
@@ -470,6 +470,11 @@ addon.LocaleRegister("esES", {
     SOURCE_SCAN = "escaneo completo",
     TIP_SHIFT = "Mayús+clic compra una sola unidad.",
     TIP_ITEM = "Equipo: el clic compra el anuncio más barato entero, al precio mostrado.",
+    TIP_BLACKLIST = "Ctrl+clic derecho: a la lista negra (el mercader no lo compra).",
+    BLACKLIST_ADDED = "«%s» va a la lista negra: GoldPilot ya no lo propondrá.",
+    BLACKLIST_REMOVED = "«%s» sale de la lista negra.",
+    BLACKLIST_LIST = "Lista negra (%d): %s",
+    BLACKLIST_EMPTY = "La lista negra está vacía. Ponle algo con /gpilot negra <enlace> o Ctrl+clic derecho en la pestaña GoldPilot.",
     BUY = "Comprar",
     VIEW = "Ver",
     CONFIRM = "Confirmar",

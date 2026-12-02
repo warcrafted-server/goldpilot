@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.44.0] - 2026-12-02
+
+### Añadido
+- Lista negra a mano: Ctrl+clic derecho en una ganga de la pestaña GoldPilot, o `/gpilot negra <enlace o id>` (la misma orden la quita y, sin objeto, muestra la lista).
+
+### Corregido
+- La lista negra automática no funcionaba en Forever: el juego no da el error de rechazo que esperaba. Ahora, si un objeto sigue en la bolsa 3 segundos después de vendérselo al mercader, va a la lista negra y lo comprado con GoldPilot pasa a pérdidas. Los mensajes de error del mercader se guardan en el diagnóstico.
+- La lista de objetos ya probados con el vendedor salía del libro antiguo, que anotaba como vendido lo que el mercader rechazaba (el polvo cegador quedaba como probado y se saltaba el tope). Se vacía una vez: cada objeto vuelve a probarse con su primera venta real.
+
 ## [0.43.1] - 2026-12-01
 
 ### Corregido

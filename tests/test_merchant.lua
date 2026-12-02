@@ -93,4 +93,48 @@ return {
         assert(not addon.Vendor.unsellable(2592))
         assert(#GoldPilotDB.ledger[1970] == 2 and GoldPilotDB.vendorOK == nil)
     end,
+    ["sin mensaje de error: si el montón no cambia en 3 s, el mercader no lo compra"] = function(addon, mock)
+        local state = setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[2592] = { 5, 100 }
+        addon.Deals.evaluate(2592)
+        mock.fire("MERCHANT_SHOW")
+        state.items["0:2"] = { itemID = 2592, stack = 100, link = "|cffffffff|Hitem:2592|h[Wool]|h|r" }
+        state.containerHook(0, 2)
+        mock.fire("UI_ERROR_MESSAGE", 51, "Ese objeto no se puede vender aquí")
+        assert(GoldPilotDB.diag.merchantErrors[1].mensaje == "Ese objeto no se puede vender aquí"
+            and GoldPilotDB.diag.merchantErrors[1].itemID == 2592, "se guarda el texto de Forever")
+        mock.flushTimers()
+        assert(not addon.Vendor.unsellable(2592), "al segundo aún puede ser el servidor lento")
+        mock.flushTimers()
+        assert(addon.Vendor.unsellable(2592) and addon.Deals.items[2592] == nil, "a los 3 s sigue: lista negra")
+        assert(not GoldPilotDB.vendorOK or GoldPilotDB.vendorOK[2592] == nil)
+    end,
+
+    ["una venta lenta que llega antes de 3 s no es un rechazo, ni una bolsa llena"] = function(addon, mock)
+        local state = setup(addon, mock)
+        mock.items[804] = { name = "Bag", sell = 50, stack = 1, class = 1 }
+        mock.fire("MERCHANT_SHOW")
+        state.items["0:2"] = { itemID = 2592, stack = 100 }
+        state.items["0:3"] = { itemID = 804, stack = 1 }
+        state.containerHook(0, 2)
+        state.containerHook(0, 3)
+        mock.flushTimers()
+        state.items["0:2"] = nil
+        mock.flushTimers()
+        assert(not addon.Vendor.unsellable(2592) and GoldPilotDB.vendorOK[2592] == true)
+        assert(not addon.Vendor.unsellable(804), "una bolsa con cosas dentro no se vende, pero no es rechazo")
+    end,
+
+    ["lista negra a mano: Ctrl+clic derecho en la ganga y /gpilot negra"] = function(addon, mock)
+        setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[2592] = { 5, 100 }
+        addon.Deals.evaluate(2592)
+        assert(addon.Merchant.toggleBlacklist(2592) == true and addon.Deals.items[2592] == nil)
+        SlashCmdList.GOLDPILOT("negra")
+        assert(mock.output[#mock.output]:find("Wool", 1, true), "lista lo que hay")
+        SlashCmdList.GOLDPILOT("negra |cffffffff|Hitem:2592|h[Wool]|h|r")
+        assert(not addon.Vendor.unsellable(2592), "la orden con el enlace lo quita")
+        SlashCmdList.GOLDPILOT("negra 2592")
+        assert(addon.Vendor.unsellable(2592))
+    end,
 }

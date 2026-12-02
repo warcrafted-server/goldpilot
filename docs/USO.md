@@ -8,6 +8,7 @@ Guía detallada del addon. Para instalarlo y para la visión del producto, consu
 - `/gpilot help`: muestra la ayuda; `/gpilot version`, la versión.
 - `/gpilot scan`: lanza un escaneo completo de la subasta abierta.
 - `/gpilot lista` o `/gpilot lista <enlace o id> <precio> <cantidad>`: abre GP Compras o añade un objeto a la lista de la compra.
+- `/gpilot negra` o `/gpilot negra <enlace o id>`: muestra la lista negra, o pone o quita un objeto de ella.
 - `/gpilot ganancias`: abre GP Ganancias en la subasta o la página Ganancias de la ventana.
 - `/gpilot watch <enlace>`: sigue o deja de seguir un objeto.
 - `/gpilot ledger`: resume las operaciones del mes; `/gpilot bags`, el valor estimado de las bolsas.
@@ -42,6 +43,7 @@ La pestaña **GoldPilot** de la subasta lista las gangas por beneficio: objetos 
 - **Comprar** paga como máximo el coste mostrado; si el precio sube antes de confirmarse, la compra se cancela sola. **Mayús** compra una sola unidad.
 - En equipo, el clic compra el anuncio más barato entero, al precio mostrado. Si el juego no deja comprar equipo desde GoldPilot, el botón **Ver** lo abre en la pestaña Comprar.
 - Los objetos que aún no se han vendido al mercader salen marcados **sin probar** y la compra se limita al tope de la página Subasta.
+- **Lista negra**: lo que el mercader no compra no vuelve a salir. Entra solo al intentar venderlo (si a los 3 segundos sigue en la bolsa, el mercader no lo ha querido; lo comprado con GoldPilot pasa a pérdidas) o a mano con **Ctrl+clic derecho** en la fila o `/gpilot negra <enlace>`. La misma orden lo quita.
 - Un aviso arriba en la pantalla y la barra de progreso informan de las gangas nuevas y del escaneo.
 
 ### Lista de la compra: pestaña GP Compras

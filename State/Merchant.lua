@@ -9,6 +9,8 @@ addon.Merchant = Merchant
 
 local WINDOW = 3 -- segundos entre el intento de venta y el error del mercader
 local SALE_DELAY = 1 -- segundos tras el clic para ver si el montón ha menguado
+local REFUSAL_DELAY = 3 -- si a los 3 s sigue igual, el mercader no lo ha querido
+local CONTAINER_CLASS = 1 -- las bolsas con algo dentro no se venden: no es un rechazo
 local last -- { itemID, t }
 local pendings = {} -- ventas por confirmar: { itemID, count, bag, slot, name, price }
 local hooked = false
@@ -80,8 +82,48 @@ local function markVendorOK(itemID)
     GoldPilotDB.vendorOK[itemID] = true
 end
 
+local function isContainer(itemID)
+    local ok, _, _, _, _, _, classID = addon.Compat.call("GetItemInfoInstant", itemID)
+    return ok and tonumber(classID) == CONTAINER_CLASS
+end
+
+-- El mercader no compra el objeto: a la lista negra y, si se compró con GoldPilot, su coste
+-- es una pérdida.
+local function refused(itemID)
+    for i = #pendings, 1, -1 do
+        if pendings[i].itemID == itemID then table.remove(pendings, i) end
+    end
+    -- Aunque ya estuviera en la lista (puesto a mano), lo comprado con GoldPilot pasa a pérdidas.
+    if addon.Profit then addon.Profit.lost(itemID) end
+    if not addon.Vendor.markUnsellable(itemID) then return end
+    addon.Log:info(string.format(addon.L.UNSELLABLE_MARKED, addon.Vendor.meta(itemID).name))
+    if addon.Deals then addon.Deals.evaluate(itemID) end
+end
+Merchant.refused = refused
+
+-- Lista negra a mano (pestaña GoldPilot y /gpilot negra): pone o quita el objeto.
+function Merchant.toggleBlacklist(itemID)
+    itemID = tonumber(itemID)
+    if not itemID then return nil end
+    local name = addon.Vendor.meta(itemID).name
+    local added
+    if addon.Vendor.unsellable(itemID) then
+        addon.Vendor.unmarkUnsellable(itemID)
+        added = false
+        addon.Log:info(string.format(addon.L.BLACKLIST_REMOVED, name))
+    else
+        addon.Vendor.markUnsellable(itemID)
+        added = true
+        addon.Log:info(string.format(addon.L.BLACKLIST_ADDED, name))
+    end
+    if addon.Deals then addon.Deals.evaluate(itemID) end
+    return added
+end
+
 -- Un segundo después del clic, la ranura ya no tiene el objeto (vendido entero) o tiene
--- menos unidades (vendido en parte). Si sigue igual, el mercader no se lo ha llevado.
+-- menos unidades (vendido en parte). Si sigue igual se mira otra vez a los 3 s: si tampoco ha
+-- cambiado, el mercader no se lo ha llevado. Forever no da los errores de rechazo de Blizzard
+-- (ni GoldPilot ni AHBot anotaron nunca el polvo cegador), así que esto es lo que cuenta.
 local function confirmSale(pending)
     if not forget(pending) then return end
     local sold
@@ -91,7 +133,14 @@ local function confirmSale(pending)
         local left = stackCount(pending.bag, pending.slot)
         if left and left < pending.count then sold = pending.count - left end
     end
-    if not sold or sold <= 0 then return end
+    if not sold or sold <= 0 then
+        if isContainer(pending.itemID) then return end
+        if pending.rechecked then refused(pending.itemID); return end
+        pending.rechecked = true
+        pendings[#pendings + 1] = pending
+        addon.Timer.after(REFUSAL_DELAY - SALE_DELAY, function() confirmSale(pending) end, "merchant-sale")
+        return
+    end
     GoldPilotDB = GoldPilotDB or {}
     if addon.Ledger then
         addon.Ledger.vendorSale(GoldPilotDB, character(), timestamp(), pending.itemID,
@@ -164,18 +213,20 @@ local function onError(...)
         local value = select(i, ...)
         if type(value) == "string" then message = value end
     end
-    if not message or not isRefusal(message) then return end
+    if not message then return end
+    if not isRefusal(message) then
+        -- Para saber qué texto da Forever: los últimos errores con el mercader abierto.
+        GoldPilotDB = GoldPilotDB or {}
+        GoldPilotDB.diag = GoldPilotDB.diag or {}
+        local list = type(GoldPilotDB.diag.merchantErrors) == "table" and GoldPilotDB.diag.merchantErrors or {}
+        table.insert(list, 1, { t = timestamp(), itemID = last.itemID, mensaje = message })
+        while #list > 10 do table.remove(list) end
+        GoldPilotDB.diag.merchantErrors = list
+        return
+    end
     local itemID = last.itemID
     last = nil
-    -- El mercader no lo quiere: la venta pendiente de ese objeto no ha ocurrido.
-    for i = #pendings, 1, -1 do
-        if pendings[i].itemID == itemID then table.remove(pendings, i) end
-    end
-    if not addon.Vendor.markUnsellable(itemID) then return end
-    -- El mercader no lo compra: si se compró con GoldPilot, su coste es una pérdida.
-    if addon.Profit then addon.Profit.lost(itemID) end
-    addon.Log:info(string.format(addon.L.UNSELLABLE_MARKED, addon.Vendor.meta(itemID).name))
-    if addon.Deals then addon.Deals.evaluate(itemID) end
+    refused(itemID)
 end
 
 addon.Modules:register("merchant", {
