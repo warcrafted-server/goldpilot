@@ -390,6 +390,8 @@ fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 9999)
 check("equipo: otro anuncio completado no cuenta", A.Sniper.buying ~= nil)
 fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 3000002)
 check("equipo: compra hecha y anuncio retirado", A.Sniper.buying == nil and A.Scanner.auctions[3000] == nil)
+-- Lo comprado ya agota el tope de lo no probado: el resto de casos parten de un objeto ya vendido al mercader.
+A.Deals.markVendorOK(3000)
 -- Anuncio antiguo: no compra, vuelve a buscar
 ITEMSEARCH[3000] = { { 249, 35 } }
 A.Scanner.askedAt[3000] = time(); fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 3000, itemLevel = 0 })

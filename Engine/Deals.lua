@@ -252,10 +252,13 @@ function Deals.list()
         local tested = Deals.tested(itemID)
         -- Precio por unidad más alto que deja el margen mínimo frente al vendedor.
         local maxPrice = math.floor(record.vendor * (100 - margin) / 100)
-        -- Lo que nunca se ha vendido al mercader no arriesga más del tope por clic.
+        -- Lo que nunca se ha vendido al mercader no arriesga más del tope acumulado:
+        -- se descuenta lo que ya hay en stock comprado de ese objeto.
         local limit = money
         if not tested then
-            limit = untestedCap
+            local profit = addon.Profit
+            local invested = profit and type(profit.stockCost) == "function" and profit.stockCost(itemID) or 0
+            limit = math.max(0, untestedCap - invested)
             if money and money < limit then limit = money end
         end
         local qty, cost, profit = Deals.buyable(record, Deals.MAX_BUY, limit, isCommodity, maxPrice)
@@ -291,6 +294,11 @@ addon.Modules:register("deals", {
         addon.Events:subscribe("deals", "GOLDPILOT_LIVE_PRICE", function(itemID) Deals.evaluate(itemID) end)
         addon.Events:subscribe("deals", "GOLDPILOT_ITEM_KIND", function(itemID)
             if Deals.items[itemID] then changed(itemID, false) end
+        end)
+        addon.Events:subscribe("deals", "GOLDPILOT_PROFIT_CHANGED", function()
+            -- El stock cambia el margen del tope sin probar: invalida la lista sin avisar
+            -- a la pantalla, que ya se refresca por la compra o el cambio de ganancias.
+            Deals.version = Deals.version + 1
         end)
         addon.Events:subscribe("deals", "GOLDPILOT_SCAN_DONE", function(ok, key, only)
             if ok then Deals.rebuild(key, only) end

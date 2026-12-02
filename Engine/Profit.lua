@@ -237,6 +237,14 @@ function Profit.inStock(itemID)
     return entry ~= nil and (tonumber(entry.qty) or 0) > 0
 end
 
+-- Coste pagado por las unidades de ese objeto que quedan en el stock del personaje.
+function Profit.stockCost(itemID)
+    itemID = tonumber(itemID)
+    if not itemID then return 0 end
+    local entry = stock()[itemID]
+    return entry and (tonumber(entry.cost) or 0) or 0
+end
+
 -- Unidades de ese objeto vendidas hoy y contadas en el registro (0 si no hay ninguna).
 function Profit.soldToday(itemID)
     itemID = tonumber(itemID)

@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.8] - 2026-12-03
+
+### Corregido
+- El tope de compra de un objeto sin probar con el mercader cuenta lo ya comprado: varios clics seguidos ya no lo superan.
+- Los datos guardados ya no crecen sin límite: se olvidan los enlaces de equipo que no se ven desde hace 30 días (salvo lo que tienes, en stock, en gangas o en la lista) y los precios de vendedor se limitan a 5000.
+
 ## [0.46.7] - 2026-12-03
 
 ### Cambiado

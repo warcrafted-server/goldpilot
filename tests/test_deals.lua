@@ -90,6 +90,24 @@ return {
             "probado con el vendedor: sin tope")
     end,
 
+    ["deals descuenta del tope lo ya invertido en un objeto sin probar"] = function(addon, mock)
+        setup(addon, mock)
+        local deals, settings = addon.Deals, addon.Settings
+        addon.Scanner.house("Alliance").byItem[2589] = { 20, 500 }
+        deals.evaluate(2589)
+        settings.set("maxUntested", 10000)
+        local linen = find(deals.list(), 2589)
+        assert(linen and linen.buyQty == 200 and linen.buyCost == 4000, "tope completo sin invertir")
+
+        addon.Profit.bought(2589, 20, 8000)
+        linen = find(deals.list(), 2589)
+        assert(linen and linen.buyQty == 100 and linen.buyCost == 2000,
+            "solo queda el margen que falta hasta el tope")
+
+        addon.Profit.bought(2589, 20, 2000)
+        assert(find(deals.list(), 2589) == nil, "sin margen no se ofrece compra")
+    end,
+
     ["deals muestra solo lo que puedo pagar"] = function(addon, mock)
         setup(addon, mock)
         local deals = addon.Deals

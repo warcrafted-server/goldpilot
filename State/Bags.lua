@@ -12,6 +12,8 @@ end
 local function scanContainers(ids)
     local items, bound = {}, {}
     if not addon.Compat.has("C_Container.GetContainerNumSlots") then return items, bound end
+    local timeOK, current = addon.Compat.call("time")
+    local stamp = timeOK and tonumber(current) or nil
     for _, bag in ipairs(ids) do
         local slotsOk, slots = addon.Compat.call("C_Container.GetContainerNumSlots", bag)
         if slotsOk and tonumber(slots) then
@@ -28,6 +30,11 @@ local function scanContainers(ids)
                         GoldPilotDB = GoldPilotDB or {}
                         GoldPilotDB.links = GoldPilotDB.links or {}
                         GoldPilotDB.links[key] = string.match(info.hyperlink, "(item:[^|%s]+)")
+                        -- La fecha permite podar los enlaces de objetos que ya no se ven.
+                        if stamp then
+                            GoldPilotDB.linkSeen = GoldPilotDB.linkSeen or {}
+                            GoldPilotDB.linkSeen[key] = stamp
+                        end
                     end
                 end
             end
