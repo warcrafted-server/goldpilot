@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "diagnostics.globals": [
+    "GoldPilotDB",
+    "GoldPilotCharDB",
+    "SLASH_GOLDPILOT1",
+    "SLASH_GOLDPILOT2",
+    "SlashCmdList",
+    "UISpecialFrames"
+  ],
+  "workspace.ignoreDir": [
+    ".agents", ".agentrelay", "companion", "dist", "tools", "test-temp",
+    "tmp*", "goldpilot-test-*", "companion-fixture-*"
+  ],
+  "workspace.checkThirdParty": false
+}
