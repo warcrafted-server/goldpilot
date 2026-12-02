@@ -1,8 +1,18 @@
 ## Interface: 16001
 ## Title: GoldPilot Forever
-## Notes: Asesoría económica y de subastas para WoW Forever.
+## Notes: Economy and auction house advisor for WoW Forever.
+## Notes-esES: Asesoría económica y de subastas para WoW Forever.
+## Notes-esMX: Asesoría económica y de subastas para WoW Forever.
+## Notes-deDE: Wirtschafts- und Auktionshausberater für WoW Forever.
+## Notes-frFR: Conseiller économique et hôtel des ventes pour WoW Forever.
+## Notes-itIT: Consulente di economia e casa d'aste per WoW Forever.
+## Notes-ptBR: Consultor de economia e casa de leilões para WoW Forever.
+## Notes-ruRU: Советник по экономике и аукциону для WoW Forever.
+## Notes-koKR: WoW Forever용 경제 및 경매장 도우미.
+## Notes-zhCN: WoW Forever 的经济与拍卖行顾问。
+## Notes-zhTW: WoW Forever 的經濟與拍賣場顧問。
 ## Author: WarCrafted
-## Version: 0.45.1
+## Version: 0.46.0
 ## X-Curse-Project-ID: 1827348
 ## IconTexture: Interface/AddOns/GoldPilot/Media/Icon
 ## SavedVariables: GoldPilotDB

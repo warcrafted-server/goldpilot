@@ -17,6 +17,8 @@
 
 ## Media
 
+- [ ] Prueba «Routes procesa 600 puntos… en menos de 1,5 segundos» (tests/test_trail_route.lua): depende de la velocidad del equipo y falla con el PC cargado. Medir de otra forma o subir el margen.
+- [ ] Traducciones automáticas (deDE, frFR, itIT, ptBR, ruRU, koKR, zhCN, zhTW): revisarlas con hablantes nativos cuando haya quien.
 - [ ] Ejecutar /gpilot diag recetas en el juego y diseñar «Qué fabricar» con el resultado
 
 

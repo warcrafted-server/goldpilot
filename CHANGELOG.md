@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.0] - 2026-12-02
+
+### Añadido
+- GoldPilot habla los 12 idiomas del cliente: a inglés y español se suman alemán, francés, italiano, portugués de Brasil, ruso, coreano y chino simplificado y tradicional (enGB y esMX usan inglés y español). Son traducciones automáticas sin revisar por hablantes nativos. La descripción del addon también está en todos.
+- README en inglés (`README.en.md`).
+
 ## [0.45.1] - 2026-12-02
 
 ### Cambiado
