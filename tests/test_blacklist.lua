@@ -61,6 +61,26 @@ return {
         assert(addon.BlacklistUI.addFromClick(2592) == true and addon.Vendor.unsellable(2592))
     end,
 
+    ["lista negra: en combate añade sin abrir y abre la ventana al salir"] = function(addon, mock)
+        local keys = setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[5530] = { 100, 20 }
+        mock.combat = true
+        keys.ctrl(true)
+        HandleModifiedItemClick("|cffffffff|Hitem:5530::::|h[Polvo cegador]|h|r")
+        assert(addon.Vendor.unsellable(5530), "añade aunque esté en combate")
+        assert(addon.BlacklistUI.frame == nil, "en combate no crea la ventana")
+        local before = #mock.output
+        HandleModifiedItemClick("|cffffffff|Hitem:5530::::|h[Polvo cegador]|h|r")
+        assert(addon.BlacklistUI.frame == nil or addon.BlacklistUI.frame.hidden,
+            "ya estaba: en combate no muestra la ventana")
+        local text = table.concat(mock.output, "\n", before + 1)
+        assert(text:find(addon.L.BLACKLIST_COMBAT_LATER, 1, true), "avisa de que se abrirá al salir")
+        mock.combat = false
+        mock.fire("PLAYER_REGEN_ENABLED")
+        assert(addon.BlacklistUI.frame and not addon.BlacklistUI.frame.hidden,
+            "al salir de combate abre la ventana")
+    end,
+
     ["lista negra: /gpilot negra abre la ventana"] = function(addon, mock)
         setup(addon, mock)
         SlashCmdList.GOLDPILOT("negra")

@@ -10,6 +10,8 @@ local L = addon.L
 local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 58, 30
 local DIALOG_NAME = "GoldPilotShoppingDialog"
 
+local function inCombat() return InCombatLockdown and InCombatLockdown() end
+
 local function money(value) return addon.Theme.money(value or 0) end
 
 -- Importe en el formato que se escribe en el diálogo («1g2s50c»), legible y que parseMoney entiende.
@@ -282,6 +284,11 @@ end
 function ShoppingUI:open(itemID)
     itemID = tonumber(itemID)
     if not itemID or itemID < 1 then return end
+    if inCombat() then
+        self.pending = itemID
+        addon.Log:info(L.SHOP_COMBAT_LATER)
+        return
+    end
     -- Si aún no está cargado, se pide; el nombre se refresca al reabrir el diálogo.
     addon.Vendor.price(itemID)
     local frame = buildDialog()
@@ -533,6 +540,13 @@ addon.Modules:register("shoppingui", {
         end
         addon.Events:subscribe("shoppingui", "GOLDPILOT_SETTING_CHANGED", touch)
         addon.Events:subscribe("shoppingui", "GOLDPILOT_SHOPPING_CHANGED", touch)
+        addon.Events:subscribe("shoppingui", "PLAYER_REGEN_ENABLED", function()
+            local itemID = ShoppingUI.pending
+            if itemID then
+                ShoppingUI.pending = nil
+                ShoppingUI:open(itemID)
+            end
+        end)
     end,
 })
 

@@ -12,6 +12,8 @@ local RESULT_ROWS, LIST_ROWS = 6, 8
 local MAX_RESULTS = 50
 local LEFT = 20
 
+local function inCombat() return InCombatLockdown and InCombatLockdown() end
+
 local function call(path, ...)
     local ok, value = addon.Compat.call(path, ...)
     if ok then return value end
@@ -290,6 +292,11 @@ local function build()
 end
 
 function BlacklistUI:open()
+    if inCombat() then
+        self.pending = true
+        addon.Log:info(L.BLACKLIST_COMBAT_LATER)
+        return false
+    end
     if not self.frame then self.frame = build() end
     self.frame:Show()
     self:render()
@@ -326,6 +333,12 @@ addon.Modules:register("blacklistui", {
             hooksecurefunc("HandleModifiedItemClick", onModifiedItemClick)
         end
         addon.Events:subscribe("blacklistui", "GOLDPILOT_BLACKLIST_CHANGED", refresh)
+        addon.Events:subscribe("blacklistui", "PLAYER_REGEN_ENABLED", function()
+            if BlacklistUI.pending then
+                BlacklistUI.pending = nil
+                BlacklistUI:open()
+            end
+        end)
     end,
 })
 

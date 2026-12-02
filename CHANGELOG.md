@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.6] - 2026-12-03
+
+### Corregido
+- En combate, Ctrl o Mayús+clic derecho sobre un objeto ya no abre ventanas: la lista negra se apunta igual y la ventana se abre al salir de combate.
+- Los paneles de Mis subastas y del asistente de venta se ocultan bien si cierras la subasta en combate.
+
 ## [0.46.5] - 2026-12-03
 
 ### Corregido

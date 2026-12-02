@@ -195,10 +195,11 @@ local function render(frame, value, minPrice, suggestion, depositValue)
 end
 
 function SellAssist:hide()
-    if inCombat() then return false end
     addon.Timer.cancelAll(self.owner)
     self.timer = nil
     self.active = false
+    if inCombat() then self.hidePending = true; return false end
+    self.hidePending = false
     if self.frame then self.frame:Hide() end
     return true
 end
@@ -294,6 +295,7 @@ addon.Modules:register("sell-assist", {
             update()
         end)
         addon.Events:subscribe("sell-assist", "PLAYER_REGEN_ENABLED", function()
+            if SellAssist.hidePending then SellAssist:hide(); return end
             hookAuction()
             update()
         end)

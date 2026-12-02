@@ -9,11 +9,15 @@ local function countCalls(mock, name)
 end
 
 local function setup(addon, mock)
+    mock.combat = false
     UnitFactionGroup = function() return "Alliance" end
     time = function() return 500000 end
     GetTime = function() return 100 end
     GetMoney = function() return 100000000 end
     IsShiftKeyDown = function() return false end
+    IsControlKeyDown = function() return false end
+    HandleModifiedItemClick = function() end
+    GetMouseButtonClicked = function() return "RightButton" end
     SOUNDKIT = { READY_CHECK = 1 }
     PlaySound = function() end
     PlaySoundFile = function() end
@@ -157,6 +161,23 @@ return {
         assert(dialog.price:GetText() == "1s25c", "al editar muestra la cantidad en monedas")
         dialog.remove:GetScript("OnClick")()
         assert(addon.Shopping.get(2592) == nil, "quitar desde el diálogo")
+    end,
+
+    ["pestaña GP Compras: en combate no abre el diálogo y lo abre al salir"] = function(addon, mock)
+        setup(addon, mock)
+        IsShiftKeyDown = function() return true end
+        mock.combat = true
+        local before = #mock.output
+        HandleModifiedItemClick("|cffffffff|Hitem:2592::::|h[Lana]|h|r")
+        local dialog = addon.ShoppingUI.dialog
+        assert(dialog == nil or dialog.hidden, "en combate no abre el diálogo")
+        local text = table.concat(mock.output, "\n", before + 1)
+        assert(text:find(addon.L.SHOP_COMBAT_LATER, 1, true), "avisa de que se abrirá al salir")
+        mock.combat = false
+        mock.fire("PLAYER_REGEN_ENABLED")
+        dialog = addon.ShoppingUI.dialog
+        assert(dialog and not dialog.hidden and dialog.itemID == 2592, "al salir abre el objeto del clic")
+        IsShiftKeyDown = function() return false end
     end,
 
     ["/gpilot lista añade con id o enlace y abre la pestaña o lista en el chat"] = function(addon, mock)

@@ -217,10 +217,11 @@ local function render()
 end
 
 function MyAuctions:hide()
-    if inCombat() then return false end
     addon.Timer.cancelAll(self.owner); self.timer = nil; self.active = false; self.queried = false
-    if self.frame then self.frame:Hide() end
     clearLive()
+    if inCombat() then self.hidePending = true; return false end
+    self.hidePending = false
+    if self.frame then self.frame:Hide() end
     return true
 end
 
@@ -260,7 +261,10 @@ addon.Modules:register("my-auctions", {
         addon.Events:subscribe("my-auctions", "GOLDPILOT_LIVE_PRICE", function() if MyAuctions.active then render() end end)
         addon.Events:subscribe("my-auctions", "COMMODITY_SEARCH_RESULTS_UPDATED", function() if MyAuctions.active then render() end end)
         addon.Events:subscribe("my-auctions", "ITEM_SEARCH_RESULTS_UPDATED", function() if MyAuctions.active then render() end end)
-        addon.Events:subscribe("my-auctions", "PLAYER_REGEN_ENABLED", poll)
+        addon.Events:subscribe("my-auctions", "PLAYER_REGEN_ENABLED", function()
+            if MyAuctions.hidePending then MyAuctions:hide(); return end
+            poll()
+        end)
         addon.Events:subscribe("my-auctions", "GOLDPILOT_SETTING_CHANGED", function(key, value)
             if key == "myAuctions" then
                 if value then MyAuctions:start() else MyAuctions:hide() end
