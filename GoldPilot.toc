@@ -17,6 +17,8 @@ Locales/itIT.lua
 Locales/ptBR.lua
 Locales/ruRU.lua
 Locales/koKR.lua
+Locales/zhCN.lua
+Locales/zhTW.lua
 Core/Compat.lua
 Core/ItemKey.lua
 Core/Log.lua
