@@ -500,6 +500,7 @@ addon.LocaleRegister("ptBR", {
     BUY_NO_MONEY = "Ouro insuficiente para essa compra.",
     BUY_PRICE_CHANGED = "Compra cancelada: mostrava %s e agora custa %s.",
     BUY_TIMEOUT = "Compra cancelada: o servidor não respondeu a tempo.",
+    BUY_LATE_WAIT = "Aguarde: uma compra anterior ainda pode ser confirmada. Tente novamente em alguns segundos.",
     BUY_BID_ERROR = "Compra falhou: esse leilão não existe mais (alguém foi mais rápido). Verificando de novo.",
     BUY_BID_BLOCKED = "O jogo não permite comprar equipamento pelo GoldPilot: a partir de agora «Ver» abre na aba Comprar.",
     BUY_BID_AS_BID = "Atenção! O servidor registrou como LANCE, não como compra. Se ninguém cobrir, você o ganha por esse preço; se cobrirem, seu ouro é devolvido. A partir de agora «Ver» abre na aba Comprar.",

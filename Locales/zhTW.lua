@@ -500,6 +500,7 @@ addon.LocaleRegister("zhTW", {
     BUY_NO_MONEY = "金幣不足以完成該購買。",
     BUY_PRICE_CHANGED = "購買已取消：顯示價格為 %s，現價為 %s。",
     BUY_TIMEOUT = "購買已取消：伺服器未及時回應。",
+    BUY_LATE_WAIT = "請稍候：上一筆購買仍可能被確認。請過幾秒再試。",
     BUY_BID_ERROR = "購買失敗：該拍賣已不存在（有人搶先了）。正在重新檢查。",
     BUY_BID_BLOCKED = "遊戲不允許透過 GoldPilot 購買裝備：從現在起「查看」會在「購買」頁中開啟。",
     BUY_BID_AS_BID = "警告！伺服器將其登記為競標，而不是購買。如果沒有人出價更高，你將以該價格獲得它；如果被超過，金幣會退還。從現在起「查看」會在「購買」頁中開啟。",

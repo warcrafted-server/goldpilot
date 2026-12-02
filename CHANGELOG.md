@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.2] - 2026-12-03
+
+### Corregido
+- El seguro de precio cancela también una compra con precio 0 o sin precio.
+- Sin compras dobles: si una compra ya enviada se da por agotada, no se puede empezar otra hasta que llega su confirmación o pasa un minuto.
+- Cerrar la subasta con una compra en camino ya no la pierde: si se completa, se anota.
+
 ## [0.46.1] - 2026-12-03
 
 ### Corregido

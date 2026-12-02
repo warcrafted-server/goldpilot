@@ -499,6 +499,7 @@ addon.LocaleRegister("enUS", {
     BUY_NO_MONEY = "Not enough gold for that purchase.",
     BUY_PRICE_CHANGED = "Purchase cancelled: shown %s, now costs %s.",
     BUY_TIMEOUT = "Purchase cancelled: the server did not answer in time.",
+    BUY_LATE_WAIT = "Wait: a previous purchase may still be confirmed. Try again in a few seconds.",
     BUY_BID_ERROR = "Purchase failed: that auction is gone (someone was faster). Checking again.",
     BUY_BID_BLOCKED = "The game does not allow buying gear from GoldPilot: from now on «View» opens it in the Buy tab.",
     BUY_BID_AS_BID = "Warning! The server registered it as a BID, not a purchase. If nobody outbids you, you win it at that price; if outbid, your gold is returned. From now on «View» opens it in the Buy tab.",

@@ -500,6 +500,7 @@ addon.LocaleRegister("frFR", {
     BUY_NO_MONEY = "Pas assez d'or pour cet achat.",
     BUY_PRICE_CHANGED = "Achat annulé : affiché %s, coûte maintenant %s.",
     BUY_TIMEOUT = "Achat annulé : le serveur n'a pas répondu à temps.",
+    BUY_LATE_WAIT = "Attends : un achat précédent peut encore être confirmé. Réessaie dans quelques secondes.",
     BUY_BID_ERROR = "Achat raté : cette enchère n'existe plus (quelqu'un a été plus rapide). Nouvelle vérification.",
     BUY_BID_BLOCKED = "Le jeu ne permet pas d'acheter de l'équipement depuis GoldPilot : désormais « Voir » l'ouvre dans l'onglet Acheter.",
     BUY_BID_AS_BID = "Attention ! Le serveur l'a enregistré comme une ENCHÈRE, pas comme un achat. Si personne ne surenchérit, vous la gagnez à ce prix ; si vous êtes surenchéri, votre or vous est rendu. Désormais « Voir » l'ouvre dans l'onglet Acheter.",

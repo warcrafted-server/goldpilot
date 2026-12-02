@@ -355,4 +355,57 @@ return {
         local started = lastCall(mock, "Start")
         assert(started and started[2] == 15, "la compra usa las unidades del tope")
     end,
+
+    ["sniper cancela la compra si el total llega a cero"] = function(addon, mock)
+        setup(addon, mock)
+        local deal = evaluate(addon, 2589, { 10, 20 })
+        addon.Sniper:buy(deal, false)
+        assert(countCalls(mock, "Start") == 1 and addon.Sniper.buying ~= nil, "compra iniciada")
+        local cancels = countCalls(mock, "Cancel")
+        mock.fire("COMMODITY_PRICE_UPDATED", 20, 0)
+        assert(countCalls(mock, "Cancel") == cancels + 1 and countCalls(mock, "Confirm") == 0,
+            "total cero: se cancela sin confirmar")
+        assert(addon.Sniper.buying == nil, "sin compra pendiente")
+    end,
+
+    ["sniper bloquea otra compra mientras espera la confirmación tardía"] = function(addon, mock)
+        setup(addon, mock)
+        local deal = evaluate(addon, 2589, { 10, 20 })
+        local timeouts, restore = captureTimers(addon, "sniper-buy")
+        addon.Sniper:buy(deal, false)
+        mock.fire("COMMODITY_PRICE_UPDATED", 10, 200)
+        restore()
+        lastTimer(timeouts)
+        assert(addon.Sniper.late ~= nil and addon.Sniper.buying == nil, "compra tardía pendiente")
+
+        local starts = countCalls(mock, "Start")
+        addon.Sniper:buy(deal, false)
+        assert(countCalls(mock, "Start") == starts and addon.Sniper.buying == nil,
+            "con una confirmación pendiente no se inicia otra compra")
+
+        mock.fire("COMMODITY_PURCHASE_SUCCEEDED")
+        assert(addon.Sniper.late == nil, "la confirmación tardía cierra la espera")
+        addon.Sniper:buy(deal, false)
+        assert(countCalls(mock, "Start") == starts + 1, "después de confirmar, se puede comprar")
+    end,
+
+    ["sniper guarda la compra tardía al cerrar la subasta y no cancela una puja"] = function(addon, mock)
+        setup(addon, mock)
+        local deal = evaluate(addon, 2589, { 10, 20 })
+        addon.Sniper:buy(deal, false)
+        mock.fire("COMMODITY_PRICE_UPDATED", 10, 200)
+        local cancels = countCalls(mock, "Cancel")
+        addon.Events:send("GOLDPILOT_AH_CLOSED")
+        assert(addon.Sniper.late ~= nil and addon.Sniper.buying == nil, "compra en confirm: queda como tardía")
+        assert(countCalls(mock, "Cancel") == cancels + 1, "commodity: se cancela")
+
+        addon.Sniper.late = nil
+        local gear = refreshItem(addon, mock, 3000, { { 300, 2 }, { 249, 35 } })
+        addon.Sniper:buy(gear, false)
+        assert(addon.Sniper.buying and addon.Sniper.buying.stage == "bid", "puja enviada")
+        cancels = countCalls(mock, "Cancel")
+        addon.Events:send("GOLDPILOT_AH_CLOSED")
+        assert(addon.Sniper.late ~= nil and addon.Sniper.buying == nil, "puja en vuelo: queda como tardía")
+        assert(countCalls(mock, "Cancel") == cancels, "equipo: no se cancela")
+    end,
 }

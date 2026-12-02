@@ -69,13 +69,19 @@ local function cancelPurchase()
     Sniper.cancelling = false
 end
 
+-- Compra ya enviada al servidor: su confirmación puede llegar tarde y aún se anota.
+local function markLate(buying)
+    if buying.stage == "confirm" or buying.stage == "bid" then
+        Sniper.late = { buying = buying, t = now() }
+    end
+end
+
 local function armTimeout(seconds)
     addon.Timer.cancelAll(Sniper.owner .. "-buy")
     local buying = Sniper.buying
     addon.Timer.after(seconds, function()
         if Sniper.buying == buying then
-            -- Ya enviada al servidor: si la confirmación llega tarde, aún se anota.
-            if buying.stage == "confirm" or buying.stage == "bid" then Sniper.late = { buying = buying, t = now() } end
+            markLate(buying)
             -- Una compra de equipo (PlaceBid) no tiene nada que cancelar.
             if not buying.auctionID then cancelPurchase() end
             addon.Scanner:watch({ buying.itemID }, true)
@@ -165,6 +171,15 @@ local function placeBid(deal, auction)
     Sniper.dirty = true
 end
 
+-- Hay una confirmación tardía en plazo: otra compra podría duplicarla.
+local function latePending()
+    local late = Sniper.late
+    if not late then return false end
+    if now() - late.t <= LATE_WINDOW then return true end
+    Sniper.late = nil
+    return false
+end
+
 -- Solo desde un clic: es el evento de hardware de la compra.
 function Sniper:buy(deal, single)
     if not deal or not deal.itemID then return end
@@ -173,6 +188,7 @@ function Sniper:buy(deal, single)
         if buying.stage == "click" and buying.itemID == deal.itemID then confirm(buying) end
         return
     end
+    if latePending() then addon.Log:info(L.BUY_LATE_WAIT); return end
     if deal.isCommodity == nil then
         -- Tipo sin confirmar: se pregunta a la subasta y no se compra a ciegas.
         addon.Scanner:urgent(deal.itemID)
@@ -208,8 +224,9 @@ local function onPrice(_, totalPrice)
     local buying = Sniper.buying
     if not buying or buying.stage ~= "price" then return end
     local total = tonumber(totalPrice)
-    -- El seguro: nunca más del tope (lo mostrado, y el vendedor o el máximo de la lista).
-    if not total or total > buying.maxTotal then
+    -- El seguro: nunca más del tope (lo mostrado, y el vendedor o el máximo de la lista);
+    -- un total nulo o no positivo no es una compra válida y se cancela igual.
+    if not total or total <= 0 or total > buying.maxTotal then
         cancelPurchase()
         if total then dropShown(buying) end
         addon.Scanner:watch({ buying.itemID }, true)
@@ -735,7 +752,14 @@ addon.Modules:register("sniper", { onEnable = function()
         Sniper.dirty = true
     end)
     addon.Events:subscribe("sniper", "GOLDPILOT_AH_CLOSED", function()
-        if Sniper.buying then noteFailed(); cancelPurchase(); finishBuy(nil) end
+        local buying = Sniper.buying
+        if buying then
+            markLate(buying)
+            -- Una compra de equipo (PlaceBid) no tiene nada que cancelar.
+            if not buying.auctionID then cancelPurchase() end
+            noteFailed()
+            finishBuy(nil)
+        end
         if Sniper.frame and Sniper.mode == "panel" then Sniper.frame:Hide() end
     end)
     local function queueAlert()

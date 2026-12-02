@@ -499,6 +499,7 @@ addon.LocaleRegister("esES", {
     BUY_NO_MONEY = "No tienes oro suficiente para esa compra.",
     BUY_PRICE_CHANGED = "Compra cancelada: se mostraba %s y ahora cuesta %s.",
     BUY_TIMEOUT = "Compra cancelada: el servidor no respondió a tiempo.",
+    BUY_LATE_WAIT = "Espera: aún puede confirmarse una compra anterior. Inténtalo de nuevo en unos segundos.",
     BUY_BID_ERROR = "Compra fallida: ese anuncio ya no está (alguien se ha adelantado). Se vuelve a comprobar.",
     BUY_BID_BLOCKED = "El juego no deja comprar equipo desde GoldPilot: a partir de ahora «Ver» lo abre en la pestaña Comprar.",
     BUY_BID_AS_BID = "¡Atención! El servidor lo ha registrado como PUJA, no como compra. Si nadie puja más, la ganas a ese precio; si te superan, te devuelven el oro. A partir de ahora «Ver» lo abre en la pestaña Comprar.",

@@ -500,6 +500,7 @@ addon.LocaleRegister("zhCN", {
     BUY_NO_MONEY = "金币不足以完成该购买。",
     BUY_PRICE_CHANGED = "购买已取消：显示价格为 %s，现价为 %s。",
     BUY_TIMEOUT = "购买已取消：服务器未及时响应。",
+    BUY_LATE_WAIT = "请稍候：上一笔购买仍可能被确认。请过几秒再试。",
     BUY_BID_ERROR = "购买失败：该拍卖已不存在（有人抢先了）。正在重新检查。",
     BUY_BID_BLOCKED = "游戏不允许通过 GoldPilot 购买装备：从现在起“查看”会在“购买”页中打开。",
     BUY_BID_AS_BID = "警告！服务器将其登记为竞标，而不是购买。如果没有人出价更高，你将以该价格获得它；如果被超过，金币会退还。从现在起“查看”会在“购买”页中打开。",

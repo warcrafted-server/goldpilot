@@ -500,6 +500,7 @@ addon.LocaleRegister("deDE", {
     BUY_NO_MONEY = "Nicht genug Gold für diesen Kauf.",
     BUY_PRICE_CHANGED = "Kauf abgebrochen: angezeigt %s, kostet jetzt %s.",
     BUY_TIMEOUT = "Kauf abgebrochen: der Server hat nicht rechtzeitig geantwortet.",
+    BUY_LATE_WAIT = "Warte: Ein vorheriger Kauf kann noch bestätigt werden. Versuche es in ein paar Sekunden erneut.",
     BUY_BID_ERROR = "Kauf fehlgeschlagen: diese Auktion ist weg (jemand war schneller). Wird erneut geprüft.",
     BUY_BID_BLOCKED = "Das Spiel erlaubt keinen Ausrüstungskauf über GoldPilot: ab jetzt öffnet «Ansehen» sie im Tab Kaufen.",
     BUY_BID_AS_BID = "Achtung! Der Server hat es als GEBOT registriert, nicht als Kauf. Bietet niemand mehr, gewinnst du sie zu diesem Preis; wirst du überboten, bekommst du dein Gold zurück. Ab jetzt öffnet «Ansehen» sie im Tab Kaufen.",

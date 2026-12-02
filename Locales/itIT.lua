@@ -500,6 +500,7 @@ addon.LocaleRegister("itIT", {
     BUY_NO_MONEY = "Non hai abbastanza oro per questo acquisto.",
     BUY_PRICE_CHANGED = "Acquisto annullato: mostrava %s, ora costa %s.",
     BUY_TIMEOUT = "Acquisto annullato: il server non ha risposto in tempo.",
+    BUY_LATE_WAIT = "Attendi: un acquisto precedente potrebbe essere ancora confermato. Riprova tra qualche secondo.",
     BUY_BID_ERROR = "Acquisto non riuscito: quell'asta non c'è più (qualcuno è stato più veloce). Nuova verifica.",
     BUY_BID_BLOCKED = "Il gioco non consente di comprare equipaggiamento da GoldPilot: da ora «Vedi» lo apre nella scheda Acquista.",
     BUY_BID_AS_BID = "Attenzione! Il server l'ha registrato come OFFERTA, non come acquisto. Se nessuno rilancia, lo vinci a quel prezzo; se ti superano, il tuo oro viene restituito. Da ora «Vedi» lo apre nella scheda Acquista.",
