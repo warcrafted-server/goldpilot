@@ -8,7 +8,7 @@ local ProfitUI = { period = "today", group = "items", DISPLAY_MODE = { "GoldPilo
 addon.ProfitUI = ProfitUI
 
 local L = addon.L
-local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 88, 30
+local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 126, 32
 local NAME_MIN = 120
 local GROUPS = { "items", "weeks", "months" }
 local MONTHS = 13
@@ -17,11 +17,11 @@ local MONTHS = 13
 local COLUMNS = {
     { key = "profit", label = "PROFIT_COL_PROFIT", width = 96, priority = 1 },
     { key = "revenue", label = "PROFIT_COL_REVENUE", width = 90, priority = 2 },
-    { key = "sold", label = "PROFIT_COL_SOLD", width = 52, priority = 1 },
+    { key = "sold", label = "PROFIT_COL_SOLD", width = 62, priority = 1 },
     { key = "spent", label = "PROFIT_COL_SPENT", width = 90, priority = 2 },
-    { key = "bought", label = "PROFIT_COL_BOUGHT", width = 52, priority = 1 },
+    { key = "bought", label = "PROFIT_COL_BOUGHT", width = 72, priority = 1 },
     { key = "lost", label = "PROFIT_COL_LOST", width = 80, priority = 1 },
-    { key = "stock", label = "PROFIT_COL_STOCK", width = 52, priority = 2 },
+    { key = "stock", label = "PROFIT_COL_STOCK", width = 74, priority = 2 },
 }
 
 -- De izquierda a derecha, en el orden en que se dibujan.
@@ -113,7 +113,7 @@ local function createRow(content, index)
     if index % 2 == 0 then
         local stripe = row:CreateTexture(nil, "BACKGROUND")
         stripe:SetAllPoints()
-        stripe:SetColorTexture(1, 1, 1, 0.03)
+        stripe:SetColorTexture(0.13, 0.1, 0.07, 0.45)
     end
     row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
     row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -166,24 +166,31 @@ local function buildContent(parent, name)
         fill:SetColorTexture(0, 0, 0, 0.45)
     end
 
+    content.metrics = addon.Widgets.metrics(content, {})
+    content.metrics:ClearAllPoints()
+    content.metrics:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -8)
+
+    -- Los cuatro totales van en las tarjetas KPI; el resumen completo queda oculto.
     content.status = fontString(content, "GameFontNormal", "LEFT")
     content.status:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -10)
     content.status:SetPoint("RIGHT", content, "RIGHT", -12, 0)
     content.status:SetHeight(14)
+    content.status:Hide()
 
     content.pending = fontString(content, "GameFontHighlightSmall", "LEFT")
-    content.pending:SetPoint("TOPLEFT", content.status, "BOTTOMLEFT", 0, -4)
+    content.pending:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -92)
     content.pending:SetPoint("RIGHT", content, "RIGHT", -12, 0)
     content.pending:SetHeight(12)
+    content.pending:SetTextColor(0.68, 0.62, 0.52)
 
     content.periodButtons = {}
     local previous
     for _, period in ipairs(PERIODS) do
-        local button = addon.Widgets.frame("Button", nil, content, "UIPanelButtonTemplate")
-        button:SetSize(76, 22)
+        local label = L[period.label]
+        local width = math.max(58, math.min(116, string.len(label or "") * 7 + 22))
+        local button = addon.Widgets.subTab(content, width, label)
         if previous then button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-        else button:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -46) end
-        button:SetText(L[period.label])
+        else button:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -64) end
         button:SetScript("OnClick", function()
             if combat() then return end
             ProfitUI.period = period.value
@@ -195,9 +202,8 @@ local function buildContent(parent, name)
         previous = button
     end
 
-    content.groupButton = addon.Widgets.frame("Button", nil, content, "UIPanelButtonTemplate")
-    content.groupButton:SetSize(104, 22)
-    content.groupButton:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -46)
+    content.groupButton = addon.Widgets.selector(content, 118)
+    content.groupButton:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -64)
     content.groupButton:SetText(groupLabel(ProfitUI.group))
     content.groupButton:SetScript("OnClick", function()
         if combat() then return end
@@ -213,9 +219,17 @@ local function buildContent(parent, name)
 
     -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
     local header = CreateFrame("Frame", nil, content)
-    header:SetHeight(16)
-    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS - 16))
+    header:SetHeight(18)
+    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS - 18))
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
+    local headerFill = header:CreateTexture(nil, "BACKGROUND")
+    headerFill:SetAllPoints()
+    headerFill:SetColorTexture(0.06, 0.045, 0.03, 0.85)
+    local headerLine = header:CreateTexture(nil, "ARTWORK")
+    headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+    headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+    headerLine:SetHeight(1)
+    headerLine:SetColorTexture(0.42, 0.33, 0.2, 0.8)
     content.header = header
     content.headers = { name = fontString(header, "GameFontNormalSmall", "LEFT") }
     content.headers.name:SetText(L.COL_ITEM)
@@ -228,8 +242,10 @@ local function buildContent(parent, name)
     content.empty:SetPoint("TOP", content, "TOP", 0, -(TOP_ROWS + 20))
     content.empty:SetText(L.PROFIT_EMPTY)
     content.hint = fontString(content, "GameFontDisableSmall", "LEFT")
-    content.hint:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 12, 10)
-    content.hint:SetPoint("RIGHT", content, "RIGHT", -150, 0)
+    content.hint:SetWordWrap(true)
+    content.hint:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 12, 6)
+    content.hint:SetPoint("RIGHT", content, "RIGHT", -90, 0)
+    content.hint:SetHeight(24)
     content.page = fontString(content, "GameFontHighlightSmall", "RIGHT")
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
@@ -275,13 +291,23 @@ function ProfitUI:render(content)
     content.pending:SetText(string.format(L.PROFIT_TOTALS, money(summary.lost), summary.failed,
         units, money(cost), money(value)))
 
+    content.metrics.contentWidth = math.max(300, (content:GetWidth() or 700) - 24)
+    local profitColor = summary.profit > 0 and { 0.35, 0.9, 0.4 }
+        or summary.profit < 0 and { 0.9, 0.45, 0.35 } or nil
+    content.metrics:setItems({
+        { value = money(summary.spent), label = L.PROFIT_COL_SPENT },
+        { value = money(summary.revenue), label = L.PROFIT_COL_REVENUE },
+        { value = money(summary.profit), label = L.PROFIT_COL_PROFIT, color = profitColor },
+        { value = roi, label = periodLabel(self.period) },
+    })
+
     for _, entry in ipairs(content.periodButtons) do
-        entry.button:SetEnabled(self.period ~= entry.period)
+        entry.button:setActive(self.period == entry.period)
     end
     content.groupButton:SetText(groupLabel(self.group))
 
     local positions, nameRight = layout(content:GetWidth() - 16)
-    placeColumns(content.header, content.headers, positions, nameRight, 0, 16)
+    placeColumns(content.header, content.headers, positions, nameRight, 0, 18)
 
     for i = 1, math.max(count, #content.rows) do
         local row = content.rows[i]

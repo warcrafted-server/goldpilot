@@ -155,22 +155,6 @@ local function updatePreview(frame)
     end
 end
 
-local function goldLine(frame, point1, point2, width, height)
-    local line = frame:CreateTexture(nil, "BORDER")
-    line:SetPoint(point1, frame, point1, 0, 0)
-    line:SetPoint(point2, frame, point2, 0, 0)
-    if width then line:SetWidth(width) end
-    if height then line:SetHeight(height) end
-    line:SetColorTexture(1, 0.82, 0, 0.9)
-end
-
-local function goldBorder(frame)
-    goldLine(frame, "TOPLEFT", "TOPRIGHT", nil, 1)
-    goldLine(frame, "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
-    goldLine(frame, "TOPLEFT", "BOTTOMLEFT", 1, nil)
-    goldLine(frame, "TOPRIGHT", "BOTTOMRIGHT", 1, nil)
-end
-
 local function saveEntry()
     local frame = ShoppingUI.dialog
     if not frame or not frame.itemID then return end
@@ -196,7 +180,7 @@ end
 
 local function buildDialog()
     if ShoppingUI.dialog then return ShoppingUI.dialog end
-    local frame = CreateFrame("Frame", DIALOG_NAME, UIParent)
+    local frame = addon.Widgets.frame("Frame", DIALOG_NAME, UIParent, "BackdropTemplate")
     frame:SetSize(340, 170)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     frame:SetFrameStrata("DIALOG")
@@ -208,10 +192,7 @@ local function buildDialog()
     frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     frame:Hide()
 
-    local background = frame:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints()
-    background:SetColorTexture(0, 0, 0, 0.85)
-    goldBorder(frame)
+    addon.Widgets.stylePanel(frame, { 0.09, 0.07, 0.05, 0.96 })
 
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetSize(32, 32)

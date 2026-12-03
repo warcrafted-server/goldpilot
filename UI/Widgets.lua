@@ -262,6 +262,7 @@ function Widgets.subTab(parent, width, label)
     button.line = line
     hoverGlow(button)
     button.caption = label or ""
+    button.value = button.caption
     button.label = text(button, button.caption, 12)
     button.label:SetPoint("CENTER", button, "CENTER", 0, 0)
     function button:setActive(active)
