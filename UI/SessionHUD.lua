@@ -34,30 +34,6 @@ local function text(parent, size, color)
     return label
 end
 
-local function border(frame)
-    local color = { 0.72, 0.55, 0.2, 0.9 }
-    local top = frame:CreateTexture(nil, "OVERLAY")
-    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    if top.SetHeight then top:SetHeight(1) end
-    top:SetColorTexture(unpack(color))
-    local bottom = frame:CreateTexture(nil, "OVERLAY")
-    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    if bottom.SetHeight then bottom:SetHeight(1) end
-    bottom:SetColorTexture(unpack(color))
-    local left = frame:CreateTexture(nil, "OVERLAY")
-    left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    if left.SetWidth then left:SetWidth(1) end
-    left:SetColorTexture(unpack(color))
-    local right = frame:CreateTexture(nil, "OVERLAY")
-    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    if right.SetWidth then right:SetWidth(1) end
-    right:SetColorTexture(unpack(color))
-end
-
 local function tooltip(frame)
     if not GameTooltip then return end
     GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
@@ -111,10 +87,7 @@ local function build()
     frame:SetScript("OnEnter", function(self) tooltip(self) end)
     frame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
-    local fill = frame:CreateTexture(nil, "BACKGROUND")
-    fill:SetAllPoints()
-    fill:SetColorTexture(0.08, 0.06, 0.04, 0.78)
-    border(frame)
+    addon.Widgets.stylePanel(frame, { 0.08, 0.06, 0.04, 0.9 })
 
     frame.rateText = text(frame, 15, { 1, 0.82, 0.2 })
     frame.rateText:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -9)

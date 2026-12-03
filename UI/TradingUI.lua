@@ -168,7 +168,14 @@ function TradingUI:refresh()
             if self.selectedName == item.name then selected = item end
         end
     end
-    if not selected then self.selectedName = nil end
+    if not selected then
+        if #rows > 0 then
+            selected = rows[1].item
+            self.selectedName = selected.name
+        else
+            self.selectedName = nil
+        end
+    end
     self.widgets.list.selected = self.selectedName
     self.widgets.list:setRows(rows)
     local resale, resaleColor = signed(totals.resaleProfit)

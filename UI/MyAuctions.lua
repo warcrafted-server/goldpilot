@@ -64,7 +64,10 @@ local function createPanel(parent)
         value:SetWordWrap(false)
         local button = addon.Widgets.frame("Button", nil, frame, "UIPanelButtonTemplate")
         button:SetSize(66, 18)
-        local widgets = { label = label, value = value, button = button }
+        local bg = frame:CreateTexture(nil, "BORDER")
+        bg:SetColorTexture(unpack(i % 2 == 0 and { 0.14, 0.11, 0.08, 0.45 } or { 0.09, 0.07, 0.05, 0.2 }))
+        bg:Hide()
+        local widgets = { label = label, value = value, button = button, bg = bg }
         -- El cierre se crea una sola vez y lee los datos guardados por la última pasada.
         button:SetScript("OnClick", function()
             local row = widgets.row
@@ -195,6 +198,10 @@ function render()
         widgets.row = row
         if row then
             local y = -(panel.contentTop + 20) - (index - 1) * ROW_HEIGHT
+            if widgets.bg.ClearAllPoints then widgets.bg:ClearAllPoints() end
+            widgets.bg:SetPoint("TOPLEFT", panel, "TOPLEFT", 6, y)
+            widgets.bg:SetPoint("BOTTOMRIGHT", panel, "TOPRIGHT", -6, y - ROW_HEIGHT)
+            widgets.bg:Show()
             widgets.label:ClearAllPoints(); widgets.label:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, y)
             widgets.label:SetWidth(140)
             widgets.label:SetText(addon.Widgets.truncate(row.auction.name, 21)); widgets.label:SetTextColor(unpack(PALE)); widgets.label:Show()
@@ -225,7 +232,7 @@ function render()
                 local confirming = MyAuctions.confirmID == row.auction.auctionID and MyAuctions.confirmText
                 widgets.button:SetText(confirming or addon.L.MYAUCTIONS_CANCEL); widgets.button:Show()
             else widgets.button:Hide() end
-        else widgets.label:Hide(); widgets.value:Hide(); widgets.button:Hide(); if widgets.state then widgets.state:Hide() end end
+        else widgets.label:Hide(); widgets.value:Hide(); widgets.button:Hide(); widgets.bg:Hide(); if widgets.state then widgets.state:Hide() end end
     end
     if #rows > count then
         panel.more:ClearAllPoints(); panel.more:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -(panel.contentTop + 20) - count * ROW_HEIGHT)

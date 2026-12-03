@@ -9,18 +9,16 @@ local SHOW, FADE = 6, 1.5
 
 local function build()
     if Alert.frame then return Alert.frame end
-    local frame = CreateFrame("Button", "GoldPilotAlertFrame", UIParent)
+    local frame = addon.Widgets.frame('Button', 'GoldPilotAlertFrame', UIParent, 'BackdropTemplate')
     frame:SetSize(620, 56)
     frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:Hide()
 
-    local background = frame:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints()
-    background:SetColorTexture(0, 0, 0, 0.55)
+    addon.Widgets.stylePanel(frame, { 0.09, 0.07, 0.05, 0.94 })
     local line = frame:CreateTexture(nil, "BORDER")
-    line:SetPoint("BOTTOMLEFT")
-    line:SetPoint("BOTTOMRIGHT")
+    line:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3)
+    line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
     line:SetHeight(2)
     line:SetColorTexture(1, 0.82, 0, 0.9)
 
