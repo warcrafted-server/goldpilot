@@ -82,6 +82,7 @@ function Tooltip:add(tooltip, data)
     local houseKey = addon.AuctionHouse.houseKey()
     local db = GoldPilotDB or {}
     local observation = addon.Prices.get(db, houseKey, key)
+    if not observation and (key == itemID or key == itemID .. ":") and addon.ItemKey.isGear(itemID) then observation = addon.Prices.cheapestVariant(db, houseKey, itemID) end
     local badges = statusBadges(db, itemID, key)
     local bound = isBound(data)
     if not bound and addon.AuctionHouse:isOpen() and (not observation or tonumber(now) - (tonumber(observation.t) or 0) >= 600) then

@@ -164,6 +164,20 @@ function Prices.get(db, houseKey, itemKey)
     return { t = last.t, min = last.min, p50 = last.p50, qty = last.qty, src = "OBS" }
 end
 
+-- Equipo sin variante conocida (enlace de receta, de tienda…): la variante más barata de la subasta.
+function Prices.cheapestVariant(db, houseKey, itemID)
+    local house = db and db.prices and db.prices[houseKey]
+    if type(house) ~= "table" or not itemID then return nil end
+    local best
+    for key in pairs(house) do
+        if type(key) == "string" and tonumber(string.match(key, "^(%d+):")) == itemID then
+            local observed = Prices.get(db, houseKey, key)
+            if observed and observed.min and observed.min > 0 and (not best or observed.min < best.min) then best = observed end
+        end
+    end
+    return best
+end
+
 -- Cambio de la mediana respecto al dato más reciente de un día anterior al actual.
 function Prices.trend(db, houseKey, itemKey, now)
     local last = Prices.get(db, houseKey, itemKey)

@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.51.3] - 2026-12-19
+
+Versión de parche: tooltip de equipo.
+
+### Corregido
+- El tooltip de un objeto de equipo sin variante en su enlace (receta, tienda) mostraba «sin precio observado» porque la subasta lo guarda por variante («id:bonus»). Ahora muestra, atenuado, el precio de la variante más barata observada.
+
 ## [0.51.2] - 2026-12-19
 
 Versión de parche: «Fabricar» deja de fiarse de precios sueltos.

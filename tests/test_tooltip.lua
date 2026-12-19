@@ -57,6 +57,19 @@ return {
         addon.Tooltip:add(none, { id = 25 })
         assert(#none.lines == 0)
     end,
+    ["tooltip de equipo sin variante en el enlace usa la variante más barata de la subasta"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 4 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = {
+            ["25:3524"] = { last = { t = 99900, min = 1580, p50 = 1700, qty = 107, src = "OBS" } },
+            ["25:3600"] = { last = { t = 99900, min = 2500, p50 = 2600, qty = 2, src = "OBS" } } } } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(find(frame.lines, "0g 15s 80c"), "muestra la variante más barata")
+        assert(not find(frame.lines, "no observed"))
+    end,
+
     ["tooltip usa lineas dobles cuando existen"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }
