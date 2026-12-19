@@ -15,7 +15,7 @@ Guía detallada del addon. Para instalarlo y para la visión del producto, consu
 - `/gpilot session [end]` y `/gpilot hud`: consultan o cierran la sesión de recolección y muestran u ocultan su panel.
 - `/gpilot route`: resume el estado de la ruta; `/gpilot minimap`, muestra u oculta el botón del minimapa.
 - `/gpilot set [<clave> on|off|valor]`: lista los ajustes o cambia uno.
-- `/gpilot diag [ah|recetas]`: genera un diagnóstico del cliente y de las ventanas abiertas.
+- `/gpilot diag [ah|recetas|ofertas]`: genera un diagnóstico del cliente y de las ventanas abiertas. `ofertas` cuenta, tras un escaneo, por qué los anuncios bajo el vendedor no llegan a la lista.
 
 ## Tooltips
 

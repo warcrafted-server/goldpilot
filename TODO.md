@@ -17,6 +17,10 @@
 
 ## Media
 
+- [ ] Leer `GoldPilotDB.diag.ofertas` tras un escaneo (`/gpilot diag ofertas` y `/reload`) y ajustar los umbrales con el reparto real de motivos.
+- [ ] «Qué fabricar»: la API de recetas de Forever es la moderna (`C_TradeSkillUI.GetRecipeSchematic` da reactivos y cantidades; `GetRecipeInfo`, `learned`, `relativeDifficulty` y `maxTrivialLevel`). Falta valorar coste y producto con los precios del escaneo y guardar las recetas por profesión (la API solo responde con la ventana abierta).
+- [ ] Auditoría 2026-12-19 sin aplicar: guardas de combate en el redibujado de Sniper/Shopping, `AuctionTabs` y `ScanBar` (riesgo bajo: la subasta casi no se usa en combate); poda de `GoldPilotDB.ledger` (cuidado: alimenta el FIFO de Comercio); reserva de una variante `itemID:bonus` que hereda la del objeto base (un test sugiere que puede ser intencionado); `Profit.unsold` tras la medianoche; ROI de Ganancias con pérdidas incluidas.
+
 - [ ] Mis subastas: comprobar en el juego si `GetOwnedAuctionInfo().buyoutAmount` de una pila que no es commodity ya es precio por unidad (el Scanner lo da por hecho y Mis subastas lo divide por la cantidad). Uno de los dos está mal; sin el dato real no se toca. Salió en la auditoría de Gemini del 2026-12-03.
 - [ ] Auditoría (2026-12-03), no arreglado: posible carrera entre `Scanner:findKey` y la vigilancia si el servidor entrega las respuestas del resumen desordenadas. No está demostrada: al empezar la búsqueda la vigilancia se para y cada búsqueda nueva sustituye a la anterior. Vigilar si se pierden gangas tras buscar un equipo con variantes.
 - [ ] Prueba «Routes procesa 600 puntos… en menos de 1,5 segundos» (tests/test_trail_route.lua): depende de la velocidad del equipo y falla con el PC cargado. Medir de otra forma o subir el margen.
