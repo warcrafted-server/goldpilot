@@ -27,4 +27,15 @@ return {
         C_Item = { GetItemInfoInstant = function() return 990004, 4, 1, "INVTYPE_HEAD", 1, 4 end }
         assert(addon.ItemKey.isGear(990004))
     end,
+    ["fromLink distingue sufijo aleatorio en equipo y conserva el formato de bonuses"] = function(addon)
+        local key = addon.ItemKey.fromLink
+        assert(key("item:15520::::::12726", true) == "15520:s12726")
+        assert(key("item:15520::::::12726", false) == 15520)
+        assert(key("item:15520::::::12726:0:0:0:0:0:1:5237", true) == "15520:s12726:5237")
+        assert(key("item:15520::::::12726:0:0:0:0:0:2:5237:1489", true) == "15520:s12726:1489-5237")
+        assert(key("item:15520::::::0:0:0:0:0:0:1:5237", true) == "15520:5237")
+        assert(key("item:15520::::::::16:1489::1:1:12726:1:28:5237:::::", true) == "15520:12726")
+        assert(addon.ItemKey.itemID("15520:s12726") == 15520)
+        assert(addon.ItemKey.itemID("15520:s12726:1489-5237") == 15520)
+    end,
 }

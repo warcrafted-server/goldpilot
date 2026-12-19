@@ -9,6 +9,7 @@ local MAX_LOADS, FRESH = 4, 15 * 60
 local loads = {}
 local sessionActive = false
 local isOpen = false
+local neutralAH = false
 local purchasing = false
 local purchaseHooked = false
 
@@ -43,9 +44,9 @@ local function now()
 end
 
 local function houseKey()
+    if isOpen and neutralAH then return "Neutral" end
     local _, faction = addon.Compat.call("UnitFactionGroup", "player")
     if type(faction) ~= "string" or faction == "" then faction = "unknown" end
-    -- Las casas neutrales aún no se distinguen; queda pendiente investigarlo.
     return faction
 end
 
@@ -78,7 +79,7 @@ local function sessionItemCount(last)
     return count
 end
 
-function AuctionHouse:enqueue(itemID, front)
+function AuctionHouse:enqueue(itemID, front, force)
     itemID = tonumber(itemID)
     local valid = validItem(itemID)
     if not valid then
@@ -89,6 +90,7 @@ function AuctionHouse:enqueue(itemID, front)
     end
     itemID = valid
     local last = GoldPilotDB and GoldPilotDB.ahLast
+    if force and last and last.result then last.result[itemID] = nil end
     if contains(itemID) or (last and last.result[itemID]) then return false end
     sessionActive = true
     if last and sessionItemCount(last) >= MAX_QUEUE then return false end
@@ -341,6 +343,20 @@ local function buildQueue()
     local currentName = select(2, addon.Compat.call("UnitName", "player"))
     local own = chars[currentName or "unknown"] or {}
     local bankQueue = tradable(own.bank, own.bankBound)
+    local recipeItems = {}
+    for _, profession in pairs(type(own.recipes) == "table" and own.recipes or {}) do
+        local list = type(profession) == "table" and type(profession.list) == "table" and profession.list or {}
+        for _, recipe in pairs(list) do
+            if type(recipe) == "table" then
+                if recipe.o then recipeItems[recipe.o] = true end
+                for _, slot in ipairs(type(recipe.r) == "table" and recipe.r or {}) do
+                    for _, itemID in ipairs(type(slot) == "table" and slot.ids or {}) do
+                        recipeItems[itemID] = true
+                    end
+                end
+            end
+        end
+    end
     local function append(items, sortByCount)
         local list = {}
         for itemID, count in pairs(items or {}) do
@@ -368,6 +384,7 @@ local function buildQueue()
     end
     append(bagQueue, true)
     append(bankQueue, true)
+    append(recipeItems, true)
     append(addon.Bags:scanEquipped(), false)
     local others, otherItems = {}, {}
     for name, char in pairs(chars) do
@@ -399,10 +416,14 @@ local function buildQueue()
     append(otherItems, true)
     -- Lo leído hace poco (por un escaneo o una búsqueda) no se vuelve a pedir.
     local limit = now() - FRESH
+    local scan = GoldPilotDB.scan
+    local houseScan
+    if scan then
+        if scan.byHouse then houseScan = scan.byHouse[houseKey()] else houseScan = scan end
+    end
     for index = #queue, 1, -1 do
         local itemID = queue[index]
-        local scan = GoldPilotDB.scan
-        if addon.ItemKey.isGear(itemID) and scan and tonumber(scan.t) and tonumber(scan.t) > limit and tonumber(scan.items) then
+        if addon.ItemKey.isGear(itemID) and houseScan and tonumber(houseScan.t) and tonumber(houseScan.t) > limit and tonumber(houseScan.items) then
             table.remove(queue, index)
         else
             local price = addon.Prices.get(GoldPilotDB, houseKey(), itemID)
@@ -421,16 +442,19 @@ local function opened()
     isOpen = true
     GoldPilotDB = GoldPilotDB or {}
     GoldPilotDB.houses = GoldPilotDB.houses or {}
+    local _, cut = addon.Compat.call("C_AuctionHouse.GetAuctionHouseCut")
+    cut = tonumber(cut)
+    neutralAH = cut ~= nil and cut >= 0.14
     local key = houseKey()
     GoldPilotDB.ahLast = { t = now(), houseKey = key, queued = {}, result = {} }
-    local _, cut = addon.Compat.call("C_AuctionHouse.GetAuctionHouseCut")
-    GoldPilotDB.houses[key] = { lastSeen = now(), cut = tonumber(cut) }
+    GoldPilotDB.houses[key] = { lastSeen = now(), cut = cut }
     buildQueue()
     AuctionHouse:_pump()
 end
 
 local function closed()
     isOpen = false
+    neutralAH = false
     queue, current, done, finished = {}, nil, 0, 0
     sessionActive = false
     generation = generation + 1

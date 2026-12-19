@@ -264,4 +264,16 @@ return {
             assert(#disabled.lines == 0)
         end)
     end,
+    ["tooltip recomienda sobre la variante más barata cuando falta la variante del enlace"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 4 }
+        GoldPilotDB = { houses = { Horde = { cut = 0.05 } }, prices = { Horde = {
+            ["25:3524"] = { last = { t = 99900, min = 1580, p50 = 1700, qty = 107, src = "OBS" } },
+            ["25:3600"] = { last = { t = 99900, min = 2500, p50 = 2600, qty = 2, src = "OBS" } } } } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25, hyperlink = "item:25::::::::::::1:9999" })
+        assert(find(frame.lines, "Best option"), "muestra recomendación con la variante encontrada")
+        assert(find(frame.lines, "0g 15s 80c"))
+    end,
 }

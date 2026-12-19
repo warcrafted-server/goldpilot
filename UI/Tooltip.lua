@@ -82,13 +82,17 @@ function Tooltip:add(tooltip, data)
     local houseKey = addon.AuctionHouse.houseKey()
     local db = GoldPilotDB or {}
     local observation = addon.Prices.get(db, houseKey, key)
-    if not observation and addon.ItemKey.isGear(itemID) then observation = addon.Prices.cheapestVariant(db, houseKey, itemID) end
+    local valueKey = key
+    if not observation and addon.ItemKey.isGear(itemID) then
+        local fallback, fallbackKey = addon.Prices.cheapestVariant(db, houseKey, itemID)
+        observation, valueKey = fallback, fallbackKey or key
+    end
     local badges = statusBadges(db, itemID, key)
     local bound = isBound(data)
     if not bound and addon.AuctionHouse:isOpen() and (not observation or tonumber(now) - (tonumber(observation.t) or 0) >= 600) then
         addon.AuctionHouse:enqueue(itemID, true)
     end
-    local value = addon.Valuation.value(db, houseKey, key, now)
+    local value = addon.Valuation.value(db, houseKey, valueKey, now)
     local vendor = value.vendor and value.vendor.price
     local ref = value.ref
     local stale = not ref and value.why and value.why.reason == "stale" and value.why.best or nil
@@ -138,7 +142,7 @@ function Tooltip:add(tooltip, data)
         row(L.TOOLTIP_ROW_VENDOR, vendor and addon.Theme.money(vendor) or dimmed(L.TOOLTIP_NO_VENDOR))
     end
     if observation then
-        local isStale = not ref
+        local isStale = not ref or valueKey ~= key
         if fields.last then row(L.TOOLTIP_ROW_LAST, money(observation.min, isStale or appPrice ~= nil)) end
         if fields.median then row(L.TOOLTIP_ROW_MEDIAN, money(shown and shown.price or observation.p50, isStale)) end
         adviceRow()

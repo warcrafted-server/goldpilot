@@ -24,16 +24,18 @@ local function clock()
 end
 
 -- Ejecuta step(i) para i = 1..total repartido en fotogramas y llama a done() al terminar.
-local function sliced(total, step, done, mine)
+local function sliced(total, step, done, mine, sync)
     local index = 1
     local function run()
         if mine ~= ticket then return end
-        local started = clock()
+        local started = not sync and clock() or nil
         local limit = index + SLICE_ITEMS - 1
         while index <= total do
             step(index)
             index = index + 1
-            if started then
+            if sync then
+                -- Volcado síncrono: completa todo sin dejar trabajo para el siguiente fotograma.
+            elseif started then
                 if clock() - started > SLICE_MS then break end
             elseif index > limit then break end
         end
@@ -60,9 +62,13 @@ local function add(itemID, key, price, quantity)
 end
 
 function ScanPrices:onStart(count)
-    ticket = ticket + 1
     -- Un escaneo nuevo deja sin efecto los reintentos del anterior: lo pendiente se guarda ya.
-    if state and state.flush then state.flush() end
+    if state and state.flush then
+        local previous = state
+        state = nil
+        previous.flush(true)
+    end
+    ticket = ticket + 1
     state = { count = count, listings = {}, order = {}, seen = {}, pending = {}, requested = {},
         registered = {}, held = {}, wanted = addon.Ledger.unknownNames(GoldPilotDB or {}) }
 end
@@ -91,15 +97,18 @@ function ScanPrices:onAd(position, name, quantity, buyout, itemID)
 end
 
 local function saveStats(current, phase)
-    GoldPilotDB = GoldPilotDB or {}
-    local previous = GoldPilotDB.scan or {}
     local items, keys = 0, 0
     for _ in pairs(current.seen) do items = items + 1 end
     for _ in pairs(current.registered) do keys = keys + 1 end
+    if current ~= state then return items, keys end
+    GoldPilotDB = GoldPilotDB or {}
+    local previous = GoldPilotDB.scan or {}
     -- t es la hora de la petición (la pone el Scanner) y no se toca: de ella depende el límite de 15 min.
     previous.t = previous.t or now()
     previous.items, previous.keys, previous.ads, previous.noLink = items, keys, current.count, #current.pending
     previous[phase] = now() - previous.t
+    previous.byHouse = previous.byHouse or {}
+    previous.byHouse[addon.AuctionHouse.houseKey()] = { t = previous.t, items = items, keys = keys }
     GoldPilotDB.scan = previous
     return items, keys
 end
@@ -119,12 +128,12 @@ function ScanPrices:onDone(complete)
     for _, ad in ipairs(current.pending) do current.held[ad.itemID], current.seen[ad.itemID] = true, true end
 
     local flushed = false
-    local function flush()
+    local function flush(sync)
         if flushed then return end
         flushed, current.flush = true, nil
         local own = ticket
         sliced(#current.order, function(position) record(current, position, true) end,
-            function() saveStats(current, "late") end, own)
+            function() saveStats(current, "late") end, own, sync)
     end
 
     local function retry(round, stalled)
@@ -150,7 +159,17 @@ function ScanPrices:onDone(complete)
             if flushed then return end
             current.pending = unresolved
             stalled = #current.pending < before and 0 or stalled + 1
-            if #current.pending == 0 or round >= MAX_ROUNDS or stalled >= MAX_STALLED then flush()
+            if #current.pending == 0 or round >= MAX_ROUNDS or stalled >= MAX_STALLED then
+                if #current.pending > 0 and addon.AuctionHouse:isOpen() then
+                    local queued = {}
+                    for _, ad in ipairs(current.pending) do
+                        if not queued[ad.itemID] then
+                            queued[ad.itemID] = true
+                            addon.AuctionHouse:enqueue(ad.itemID, false)
+                        end
+                    end
+                end
+                flush()
             else addon.Compat.call("C_Timer.After", ROUND_DELAY, function() retry(round + 1, stalled) end) end
         end, mine)
     end

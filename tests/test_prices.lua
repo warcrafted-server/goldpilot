@@ -147,5 +147,27 @@ return {
         for key, value in pairs(db.prices.h) do bytes = bytes + #tostring(key) + #value + 10 end
         assert(bytes < 5 * 1024 * 1024)
     end,
+    ["prices summarize ignora anuncios con precio no positivo"] = function(addon)
+        local result = addon.Prices.summarize({
+            { price = 0, qty = 5 }, { price = -3, qty = 2 }, { price = 10, qty = 1 },
+        })
+        assert(result and result.min == 10 and result.p50 == 10 and result.qty == 1)
+        assert(addon.Prices.summarize({ { price = 0, qty = 1 }, { price = -1, qty = 4 } }) == nil)
+    end,
+    ["prices cheapestVariant devuelve la clave ganadora"] = function(addon)
+        local db = { prices = { h = {
+            [25] = { last = { t = 1, min = 50, p50 = 60, qty = 1 } },
+            ["25:111"] = { last = { t = 1, min = 20, p50 = 30, qty = 1 } },
+            ["25:222"] = { last = { t = 1, min = 40, p50 = 45, qty = 1 } },
+        } } }
+        local best, key = addon.Prices.cheapestVariant(db, "h", 25)
+        assert(best.min == 20 and key == "25:111")
+        local base, baseKey = addon.Prices.cheapestVariant({ prices = { h = {
+            [25] = { last = { t = 1, min = 50, p50 = 60, qty = 1 } },
+        } } }, "h", 25)
+        assert(base.min == 50 and baseKey == 25)
+        local missing, missingKey = addon.Prices.cheapestVariant({ prices = { h = {} } }, "h", 25)
+        assert(missing == nil and missingKey == nil)
+    end,
 
 }

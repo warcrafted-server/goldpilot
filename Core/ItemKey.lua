@@ -26,6 +26,23 @@ function ItemKey.fromLink(link, isGear)
     local values = fields(string.sub(item, 6))
     local itemID = tonumber(values[1])
     if not itemID or itemID < 1 or itemID ~= math.floor(itemID) then return nil end
+    local suffix = isGear and tonumber(values[7]) or nil
+    if suffix and suffix ~= 0 then suffix = math.floor(suffix) end
+    if isGear and suffix and suffix ~= 0 then
+        local bonusCount = tonumber(values[13])
+        if bonusCount and bonusCount > 0 then
+            local bonuses = {}
+            for index = 1, math.floor(bonusCount) do
+                local bonus = tonumber(values[13 + index])
+                if not bonus then return nil end
+                bonuses[#bonuses + 1] = bonus
+            end
+            table.sort(bonuses)
+            for index, bonus in ipairs(bonuses) do bonuses[index] = tostring(bonus) end
+            return tostring(itemID) .. ":s" .. suffix .. ":" .. table.concat(bonuses, "-")
+        end
+        return tostring(itemID) .. ":s" .. suffix
+    end
     local count = tonumber(values[13])
     if isGear and count and count > 0 then
         local bonuses = {}

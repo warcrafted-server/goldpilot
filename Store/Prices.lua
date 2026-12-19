@@ -55,7 +55,7 @@ function Prices.summarize(listings, share)
     local sorted, qty = {}, 0
     for _, listing in ipairs(listings) do
         local price, count = tonumber(listing.price), tonumber(listing.qty)
-        if price and count and count > 0 then
+        if price and price > 0 and count and count > 0 then
             sorted[#sorted + 1] = { price = price, qty = count }
             qty = qty + count
         end
@@ -181,13 +181,16 @@ function Prices.cheapestVariant(db, houseKey, itemID)
     if type(house) ~= "table" or not itemID then return nil end
     local best = Prices.get(db, houseKey, itemID)
     if best and not (best.min and best.min > 0) then best = nil end
+    local bestKey = best and itemID or nil
     for key in pairs(house) do
         if type(key) == "string" and tonumber(string.match(key, "^(%d+):")) == itemID then
             local observed = Prices.get(db, houseKey, key)
-            if observed and observed.min and observed.min > 0 and (not best or observed.min < best.min) then best = observed end
+            if observed and observed.min and observed.min > 0 and (not best or observed.min < best.min) then
+                best, bestKey = observed, key
+            end
         end
     end
-    return best
+    return best, bestKey
 end
 
 -- Cambio de la mediana respecto al dato más reciente de un día anterior al actual.

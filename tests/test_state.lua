@@ -502,4 +502,140 @@ return {
         assert(addon.Prices.get(GoldPilotDB, "Horde", "25:1").min == 100)
         assert(GoldPilotDB.scan.noLink == 1 and GoldPilotDB.scan.late)
     end,
+    ["nuevo escaneo vacía el anterior síncronamente sin pisar estadísticas y guarda byHouse"] = function(addon, mock)
+        setup()
+        mock.items[25] = { class = 2 }
+        GoldPilotDB = { scan = { t = 100000, items = 9 } }
+        C_AuctionHouse.GetReplicateItemLink = function(index)
+            return index == 0 and "item:25::::::::::::1:111" or nil
+        end
+        local scan = addon.ScanPrices
+        scan:onStart(2)
+        scan:onAd(1, "n", 1, 100, 25)
+        scan:onAd(2, "n", 1, 200, 25)
+        scan:onDone(true)
+        assert(GoldPilotDB.scan.noLink == 1 and GoldPilotDB.scan.items == 1 and GoldPilotDB.scan.keys == 0)
+        assert(GoldPilotDB.scan.byHouse.Horde.t == 100000 and GoldPilotDB.scan.byHouse.Horde.items == 1)
+        assert(addon.Prices.get(GoldPilotDB, "Horde", "25:111") == nil)
+        scan:onStart(1)
+        assert(addon.Prices.get(GoldPilotDB, "Horde", "25:111").min == 100, "volcado síncrono del escaneo previo")
+        assert(GoldPilotDB.scan.keys == 0 and GoldPilotDB.scan.late == nil and GoldPilotDB.scan.items == 1)
+        C_AuctionHouse.GetReplicateItemLink = function() return "item:25::::::::::::1:222" end
+        scan:onAd(1, "n", 1, 300, 25)
+        scan:onDone(true)
+        assert(GoldPilotDB.scan.noLink == 0 and GoldPilotDB.scan.keys == 1 and GoldPilotDB.scan.items == 1)
+        assert(GoldPilotDB.scan.byHouse.Horde.t == 100000 and GoldPilotDB.scan.byHouse.Horde.keys == 1)
+        mock.flushTimers()
+        assert(GoldPilotDB.scan.noLink == 0 and GoldPilotDB.scan.keys == 1 and GoldPilotDB.scan.late == nil)
+    end,
+    ["scan reencola enlaces ausentes al agotar reintentos con la subasta abierta"] = function(addon, mock)
+        setup()
+        mock.items[25] = { class = 2 }
+        mock.items[26] = { class = 2 }
+        GoldPilotDB = { scan = { t = 99900 } }
+        addon.AuctionHouse.isOpen = function() return true end
+        local enqueued = {}
+        addon.AuctionHouse.enqueue = function(_, itemID, front)
+            enqueued[#enqueued + 1] = { itemID = itemID, front = front }
+            return true
+        end
+        C_AuctionHouse.GetReplicateItemLink = function() return nil end
+        local scan = addon.ScanPrices
+        scan:onStart(3)
+        scan:onAd(1, "n", 1, 100, 25)
+        scan:onAd(2, "n", 1, 200, 25)
+        scan:onAd(3, "n", 1, 300, 26)
+        scan:onDone(true)
+        for _ = 1, 10 do mock.flushTimers() end
+        assert(#enqueued == 2)
+        assert(enqueued[1].itemID == 25 and enqueued[2].itemID == 26)
+        assert(enqueued[1].front == false and enqueued[2].front == false)
+        assert(GoldPilotDB.scan.noLink == 3)
+        assert(addon.Prices.get(GoldPilotDB, "Horde", 25) == nil and addon.Prices.get(GoldPilotDB, "Horde", 26) == nil)
+    end,
+    ["subasta neutral usa casa Neutral al abrir y vuelve a la facción al cerrar"] = function(addon, mock)
+        setup()
+        setNonGearFixtures(addon, mock)
+        C_AuctionHouse.GetAuctionHouseCut = function() return 0.15 end
+        GoldPilotDB = { watch = { [25] = true } }
+        addon.Modules:enableAll()
+        mock.fire("AUCTION_HOUSE_SHOW")
+        assert(addon.AuctionHouse.houseKey() == "Neutral")
+        assert(GoldPilotDB.ahLast.houseKey == "Neutral" and GoldPilotDB.houses.Neutral.cut == 0.15)
+        mock.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 25)
+        assert(addon.Prices.get(GoldPilotDB, "Neutral", 25).p50 == 100)
+        assert(addon.Prices.get(GoldPilotDB, "Horde", 25) == nil)
+        mock.fire("AUCTION_HOUSE_CLOSED")
+        assert(addon.AuctionHouse.houseKey() == "Horde")
+        C_AuctionHouse.GetAuctionHouseCut = function() return 0.05 end
+        mock.items[35] = { sell = 1, stack = 1, class = 7, bind = 0 }
+        GoldPilotDB = { watch = { [35] = true } }
+        mock.fire("AUCTION_HOUSE_SHOW")
+        assert(addon.AuctionHouse.houseKey() == "Horde" and GoldPilotDB.ahLast.houseKey == "Horde")
+        mock.fire("AUCTION_HOUSE_CLOSED")
+    end,
+    ["enqueue con force vuelve a encolar un objeto ya resuelto en la sesión"] = function(addon, mock)
+        setup()
+        setNonGearFixtures(addon, mock)
+        addon.Bags.scan = function() return {} end
+        GoldPilotDB = { watch = { [35] = true } }
+        addon.Modules:enableAll()
+        mock.fire("AUCTION_HOUSE_SHOW")
+        assert(addon.AuctionHouse:status().current == 35)
+        mock.fire("ITEM_SEARCH_RESULTS_UPDATED", 35)
+        assert(GoldPilotDB.ahLast.result[35] == "empty")
+        assert(not addon.AuctionHouse:enqueue(35, true))
+        assert(addon.AuctionHouse:enqueue(35, true, true))
+        assert(GoldPilotDB.ahLast.result[35] == nil)
+        assert(addon.AuctionHouse:status().current == 35)
+        mock.fire("AUCTION_HOUSE_CLOSED")
+    end,
+    ["buildQueue añade productos y reactivos de recetas propias tras el banco"] = function(addon, mock)
+        setup()
+        NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
+        for _, id in ipairs({ 50, 51, 52, 53, 36, 55, 60 }) do
+            mock.items[id] = { sell = 1, stack = 1, class = 7, bind = 0 }
+        end
+        GetInventoryItemID = function(_, slot) return slot == 16 and 36 or nil end
+        addon.Bags.scan = function() return {} end
+        GoldPilotDB = { chars = {
+            Tester = { bank = { [50] = 2 }, recipes = { ["165"] = { name = "Peletería", list = {
+                [1] = { o = 51, r = { { q = 1, ids = { 53, 52 } } } },
+                [2] = { o = 60, r = {} },
+            } } } },
+            Older = { bags = { [55] = 1 } },
+        } }
+        addon.Modules:enableAll()
+        mock.fire("AUCTION_HOUSE_SHOW")
+        local queued = GoldPilotDB.ahLast.queued
+        assert(#queued == 7)
+        assert(queued[1] == 50 and queued[2] == 51 and queued[3] == 52 and queued[4] == 53 and queued[5] == 60)
+        assert(queued[6] == 36 and queued[7] == 55)
+        mock.fire("AUCTION_HOUSE_CLOSED")
+    end,
+    ["la frescura del escaneo filtra por casa y respeta datos sin byHouse"] = function(addon, mock)
+        setup()
+        NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
+        mock.items[70] = { class = 2, sell = 1 }
+        addon.Bags.scan = function() return {} end
+        GoldPilotDB = { watch = { [70] = true }, scan = { t = 100000, items = 5, byHouse = {
+            Horde = { t = 100000, items = 5 }, Neutral = { t = 1, items = 0 },
+        } } }
+        addon.Modules:enableAll()
+        mock.fire("AUCTION_HOUSE_SHOW")
+        assert(addon.AuctionHouse:status().current == nil and #GoldPilotDB.ahLast.queued == 0)
+        mock.fire("AUCTION_HOUSE_CLOSED")
+        C_AuctionHouse.GetAuctionHouseCut = function() return 0.15 end
+        GoldPilotDB = { watch = { [70] = true }, scan = { t = 100000, items = 5, byHouse = {
+            Horde = { t = 100000, items = 5 }, Neutral = { t = 1, items = 0 },
+        } } }
+        mock.fire("AUCTION_HOUSE_SHOW")
+        assert(addon.AuctionHouse.houseKey() == "Neutral" and addon.AuctionHouse:status().current == 70)
+        mock.fire("AUCTION_HOUSE_CLOSED")
+        C_AuctionHouse.GetAuctionHouseCut = function() return 0.05 end
+        GoldPilotDB = { watch = { [70] = true }, scan = { t = 100000, items = 5 } }
+        mock.fire("AUCTION_HOUSE_SHOW")
+        assert(addon.AuctionHouse:status().current == nil and #GoldPilotDB.ahLast.queued == 0)
+        mock.fire("AUCTION_HOUSE_CLOSED")
+    end,
 }
