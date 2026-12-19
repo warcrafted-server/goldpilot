@@ -595,4 +595,6 @@ addon.LocaleRegister("ruRU", {
     DEPOSIT_DURATION_ONE = "Короткая",
     DEPOSIT_DURATION_TWO = "Средняя",
     DEPOSIT_DURATION_THREE = "Длинная",
+    SETTING_OPEN_BAGS_ON_AUCTION = "Открывать сумки при открытии аукциона",
+    SETTING_BAG_MARKS = "Отмечать монетой предметы, которые выгодно выставить на аукцион",
 })

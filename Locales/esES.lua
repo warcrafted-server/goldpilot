@@ -594,4 +594,6 @@ addon.LocaleRegister("esES", {
     DEPOSIT_DURATION_ONE = "Corta",
     DEPOSIT_DURATION_TWO = "Media",
     DEPOSIT_DURATION_THREE = "Larga",
+    SETTING_OPEN_BAGS_ON_AUCTION = "Abrir las bolsas al abrir la subasta",
+    SETTING_BAG_MARKS = "Marcar con una moneda lo que conviene subastar",
 })

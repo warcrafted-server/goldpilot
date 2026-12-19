@@ -159,6 +159,8 @@ Puntuación: `beneficio esperado × confianza × liquidez × peso del perfil`, c
 
 `UI/SellAssist.lua` lee las ofertas y el depósito en la subasta, muestra el consejo junto al formulario de venta y rellena el precio solo cuando el jugador pulsa el botón.
 
+`UI/BagMarks.lua` abre las bolsas al abrir la subasta (si el ajuste está activo) y marca con una moneda en la esquina de su icono los objetos de las bolsas que conviene subastar, con una pasada como mucho cada 0,3 s; quita las marcas al cerrarla sin cerrar las bolsas.
+
 `UI/AuctionTabs.lua` añade a la ventana de la subasta las pestañas propias (GoldPilot, GP Compras y GP Ganancias), con su modo de pantalla y el panel lateral de respaldo; se activan o desactivan con el ajuste de la página Subasta.
 
 `UI/Sniper.lua` muestra la pestaña GoldPilot: gangas bajo el precio de vendedor, compra a un clic con seguro de precio (cancela si el servidor pide más, espera la confirmación tardía hasta 60 s y usa `PlaceBid` para equipo) y aviso de las gangas nuevas. `UI/Alert.lua` lleva ese aviso y `UI/ScanBar.lua`, el progreso del escaneo y el próximo disponible.

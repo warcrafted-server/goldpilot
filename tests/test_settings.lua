@@ -63,7 +63,9 @@ return {
         assert(#prices == 1 and prices[1].key == "appPrices" and prices[1].default == true)
         assert(#addon.Settings.list("gathering") == 3)
         local auction = addon.Settings.list("auction")
-        assert(#auction == 10 and auction[10].key == "auctionDuration" and auction[10].default == 1)
+        assert(#auction == 12 and auction[10].key == "auctionDuration" and auction[10].default == 1)
+        assert(auction[11].key == "openBagsOnAuction" and auction[11].default == true)
+        assert(auction[12].key == "bagMarks" and auction[12].default == true)
         assert(auction[1].key == "sniper" and auction[2].key == "fullScan" and auction[8].key == "sound")
     end,
     ["/gpilot set lista, cambia y avisa de las claves o valores incorrectos"] = function(addon, mock)

@@ -595,4 +595,6 @@ addon.LocaleRegister("deDE", {
     DEPOSIT_DURATION_ONE = "Kurz",
     DEPOSIT_DURATION_TWO = "Mittel",
     DEPOSIT_DURATION_THREE = "Lang",
+    SETTING_OPEN_BAGS_ON_AUCTION = "Taschen beim Öffnen des Auktionshauses öffnen",
+    SETTING_BAG_MARKS = "Gegenstände mit einer Münze markieren, die sich zum Versteigern lohnen",
 })

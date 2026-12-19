@@ -1,0 +1,221 @@
+local function withGlobals(values, callback)
+    local old = {}
+    for name, value in pairs(values) do
+        old[name] = _G[name]
+        _G[name] = value
+    end
+    local ok, err = pcall(callback)
+    for name in pairs(values) do _G[name] = old[name] end
+    if not ok then error(err, 0) end
+end
+
+local function enableBagMarks(addon)
+    for _, module in ipairs(addon.Modules.registered) do
+        if module.name == "bag-marks" then
+            assert(type(module.onEnable) == "function")
+            module.onEnable()
+            return true
+        end
+    end
+    error("falta el modulo bag-marks")
+end
+
+local function database()
+    return {
+        chars = { Player = { bags = { [10] = 1, [11] = 1, ["100:222"] = 1, ["100:333"] = 1 } } },
+        prices = { Alliance = {
+            [10] = { last = { t = 199000, p50 = 1000, min = 900, qty = 5 } },
+            ["100:222"] = { last = { t = 199000, p50 = 2000, min = 1800, qty = 5 } },
+        } },
+    }
+end
+
+local function makeButton(bag, slot)
+    local button = CreateFrame("Button")
+    function button:GetBagID() return bag end
+    function button:GetID() return slot end
+    return button
+end
+
+local function makeBagFrame(name, buttons)
+    local frame = CreateFrame("Frame", name)
+    frame.buttons = buttons
+    frame.EnumerateValidItems = function(self) return ipairs(self.buttons) end
+    frame.Update = function(self) self.updated = true end
+    return frame
+end
+
+local function setupBags(mock, opened, closed)
+    mock.items = {
+        [10] = { sell = 10, stack = 1, class = 0, bind = 0 },
+        [11] = { sell = 500, stack = 1, class = 0, bind = 0 },
+        [100] = { sell = 5, stack = 1, class = 4, bind = 0 },
+    }
+    local slots = {
+        [1] = { itemID = 10, hyperlink = "item:10" },
+        [2] = { itemID = 11, hyperlink = "item:11" },
+        [3] = { itemID = 100, hyperlink = "item:100::::::::::::1:222" },
+        [4] = { itemID = 100, hyperlink = "item:100::::::::::::1:333" },
+    }
+    local b10, b11 = makeButton(0, 1), makeButton(0, 2)
+    local gearGood, gearBad = makeButton(0, 3), makeButton(0, 4)
+    local frame = makeBagFrame("ContainerFrame1", { b10, b11 })
+    local combined = makeBagFrame("ContainerFrameCombinedBags", { gearGood, gearBad })
+    return {
+        slots = slots, frame = frame, combined = combined,
+        b10 = b10, b11 = b11, gearGood = gearGood, gearBad = gearBad,
+        globals = {
+            C_Container = {
+                GetContainerItemInfo = function(bag, slot)
+                    if bag ~= 0 then return nil end
+                    return slots[slot]
+                end,
+            },
+            OpenAllBags = function() opened.count = opened.count + 1 end,
+            CloseAllBags = function() closed.count = closed.count + 1 end,
+            UnitFactionGroup = function() return "Alliance", "Alliance" end,
+            NUM_CONTAINER_FRAMES = 1,
+            ContainerFrame1 = frame,
+            ContainerFrameCombinedBags = combined,
+        },
+    }
+end
+
+return {
+    ["worth solo incluye filas auction con unidades subastables"] = function(addon)
+        local worth = addon.BagMarks.worth({
+            { key = "100:222", itemID = 100, action = "auction", qtyAuction = 2 },
+            { key = 11, itemID = 11, action = "vendor", qtyAuction = 3 },
+            { key = 12, itemID = 12, action = "auction", qtyAuction = 0 },
+            { key = 13, itemID = 13, action = "auction" },
+            { key = 14, itemID = 14, action = "auction", qtyAuction = 1 },
+            { action = "auction", qtyAuction = 1 },
+        })
+        assert(worth["100:222"] == true and worth[100] == true)
+        assert(worth[14] == true)
+        assert(worth[11] == nil and worth[12] == nil and worth[13] == nil)
+        assert(addon.BagMarks.worth(nil)[14] == nil)
+    end,
+
+    ["al abrir la subasta se abren las bolsas, se marcan solo los objetos que conviene subastar y al cerrarla se quitan"] = function(addon, mock)
+        mock.combat = false
+        local opened, closed = { count = 0 }, { count = 0 }
+        local env = setupBags(mock, opened, closed)
+        GoldPilotDB = database()
+        withGlobals(env.globals, function()
+            enableBagMarks(addon)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            assert(opened.count == 1, "abre las bolsas al abrir la subasta")
+            local mark = env.b10.goldPilotMark
+            assert(mark and not mark.hidden, "marca el objeto que conviene subastar")
+            assert(mark.texture == "Interface\\MoneyFrame\\UI-GoldIcon")
+            assert(mark.width == 14 and mark.height == 14)
+            assert(mark.point[1] == "TOPRIGHT" and mark.point[3] == "TOPRIGHT")
+            assert(env.gearGood.goldPilotMark and not env.gearGood.goldPilotMark.hidden, "marca la variante buena")
+            assert(env.b11.goldPilotMark == nil or env.b11.goldPilotMark.hidden, "no marca lo del vendedor")
+            assert(env.gearBad.goldPilotMark == nil or env.gearBad.goldPilotMark.hidden, "no marca otra variante")
+            mock.flushTimers()
+            assert(env.b10.goldPilotMark == mark and not mark.hidden, "reutiliza la textura")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+            assert(mark.hidden and env.gearGood.goldPilotMark.hidden, "quita las marcas al cerrar")
+            assert(closed.count == 0, "al cerrar no cierra las bolsas")
+            mock.fire("AUCTION_HOUSE_SHOW")
+            assert(opened.count == 2 and env.b10.goldPilotMark == mark and not mark.hidden, "reutiliza la marca al reabrir")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+        end)
+    end,
+
+    ["al cambiar las bolsas, actualizar su marco o registrar precios vuelve a marcar con una pasada cada 0.3 s"] = function(addon, mock)
+        mock.combat = false
+        local opened, closed = { count = 0 }, { count = 0 }
+        local env = setupBags(mock, opened, closed)
+        GoldPilotDB = database()
+        withGlobals(env.globals, function()
+            enableBagMarks(addon)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            mock.flushTimers()
+            local mark = env.b10.goldPilotMark
+            assert(mark and not mark.hidden)
+            assert(#mock.timers == 0)
+            env.slots[1] = { itemID = 11, hyperlink = "item:11" }
+            env.slots[2] = { itemID = 10, hyperlink = "item:10" }
+            mock.fire("BAG_UPDATE_DELAYED")
+            mock.fire("BAG_UPDATE_DELAYED")
+            assert(#mock.timers == 1, "agrupa las pasadas en un solo aviso")
+            assert(not mark.hidden and env.b11.goldPilotMark == nil, "la pasada espera su turno")
+            mock.flushTimers()
+            assert(mark.hidden, "oculta la marca del que ya no conviene")
+            assert(env.b11.goldPilotMark and not env.b11.goldPilotMark.hidden, "marca el boton que ahora si conviene")
+            GoldPilotDB.prices.Alliance[11] = { last = { t = 199000, p50 = 5000, min = 4500, qty = 5 } }
+            addon.Events:send("GOLDPILOT_PRICES_RECORDED")
+            mock.flushTimers()
+            assert(not mark.hidden and env.b10.goldPilotMark == mark, "marca al registrar precios nuevos")
+            GoldPilotDB.prices.Alliance[10] = nil
+            env.frame:Update()
+            assert(not env.b11.goldPilotMark.hidden, "el gancho del marco espera su turno")
+            mock.flushTimers()
+            assert(env.b11.goldPilotMark.hidden, "al actualizarse la bolsa vuelve a marcar")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+        end)
+    end,
+
+    ["los ajustes permiten no abrir las bolsas o no marcar"] = function(addon, mock)
+        mock.combat = false
+        local opened, closed = { count = 0 }, { count = 0 }
+        local env = setupBags(mock, opened, closed)
+        GoldPilotDB = database()
+        withGlobals(env.globals, function()
+            addon.Settings.set("openBagsOnAuction", false)
+            enableBagMarks(addon)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            assert(opened.count == 0, "no abre las bolsas con el ajuste desactivado")
+            assert(env.b10.goldPilotMark and not env.b10.goldPilotMark.hidden, "con el otro ajuste sigue marcando")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+            addon.Settings.set("bagMarks", false)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            assert(opened.count == 0)
+            assert(env.b10.goldPilotMark.hidden, "no marca con el ajuste desactivado")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+            addon.Settings.set("openBagsOnAuction", true)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            assert(opened.count == 1, "abre las bolsas con el ajuste activo")
+            assert(env.b10.goldPilotMark.hidden, "sigue sin marcar")
+            mock.flushTimers()
+            assert(env.b10.goldPilotMark.hidden)
+            addon.Settings.set("bagMarks", true)
+            mock.flushTimers()
+            assert(not env.b10.goldPilotMark.hidden, "al activar la marca con la subasta abierta vuelve a marcar")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+        end)
+    end,
+
+    ["en combate no abre bolsas, no marca, no programa pasadas ni quita marcas"] = function(addon, mock)
+        mock.combat = true
+        local opened, closed = { count = 0 }, { count = 0 }
+        local env = setupBags(mock, opened, closed)
+        GoldPilotDB = database()
+        withGlobals(env.globals, function()
+            enableBagMarks(addon)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            mock.fire("BAG_UPDATE_DELAYED")
+            addon.Events:send("GOLDPILOT_PRICES_RECORDED")
+            mock.flushTimers()
+            assert(opened.count == 0, "no abre bolsas en combate")
+            assert(env.b10.goldPilotMark == nil and env.gearGood.goldPilotMark == nil, "no marca en combate")
+            assert(#mock.timers == 0, "no programa trabajo en combate")
+            mock.combat = false
+            mock.fire("AUCTION_HOUSE_SHOW")
+            mock.flushTimers()
+            local mark = env.b10.goldPilotMark
+            assert(mark and not mark.hidden)
+            mock.combat = true
+            mock.fire("AUCTION_HOUSE_CLOSED")
+            mock.fire("BAG_UPDATE_DELAYED")
+            mock.flushTimers()
+            assert(not mark.hidden, "en combate no quita las marcas")
+            assert(#mock.timers == 0)
+            mock.combat = false
+            mock.fire("AUCTION_HOUSE_CLOSED")
+        end)
+    end,
+}

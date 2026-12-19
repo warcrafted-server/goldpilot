@@ -595,4 +595,6 @@ addon.LocaleRegister("frFR", {
     DEPOSIT_DURATION_ONE = "Courte",
     DEPOSIT_DURATION_TWO = "Moyenne",
     DEPOSIT_DURATION_THREE = "Longue",
+    SETTING_OPEN_BAGS_ON_AUCTION = "Ouvrir les sacs à l'ouverture de l'hôtel des ventes",
+    SETTING_BAG_MARKS = "Marquer d'une pièce les objets intéressants à mettre aux enchères",
 })

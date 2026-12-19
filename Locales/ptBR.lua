@@ -595,4 +595,6 @@ addon.LocaleRegister("ptBR", {
     DEPOSIT_DURATION_ONE = "Curta",
     DEPOSIT_DURATION_TWO = "Média",
     DEPOSIT_DURATION_THREE = "Longa",
+    SETTING_OPEN_BAGS_ON_AUCTION = "Abrir as bolsas ao abrir a casa de leilões",
+    SETTING_BAG_MARKS = "Marcar com uma moeda o que vale a pena leiloar",
 })

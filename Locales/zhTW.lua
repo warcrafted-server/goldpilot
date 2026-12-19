@@ -595,4 +595,6 @@ addon.LocaleRegister("zhTW", {
     DEPOSIT_DURATION_ONE = "短",
     DEPOSIT_DURATION_TWO = "中",
     DEPOSIT_DURATION_THREE = "長",
+    SETTING_OPEN_BAGS_ON_AUCTION = "開啟拍賣場時開啟背包",
+    SETTING_BAG_MARKS = "用金幣標記值得拍賣的物品",
 })

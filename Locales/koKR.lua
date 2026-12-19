@@ -595,4 +595,6 @@ addon.LocaleRegister("koKR", {
     DEPOSIT_DURATION_ONE = "짧게",
     DEPOSIT_DURATION_TWO = "중간",
     DEPOSIT_DURATION_THREE = "길게",
+    SETTING_OPEN_BAGS_ON_AUCTION = "경매장을 열 때 가방 열기",
+    SETTING_BAG_MARKS = "경매에 올리기 좋은 물건에 동전 표시",
 })

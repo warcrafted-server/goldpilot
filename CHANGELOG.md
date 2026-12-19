@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.58.0] - 2026-12-19
+
+Versión menor: las bolsas se abren con la subasta y marcan lo que conviene subastar.
+
+### Añadido
+- Al abrir la subasta se abren las bolsas si el ajuste «Abrir las bolsas al abrir la subasta» está activo (lo está por defecto). Al cerrarla no se cierran las bolsas: lo decide el jugador.
+- Cada objeto de las bolsas que conviene subastar lleva una moneda en la esquina superior derecha de su icono. La marca se actualiza al cambiar las bolsas o al registrar precios nuevos y desaparece al cerrar la subasta.
+- En Ajustes (pestaña Subasta), las casillas «Abrir las bolsas al abrir la subasta» y «Marcar con una moneda lo que conviene subastar», ambas activas por defecto.
+
 ## [0.57.0] - 2026-12-19
 
 Versión menor: tarifa real del depósito de subasta medida con el juego.

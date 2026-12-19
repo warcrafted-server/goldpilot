@@ -595,4 +595,6 @@ addon.LocaleRegister("zhCN", {
     DEPOSIT_DURATION_ONE = "短",
     DEPOSIT_DURATION_TWO = "中",
     DEPOSIT_DURATION_THREE = "长",
+    SETTING_OPEN_BAGS_ON_AUCTION = "打开拍卖行时打开背包",
+    SETTING_BAG_MARKS = "用金币标记值得拍卖的物品",
 })

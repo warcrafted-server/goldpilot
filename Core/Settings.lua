@@ -247,3 +247,12 @@ Settings.define{
     key = "auctionDuration", type = "number", default = 1, min = 1, max = 3, choices = { 1, 2, 3 },
     format = "duration", section = "auction", label = "SETTING_AUCTION_DURATION", order = 10,
 }
+
+Settings.define{
+    key = "openBagsOnAuction", type = "toggle", default = true, section = "auction",
+    label = "SETTING_OPEN_BAGS_ON_AUCTION", order = 11,
+}
+
+Settings.define{
+    key = "bagMarks", type = "toggle", default = true, section = "auction", label = "SETTING_BAG_MARKS", order = 12,
+}

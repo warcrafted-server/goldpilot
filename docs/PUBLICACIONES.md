@@ -85,6 +85,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.55.0 | bebe2b7 | Fabricar: los reactivos que sabes fabricar se valoran por el coste de sus materiales si sale más barato que comprarlos | no | no |
 | 0.56.0 | 97d22e0 | Fabricar: vista «Plan de subida» con los pasos, el resumen y los reactivos del plan para + GP Compras | no | no |
 | 0.57.0 | pendiente | Subasta: tarifa real del depósito medida con el juego y selector de duración para el aviso de Fabricar | no | no |
+| 0.58.0 | pendiente | Subasta: abre las bolsas al abrirla y marca con una moneda lo que conviene subastar | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 

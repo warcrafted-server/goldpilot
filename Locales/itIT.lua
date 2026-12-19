@@ -595,4 +595,6 @@ addon.LocaleRegister("itIT", {
     DEPOSIT_DURATION_ONE = "Corta",
     DEPOSIT_DURATION_TWO = "Media",
     DEPOSIT_DURATION_THREE = "Lunga",
+    SETTING_OPEN_BAGS_ON_AUCTION = "Apri le borse all'apertura della casa d'aste",
+    SETTING_BAG_MARKS = "Segna con una moneta gli oggetti che conviene mettere all'asta",
 })
