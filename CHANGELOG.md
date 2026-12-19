@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.56.0] - 2026-12-19
+
+Versión menor: nueva vista «Plan de subida» en «Fabricar».
+
+### Añadido
+- En «Fabricar», la vista «Plan de subida» propone qué recetas fabricar y cuántas veces para subir la profesión hasta un objetivo («+5», «+10» o «máximo») gastando lo mínimo. Usa primero la receta con mejor ganancia por punto hasta que se vuelve gris y después pasa a la siguiente; es una aproximación, porque se supone que el color de la receta no cambia dentro de cada tramo.
+- La lista muestra un paso por fila con el nombre de la receta y, a la derecha, cuántas fabricaciones y desde qué habilidad hasta cuál sube. El detalle resume la habilidad actual, la alcanzada y el objetivo, las fabricaciones totales, el coste o ganancia neta aproximada y los reactivos a comprar en subasta con sus unidades; avisa de a qué nivel llegas si no basta para el objetivo.
+- El botón «+ GP Compras» en la vista del plan añade todos los reactivos que necesita, sumando a lo que ya hubiera en la lista.
+
 ## [0.55.0] - 2026-12-19
 
 Versión menor: en «Fabricar», los reactivos que el personaje sabe fabricar se valoran por lo que cuesta fabricarlos si sale más barato que comprarlos.

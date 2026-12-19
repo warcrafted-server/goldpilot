@@ -68,6 +68,47 @@ local function batchCount(batch, item)
     return batch == 5 and 5 or 1
 end
 
+local function viewOf(saved)
+    if saved == "skill" then return "skill" end
+    if saved == "plan" then return "plan" end
+    return "gold"
+end
+
+local function nextView(view)
+    if view == "gold" then return "skill" end
+    if view == "skill" then return "plan" end
+    return "gold"
+end
+
+local function viewLabel(view)
+    local L = addon.L
+    if view == "skill" then return L.CRAFT_VIEW_SKILL end
+    if view == "plan" then return L.CRAFT_VIEW_PLAN end
+    return L.CRAFT_VIEW_GOLD
+end
+
+local function planTargetOf(saved)
+    if saved == 10 or saved == "10" then return 10 end
+    if saved == "max" then return "max" end
+    return 5
+end
+
+local function planTargetLabel(target)
+    local L = addon.L
+    if target == "max" then return L.CRAFT_TARGET_MAX end
+    if target == 10 then return L.CRAFT_TARGET_10 end
+    return L.CRAFT_TARGET_5
+end
+
+local function planTargetValue(profession, target)
+    local skill = tonumber(profession and profession.skill) or 0
+    local max = tonumber(profession and profession.max)
+    if target == "max" then return max or skill end
+    local wanted = skill + (tonumber(target) == 10 and 10 or 5)
+    if max then return math.min(wanted, max) end
+    return wanted
+end
+
 -- Colores de la profesión: naranja, amarillo y verde suben habilidad; gris no.
 local DIFFICULTY_COLORS = { [0] = { 1, 0.5, 0.25 }, [1] = { 1, 1, 0 }, [2] = { 0.25, 0.75, 0.25 } }
 
@@ -98,9 +139,27 @@ function CraftUI:professions()
 end
 
 function CraftUI:rows(profession)
+    local L = addon.L
+    if self.view == "plan" then
+        local rows = {}
+        for _, step in ipairs((self.plan and self.plan.steps) or {}) do
+            local item = step.item
+            local row = { key = item.id, text = item.name or ("#" .. tostring(item.id)),
+                right = string.format(L.CRAFT_PLAN_STEP, step.crafts, step.from, step.to),
+                rightColor = SOFT, item = item, step = step }
+            local tint = item.skillUp and DIFFICULTY_COLORS[tonumber(item.difficulty) or 1]
+            if tint then
+                row.color = tint
+                row.tag, row.tagColor = "^", tint
+                row.tagBg = { tint[1] * 0.3, tint[2] * 0.3, tint[3] * 0.3, 0.95 }
+                row.accent = { tint[1], tint[2], tint[3], 1 }
+            end
+            rows[#rows + 1] = row
+        end
+        return rows
+    end
     local list = profession.list
     if self.view == "skill" then list = addon.Crafting.skillList(list) end
-    local L = addon.L
     local rows = {}
     for _, item in ipairs(list) do
         local text = item.name or ("#" .. tostring(item.id))
@@ -135,7 +194,28 @@ end
 
 function CraftUI:detail(item)
     local L, lines = addon.L, {}
-    lines[#lines + 1] = { text = item.name or ("#" .. tostring(item.id)), size = 14, color = GOLD }
+    if self.view == "plan" and self.plan then
+        local plan = self.plan
+        local current = tonumber(self.planSkill) or (plan.steps[1] and plan.steps[1].from) or 0
+        lines[#lines + 1] = { text = string.format(L.CRAFT_PLAN_SKILL, current, plan.reached, plan.target),
+            size = 14, color = GOLD }
+        lines[#lines + 1] = { text = string.format(L.CRAFT_PLAN_CRAFTS, plan.crafts), color = SOFT, size = 11, gap = 4 }
+        local net, netColor = signed(plan.total)
+        addLine(lines, L.CRAFT_PLAN_NET, net, netColor)
+        lines[#lines + 1] = { text = L.CRAFT_PLAN_APPROX, color = MUTED, size = 11, gap = 4 }
+        if plan.blocked then
+            lines[#lines + 1] = { text = string.format(L.CRAFT_PLAN_BLOCKED, plan.reached), color = RED, size = 11, gap = 4 }
+        end
+        if plan.needs and #plan.needs > 0 then
+            section(lines, L.CRAFT_PLAN_REAGENTS)
+            for _, need in ipairs(plan.needs) do
+                lines[#lines + 1] = { text = string.format("%d × %s", need.qty, itemName(need.itemID)),
+                    color = SOFT, size = 11, gap = 4 }
+            end
+        end
+    end
+    lines[#lines + 1] = { text = item.name or ("#" .. tostring(item.id)), size = 14, color = GOLD,
+        gap = #lines > 0 and 10 or nil }
     local label = difficultyLabel(tonumber(item.difficulty))
     if item.skillUp then
         lines[#lines + 1] = { text = L.CRAFT_SKILL_UP .. (label and (" · " .. label) or ""), color = GREEN, size = 11 }
@@ -222,15 +302,17 @@ end
 function CraftUI:refresh()
     if combat() or not visible() or not self.page or addon.Main.activeTab ~= "craft" then return false end
     GoldPilotCharDB = GoldPilotCharDB or {}
-    self.view = GoldPilotCharDB.craftView == "skill" and "skill" or "gold"
+    self.view = viewOf(GoldPilotCharDB.craftView)
     self.sell = sellModeOf(GoldPilotCharDB.craftSell)
     self.batch = batchOf(GoldPilotCharDB.craftBatch)
-    self.viewButton:SetText(self.view == "skill" and addon.L.CRAFT_VIEW_SKILL or addon.L.CRAFT_VIEW_GOLD)
+    self.planTarget = planTargetOf(GoldPilotCharDB.craftPlanTarget)
+    self.viewButton:SetText(viewLabel(self.view))
     self.sellButton:SetText(self.sell == "vendor" and addon.L.CRAFT_SELL_VENDOR or addon.L.CRAFT_SELL_BEST)
-    self.batchButton:SetText(batchLabel(self.batch))
+    self.batchButton:SetText(self.view == "plan" and planTargetLabel(self.planTarget) or batchLabel(self.batch))
     local built, keys = self:professions()
     if #keys == 0 then
         self.selectedItem = nil
+        self.plan = nil
         self.professionButton:SetText(addon.L.CRAFT_NO_PROFESSION)
         self.page.emptyText:SetText(addon.L.CRAFT_EMPTY)
         self.page.emptyText:Show()
@@ -244,6 +326,12 @@ function CraftUI:refresh()
     self.professionKeys = keys
     self.professionButton:SetText(string.format(addon.L.CRAFT_PROFESSION, tostring(profession.name or key),
         tonumber(profession.skill) or 0, tonumber(profession.max) or 0))
+    self.planSkill = tonumber(profession.skill) or 0
+    self.plan = nil
+    if self.view == "plan" then
+        self.plan = addon.Crafting.plan(profession.list, self.planSkill,
+            planTargetValue(profession, self.planTarget))
+    end
     local rows = self:rows(profession)
     local selected
     for _, row in ipairs(rows) do if row.key == self.selectedID then selected = row end end
@@ -253,7 +341,8 @@ function CraftUI:refresh()
     self.widgets.list:setRows(rows)
     if #rows == 0 then
         self.selectedItem = nil
-        self.page.emptyText:SetText(self.view == "skill" and addon.L.CRAFT_NO_SKILLUPS or addon.L.CRAFT_EMPTY)
+        self.page.emptyText:SetText((self.view == "skill" or self.view == "plan")
+            and addon.L.CRAFT_NO_SKILLUPS or addon.L.CRAFT_EMPTY)
         self.page.emptyText:Show()
         self.widgets.detail:setLines({ { text = addon.L.CRAFT_PICK, color = GRAY } })
     else
@@ -265,16 +354,21 @@ end
 
 function CraftUI:addToShopping()
     if combat() then return end
-    local item = self.selectedItem
-    for _, row in ipairs(self.widgets and self.widgets.list and self.widgets.list.data or {}) do
-        if row.key == self.selectedID then item = row.item; break end
+    local needs
+    if self.view == "plan" then
+        needs = self.plan and self.plan.needs or {}
+    else
+        local item = self.selectedItem
+        for _, row in ipairs(self.widgets and self.widgets.list and self.widgets.list.data or {}) do
+            if row.key == self.selectedID then item = row.item; break end
+        end
+        if not item or item.status ~= "ok" then return end
+        local savedBatch = GoldPilotCharDB and GoldPilotCharDB.craftBatch
+        local batch = savedBatch ~= nil and batchOf(savedBatch) or (self.batch or 1)
+        needs = addon.Crafting.shoppingNeeds(item, batchCount(batch, item))
     end
-    if not item or item.status ~= "ok" then return end
     local Shopping = addon.Shopping
     if not Shopping or not Shopping.set then return end
-    local savedBatch = GoldPilotCharDB and GoldPilotCharDB.craftBatch
-    local batch = savedBatch ~= nil and batchOf(savedBatch) or (self.batch or 1)
-    local needs = addon.Crafting.shoppingNeeds(item, batchCount(batch, item))
     local added = 0
     for _, need in ipairs(needs) do
         local current = Shopping.get and Shopping.get(need.itemID)
@@ -330,7 +424,7 @@ function CraftUI:build(page)
     self.viewButton:SetScript("OnClick", function()
         if combat() then return end
         GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.craftView = GoldPilotCharDB.craftView == "skill" and "gold" or "skill"
+        GoldPilotCharDB.craftView = nextView(viewOf(GoldPilotCharDB.craftView))
         self.selectedID = nil
         self:refresh()
     end)
@@ -348,10 +442,17 @@ function CraftUI:build(page)
     self.batchButton:SetScript("OnClick", function()
         if combat() then return end
         GoldPilotCharDB = GoldPilotCharDB or {}
-        local current = batchOf(GoldPilotCharDB.craftBatch)
-        if current == 1 then GoldPilotCharDB.craftBatch = 5
-        elseif current == 5 then GoldPilotCharDB.craftBatch = "gray"
-        else GoldPilotCharDB.craftBatch = 1 end
+        if viewOf(GoldPilotCharDB.craftView) == "plan" then
+            local current = planTargetOf(GoldPilotCharDB.craftPlanTarget)
+            if current == 5 then GoldPilotCharDB.craftPlanTarget = 10
+            elseif current == 10 then GoldPilotCharDB.craftPlanTarget = "max"
+            else GoldPilotCharDB.craftPlanTarget = 5 end
+        else
+            local current = batchOf(GoldPilotCharDB.craftBatch)
+            if current == 1 then GoldPilotCharDB.craftBatch = 5
+            elseif current == 5 then GoldPilotCharDB.craftBatch = "gray"
+            else GoldPilotCharDB.craftBatch = 1 end
+        end
         self:refresh()
     end)
     self.shoppingButton = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")

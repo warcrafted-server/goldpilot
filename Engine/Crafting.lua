@@ -179,6 +179,7 @@ function Crafting.evaluate(id, recipe, ctx)
     local result = { id = id, name = recipe.n, output = recipe.o, quantity = quantityOf(recipe),
         difficulty = recipe.d, skillUp = skillUp, reagents = {}, missing = {} }
     if skillUp then result.chance = Crafting.CHANCE[tonumber(recipe.d)] or 0.75 end
+    if t then result.trivial = t end
     if t and skill then result.pointsLeft = math.max(0, t - skill) end
     local cost, costOwned, oldest = 0, 0, nil
     local visiting = {}
@@ -234,17 +235,20 @@ function Crafting.evaluate(id, recipe, ctx)
 end
 
 -- Reactivos de subasta que faltan para fabricar `crafts` veces: { itemID, qty, max } con el
--- precio máximo por unidad ya con margen. Los que ya se tienen de sobra no entran.
-function Crafting.shoppingNeeds(item, crafts)
+-- precio máximo por unidad ya con margen. Los que ya se tienen de sobra no entran. Con
+-- `keepOwned` devuelve las unidades brutas y guarda en `owned` lo que se tiene de cada itemID.
+function Crafting.shoppingNeeds(item, crafts, keepOwned)
     local result, byItem = {}, {}
-    local function add(itemID, qty, unit)
+    local function add(itemID, qty, unit, owned)
         local entry = byItem[itemID]
         local max = math.ceil(unit * Crafting.SHOP_MARGIN)
         if entry then
             entry.qty = entry.qty + qty
             if max > entry.max then entry.max = max end
+            if owned and owned > (entry.owned or 0) then entry.owned = owned end
         else
             entry = { itemID = itemID, qty = qty, max = max }
+            if owned and owned > 0 then entry.owned = owned end
             byItem[itemID] = entry
             result[#result + 1] = entry
         end
@@ -252,10 +256,13 @@ function Crafting.shoppingNeeds(item, crafts)
     local function collect(reagents, times)
         for _, reagent in ipairs(reagents or {}) do
             local owned = tonumber(reagent.owned) or tonumber(reagent.have) or 0
-            local qty = (tonumber(reagent.quantity) or 0) * times - owned
+            local qty = (tonumber(reagent.quantity) or 0) * times
+            if not keepOwned then qty = qty - owned end
             if reagent.source == "ah" then
                 local unit = tonumber(reagent.unit)
-                if qty > 0 and reagent.itemID and unit then add(reagent.itemID, qty, unit) end
+                if qty > 0 and reagent.itemID and unit then
+                    add(reagent.itemID, qty, unit, keepOwned and owned or nil)
+                end
             elseif reagent.source == "craft" and reagent.sub and qty > 0 then
                 local subQuantity = tonumber(reagent.sub.quantity) or 1
                 if subQuantity <= 0 then subQuantity = 1 end
@@ -307,6 +314,73 @@ function Crafting.skillList(list)
         return a.id < b.id
     end)
     return result
+end
+
+-- Plan de subida: qué recetas fabricar y cuántas veces para llegar de `skill` a `target`
+-- gastando lo menos posible. Cada receta se usa hasta que se vuelve gris y se pasa a la
+-- siguiente por mejor perPoint. Aproximación: dentro de cada tramo se supone que el color
+-- (y por tanto la probabilidad de subir) no cambia.
+function Crafting.plan(list, skill, target)
+    skill = tonumber(skill) or 0
+    target = tonumber(target) or skill
+    local candidates = {}
+    for _, item in ipairs(list or {}) do
+        local trivial = tonumber(item and item.trivial)
+        if item and item.status == "ok" and item.skillUp and trivial and trivial > skill then
+            candidates[#candidates + 1] = item
+        end
+    end
+    local s = skill
+    local steps, needs, needsByItem, used = {}, {}, {}, {}
+    local total, crafts = 0, 0
+    while s < target do
+        local chosen
+        for _, item in ipairs(candidates) do
+            if not used[item] and tonumber(item.trivial) > s then
+                if not chosen then
+                    chosen = item
+                else
+                    local perPoint, bestPerPoint = tonumber(item.perPoint) or 0, tonumber(chosen.perPoint) or 0
+                    if perPoint > bestPerPoint or (perPoint == bestPerPoint and item.id < chosen.id) then
+                        chosen = item
+                    end
+                end
+            end
+        end
+        if not chosen then break end
+        local trivial = tonumber(chosen.trivial)
+        local points = math.min(target, trivial) - s
+        local chance = tonumber(chosen.chance) or 0.75
+        if chance <= 0 then chance = 0.75 end
+        local count = math.ceil(points / chance)
+        local profit = (tonumber(chosen.profit) or 0) * count
+        steps[#steps + 1] = { item = chosen, from = s, to = s + points, crafts = count, profit = profit }
+        total = total + profit
+        crafts = crafts + count
+        for _, need in ipairs(Crafting.shoppingNeeds(chosen, count, true)) do
+            local entry = needsByItem[need.itemID]
+            local owned = need.owned or 0
+            if entry then
+                entry.qty = entry.qty + need.qty
+                if need.max > entry.max then entry.max = need.max end
+                if owned > (entry.owned or 0) then entry.owned = owned end
+            else
+                entry = { itemID = need.itemID, qty = need.qty, max = need.max }
+                if owned > 0 then entry.owned = owned end
+                needsByItem[need.itemID] = entry
+                needs[#needs + 1] = entry
+            end
+        end
+        s = s + points
+        used[chosen] = true
+    end
+    local missing = {}
+    for _, entry in ipairs(needs) do
+        local qty = entry.qty - (entry.owned or 0)
+        if qty > 0 then missing[#missing + 1] = { itemID = entry.itemID, qty = qty, max = entry.max } end
+    end
+    return { steps = steps, reached = s, target = target, blocked = s < target, total = total,
+        crafts = crafts, needs = missing }
 end
 
 -- Equipo: la subasta lo guarda por variante («id:bonus»), no por el id a secas. Para un producto de
