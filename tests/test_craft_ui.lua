@@ -13,6 +13,16 @@ local function priced(value)
     return { last = { t = 199000, min = value, p50 = value, qty = 20 } }
 end
 
+local function boxedLine(panel, needle, red)
+    for index, label in ipairs(panel.labels or {}) do
+        if not label.hidden and label.value and tostring(label.value):find(needle, 1, true) then
+            local box = panel.boxes and panel.boxes[index]
+            if box and box.visible and box.color and box.color[1] == red then return true end
+        end
+    end
+    return false
+end
+
 local function setup(addon, mock)
     UnitName = function() return "Ana" end
     local house = addon.AuctionHouse.houseKey()
@@ -318,7 +328,7 @@ return {
         assert(button and button:GetText() == L.CRAFT_REFRESH_PRICES)
         assert(button.width == 164 and button.height == 24)
         assert(button.point[1] == "TOPLEFT" and button.point[3] == "TOPLEFT"
-            and button.point[4] == 582 and button.point[5] == -78)
+            and button.point[4] == 582 and button.point[5] == -130)
         assert(button.enabled == false, "con la subasta cerrada el boton esta desactivado")
         local originalIsOpen, originalEnqueue = addon.AuctionHouse.isOpen, addon.AuctionHouse.enqueue
         local open = true
@@ -381,5 +391,250 @@ return {
         addon.Market.get = originalGet
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
         if not ok then error(err) end
+    end,
+
+    ["fabricar: KPIs, iconos de producto y buscador en tiempo real"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        local originalCatalog, originalGetIcon = addon.RecipesCatalog, C_Item.GetItemIconByID
+        setup(addon, mock)
+        addon.RecipesCatalog = { vendorReagents = {}, trainers = {}, recipes = {} }
+        C_Item.GetItemIconByID = function(itemID) return "icon:" .. tostring(itemID) end
+        mock.items[501] = { name = "Anillo oxidado", class = 4, subclass = 1, sell = 0 }
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui, L = addon.CraftUI, addon.L
+        local metrics = ui.widgets.metrics
+        assert(metrics.point[1] == "TOPLEFT" and metrics.point[4] == 16 and metrics.point[5] == -44)
+        assert(metrics.contentWidth == 728 and #metrics.items == 4)
+        assert(metrics.items[1].value.value == "1" and metrics.items[1].label.value == L.CRAFT_KPI_PROFITABLE)
+        assert(metrics.items[2].value.value == addon.Theme.money(300) and metrics.items[2].label.value == L.CRAFT_KPI_BEST)
+        assert(metrics.items[3].value.value == "1" and metrics.items[3].label.value == L.CRAFT_KPI_SKILLUPS)
+        assert(metrics.items[4].value.value == "0" and metrics.items[4].label.value == L.CRAFT_KPI_MISSING)
+        assert(metrics.items[4].value.color[1] == 0.48 and metrics.items[4].value.color[3] == 1,
+            "el KPI de recetas por conseguir va en azul cielo")
+        local rows = ui.widgets.list.data
+        assert(#rows == 3 and rows[1].icon == "icon:500" and rows[2].icon == "icon:501"
+            and rows[3].icon == "icon:502", "cada fila lleva el icono de su producto")
+        ui.searchBox:SetText("capa")
+        ui.searchBox.scripts.OnTextChanged(ui.searchBox)
+        assert(#ui.widgets.list.data == 1 and ui.widgets.list.data[1].key == 10,
+            "el buscador filtra por nombre de receta")
+        ui.searchBox:SetText("anillo")
+        ui.searchBox.scripts.OnTextChanged(ui.searchBox)
+        assert(#ui.widgets.list.data == 1 and ui.widgets.list.data[1].key == 11,
+            "el buscador también filtra por nombre del objeto")
+        ui.searchBox:SetText("no existe")
+        ui.searchBox.scripts.OnTextChanged(ui.searchBox)
+        assert(#ui.widgets.list.data == 0 and ui.page.emptyText:GetText() == L.CRAFT_NO_RESULTS)
+        mock.combat = true
+        ui.searchBox:SetText("capa")
+        ui.searchBox.scripts.OnTextChanged(ui.searchBox)
+        assert(ui.search == "no existe" and ui.page.emptyText:GetText() == L.CRAFT_NO_RESULTS,
+            "en combate no cambia el filtro")
+        mock.combat = false
+        ui.searchBox:SetText("")
+        ui.searchBox.scripts.OnTextChanged(ui.searchBox)
+        assert(#ui.widgets.list.data == 3)
+        C_Item.GetItemIconByID = originalGetIcon
+        addon.RecipesCatalog = originalCatalog
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
+
+    ["fabricar: Por conseguir muestra badges, detalle dorado, break-even y añade el plano AH"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        local originalCatalog, originalShopping = addon.RecipesCatalog, addon.Shopping
+        setup(addon, mock)
+        local house = addon.AuctionHouse.houseKey()
+        mock.items[502] = { name = "Espada de prueba", class = 4, subclass = 1, sell = 0 }
+        mock.items[503] = { name = "Reliquia rara", class = 4, subclass = 1, sell = 0 }
+        GoldPilotDB.prices[house][501] = priced(3000)
+        GoldPilotDB.prices[house][502] = priced(2500)
+        GoldPilotDB.prices[house][503] = priced(2000)
+        GoldPilotDB.prices[house][901] = priced(180)
+        addon.RecipesCatalog = {
+            vendorReagents = { [10] = { p = 20, u = true } },
+            trainers = { ["165"] = {
+                { n = "Instructora Z", z = "Zona Z", f = "N", m = 222, x = 55, y = 45, max = 225 },
+            } },
+            recipes = { ["165"] = {
+                [101] = { o = 500, q = 1, req = 148, y = 160, g = 180, gr = 200, src = "V", plan = 900,
+                    v = { { n = "Vendedor X", z = "Zona X", f = "N", m = 111, x = 40, y = 50, p = 300 } },
+                    r = { { q = 2, ids = { 10 } } } },
+                [102] = { o = 501, q = 1, req = 150, y = 160, g = 180, gr = 200, src = "T",
+                    r = { { q = 1, ids = { 10 } } } },
+                [103] = { o = 502, q = 1, req = 148, y = 160, g = 180, gr = 200, src = "A", plan = 901,
+                    r = { { q = 1, ids = { 10 } } } },
+                [104] = { o = 503, q = 1, req = 150, y = 160, g = 180, gr = 200, src = "D",
+                    r = { { q = 1, ids = { 10 } } } },
+            } },
+        }
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui, L = addon.CraftUI, addon.L
+        ui.missingButton.scripts.OnClick(ui.missingButton)
+        assert(ui.missingMode == true)
+        local rows = ui.widgets.list.data
+        assert(#rows == 4, "lista las cuatro recetas por conseguir")
+        local byKey = {}
+        for _, row in ipairs(rows) do byKey[row.key] = row end
+        assert(byKey[101].tag == L.CRAFT_TAG_VENDOR and byKey[102].tag == L.CRAFT_TAG_TRAINER
+            and byKey[103].tag == L.CRAFT_TAG_AH and byKey[104].tag == L.CRAFT_TAG_DROP,
+            "badges diferenciados por forma de conseguirla")
+        assert(byKey[101].tagColor ~= byKey[102].tagColor and byKey[102].tagBg ~= byKey[103].tagBg)
+        assert(byKey[102].color ~= nil and byKey[102].color[1] == 0.55, "atenuada si aún no se puede aprender")
+        assert(ui.widgets.metrics.items[4].value.value == "4", "KPI cuenta las recetas recomendadas")
+        ui.widgets.list.onSelect({ key = 101 })
+        local text = detailText(ui.widgets.detail)
+        assert(text:find("Vendedor X", 1, true) and text:find("Zona X", 1, true)
+            and text:find("(40, 50)", 1, true) and text:find(addon.Theme.money(300), 1, true),
+            "detalle del vendedor con zona, coordenadas y precio")
+        assert(text:find(string.format(L.CRAFT_BREAKEVEN, 1), 1, true), "línea de amortización")
+        assert(boxedLine(ui.widgets.detail, "Vendedor X", 0.26), "caja destacada dorada para cómo conseguirla")
+        assert(boxedLine(ui.widgets.detail, L.CRAFT_PROFIT, 0.10), "la ganancia positiva va en caja verde")
+        assert(ui.waypointButton.hidden == false and ui.shoppingButton:GetText() == L.CRAFT_ADD_SHOPPING)
+        ui.widgets.list.onSelect({ key = 102 })
+        text = detailText(ui.widgets.detail)
+        assert(text:find("Instructora Z", 1, true) and text:find("Zona Z", 1, true)
+            and text:find("(55, 45)", 1, true) and text:find("150", 1, true),
+            "detalle del instructor con habilidad requerida")
+        assert(ui.shoppingButton:GetText() == L.CRAFT_ADD_SHOPPING)
+        ui.widgets.list.onSelect({ key = 103 })
+        text = detailText(ui.widgets.detail)
+        assert(text:find("#901", 1, true) and text:find(addon.Theme.money(180), 1, true),
+            "detalle del plano en subasta con su coste")
+        assert(ui.shoppingButton:GetText() == L.CRAFT_ADD_PLAN, "el botón cambia a añadir plano")
+        local store = { [901] = { max = 100, qty = 2, bought = 1 } }
+        local calls = {}
+        addon.Shopping = {
+            get = function(id)
+                local entry = store[id]
+                return entry and { max = entry.max, qty = entry.qty, bought = entry.bought } or nil
+            end,
+            set = function(id, max, qty)
+                calls[#calls + 1] = { id, max, qty }
+                local old = store[id]
+                store[id] = { max = max, qty = qty, bought = old and old.bought or 0 }
+                return true
+            end,
+        }
+        ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
+        assert(#calls == 1 and calls[1][1] == 901 and calls[1][2] == 216 and calls[1][3] == 3,
+            "suma el plano al máximo con margen y cantidad uno sin pisar lo existente")
+        assert(store[901].bought == 1)
+        assert(mock.output[#mock.output]:find(L.CRAFT_PLAN_ADDED, 1, true))
+        ui.widgets.list.onSelect({ key = 104 })
+        text = detailText(ui.widgets.detail)
+        assert(text:find(L.CRAFT_ACQUIRE_DROP, 1, true) and ui.waypointButton.hidden == true,
+            "receta de botín sin waypoint y con texto de botín/misión")
+        assert(ui.shoppingButton:GetText() == L.CRAFT_ADD_SHOPPING, "restaura el texto fuera del plano AH")
+        addon.Shopping = originalShopping
+        addon.RecipesCatalog = originalCatalog
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
+
+    ["fabricar: Marcar en TomTom vendedor e instructor, con y sin TomTom"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        local originalCatalog = addon.RecipesCatalog
+        local originalTomTom = TomTom
+        setup(addon, mock)
+        addon.RecipesCatalog = {
+            vendorReagents = { [10] = { p = 20, u = true } },
+            trainers = { ["165"] = {
+                { n = "Instructora Z", z = "Zona Z", f = "N", m = 222, x = 55, y = 45, max = 225 },
+            } },
+            recipes = { ["165"] = {
+                [101] = { o = 500, q = 1, req = 148, y = 160, g = 180, gr = 200, src = "V",
+                    v = { { n = "Vendedor X", z = "Zona X", f = "N", m = 111, x = 40, y = 50, p = 300 } },
+                    r = { { q = 2, ids = { 10 } } } },
+                [102] = { o = 500, q = 1, req = 150, y = 160, g = 180, gr = 200, src = "T",
+                    r = { { q = 1, ids = { 10 } } } },
+            } },
+        }
+        local ok, err = pcall(function()
+            addon.Main:show()
+            addon.Main.tabsBar:select("craft")
+            local ui, L = addon.CraftUI, addon.L
+            ui.missingButton.scripts.OnClick(ui.missingButton)
+            local calls = {}
+            TomTom = { AddWaypoint = function(self, mapID, x, y, options)
+                calls[#calls + 1] = { mapID, x, y, options.title }
+            end }
+            ui.widgets.list.onSelect({ key = 101 })
+            assert(ui.waypointButton.hidden == false and ui.waypointButton:GetText() == L.CRAFT_WAYPOINT)
+            ui.waypointButton.scripts.OnClick(ui.waypointButton)
+            assert(#calls == 1 and calls[1][1] == 111 and calls[1][2] == 0.4 and calls[1][3] == 0.5
+                and calls[1][4] == "Vendedor X")
+            assert(mock.output[#mock.output]:find(string.format(L.CRAFT_WAYPOINT_SET, "Vendedor X"), 1, true))
+            ui.widgets.list.onSelect({ key = 102 })
+            ui.waypointButton.scripts.OnClick(ui.waypointButton)
+            assert(#calls == 2 and calls[2][1] == 222 and calls[2][2] == 0.55 and calls[2][3] == 0.45
+                and calls[2][4] == "Instructora Z")
+            TomTom = nil
+            ui.waypointButton.scripts.OnClick(ui.waypointButton)
+            assert(mock.output[#mock.output]:find(string.format(L.CRAFT_WAYPOINT_INFO, "Zona Z", "55", "45",
+                "Instructora Z"), 1, true), "sin TomTom imprime zona, coordenadas y NPC")
+            TomTom = { AddWaypoint = function() calls[#calls + 1] = "combat" end }
+            mock.combat = true
+            ui.waypointButton.scripts.OnClick(ui.waypointButton)
+            assert(#calls == 2, "en combate no llama a TomTom")
+            mock.combat = false
+        end)
+        TomTom = originalTomTom
+        addon.RecipesCatalog = originalCatalog
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+        if not ok then error(err) end
+    end,
+
+    ["fabricar: plan óptimo permite incluir recetas por conseguir"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        local originalCatalog = addon.RecipesCatalog
+        setup(addon, mock)
+        local house = addon.AuctionHouse.houseKey()
+        mock.items[503] = { name = "Producto nuevo", class = 4, subclass = 1, sell = 0 }
+        GoldPilotDB.prices[house][503] = priced(30)
+        addon.RecipesCatalog = {
+            vendorReagents = { [10] = { p = 20, u = true } },
+            trainers = { ["165"] = {
+                { n = "Instructora Z", z = "Zona Z", f = "N", m = 222, x = 55, y = 45, max = 225 },
+            } },
+            recipes = { ["165"] = {
+                [201] = { o = 503, q = 1, req = 150, y = 170, g = 200, gr = 230, src = "T",
+                    r = { { q = 1, ids = { 10 } } } },
+            } },
+        }
+        GoldPilotCharDB.craftView = "plan"
+        GoldPilotCharDB.craftPlanTarget = "max"
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui, L = addon.CraftUI, addon.L
+        assert(ui.includeUnlearnedButton.hidden == false and ui.waypointButton.hidden == true)
+        local rows = ui.widgets.list.data
+        assert(#rows == 1 and rows[1].key == 10 and rows[1].right == string.format(L.CRAFT_PLAN_STEP, 70, 148, 200),
+            "sin recetas por conseguir el plan se queda en 200")
+        assert(ui.plan.blocked == true and #ui.plan.usedUnlearned == 0)
+        assert(not detailText(ui.widgets.detail):find(L.CRAFT_PLAN_UNLEARNED, 1, true))
+        ui.includeUnlearnedButton.scripts.OnClick(ui.includeUnlearnedButton)
+        assert(ui.includeUnlearned == true and ui.plan.blocked == false and ui.plan.reached == 225)
+        assert(#ui.plan.usedUnlearned == 1 and ui.plan.usedUnlearned[1].id == 201)
+        rows = ui.widgets.list.data
+        assert(#rows == 2 and rows[1].key == 10 and rows[2].key == 201
+            and rows[1].step.from == 148 and rows[1].step.to == 200
+            and rows[2].step.from == 200 and rows[2].step.to == 225,
+            "con recetas por conseguir completa el plan hasta el máximo")
+        assert(ui.widgets.metrics.items[3].value.value == addon.Theme.money(ui.plan.total),
+            "KPI del plan muestra el neto: " .. tostring(ui.widgets.metrics.items[3].value.value) .. " vs "
+            .. tostring(addon.Theme.money(ui.plan.total)) .. " total=" .. tostring(ui.plan.total))
+        local text = detailText(ui.widgets.detail)
+        assert(text:find(L.CRAFT_PLAN_UNLEARNED, 1, true) and text:find("Producto nuevo", 1, true),
+            "el detalle enumera las recetas por conseguir del plan óptimo")
+        ui.includeUnlearnedButton.scripts.OnClick(ui.includeUnlearnedButton)
+        assert(ui.includeUnlearned == false and ui.plan.blocked == true and #ui.widgets.list.data == 1)
+        ui.missingButton.scripts.OnClick(ui.missingButton)
+        assert(ui.missingMode == true and ui.includeUnlearnedButton.hidden == true)
+        ui.viewButton.scripts.OnClick(ui.viewButton)
+        assert(ui.missingMode == false and GoldPilotCharDB.craftView == "gold"
+            and ui.viewButton:GetText() == L.CRAFT_VIEW_GOLD, "el selector de vista sale de Por conseguir y cicla")
+        addon.RecipesCatalog = originalCatalog
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
 }
