@@ -374,6 +374,7 @@ addon.LocaleRegister("frFR", {
     MERCHANT_PRICES_NONE = "GoldPilot could not read prices at this vendor. Type /gpilot diag merchant and then /reload.",
     DIAG_MERCHANT_SAVED = "Vendor diagnostics saved in GoldPilotDB.diag.vendedor (%d rows, %d known prices). Type /reload to write it to disk.",
     DIAG_CRAFT_SAVED = "Craft breakdown saved in GoldPilotDB.diag.fabricar (%d recipes). Type /reload to write it to disk.",
+    DIAG_BAGS_SAVED = "Diagnostic des pièces des sacs enregistré dans GoldPilotDB.diag.bolsas (%d cadres visibles, %d boutons visités, %d clés à mettre aux enchères, %d pièces affichées). Tapez /reload pour l'écrire sur le disque.",
     CRAFT_AGE = "Oldest data used: %s",
     CRAFT_AGE_MIN = "%d min ago",
     CRAFT_AGE_HOUR = "%d h ago",

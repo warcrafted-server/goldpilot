@@ -374,6 +374,7 @@ addon.LocaleRegister("zhCN", {
     MERCHANT_PRICES_NONE = "GoldPilot could not read prices at this vendor. Type /gpilot diag merchant and then /reload.",
     DIAG_MERCHANT_SAVED = "Vendor diagnostics saved in GoldPilotDB.diag.vendedor (%d rows, %d known prices). Type /reload to write it to disk.",
     DIAG_CRAFT_SAVED = "Craft breakdown saved in GoldPilotDB.diag.fabricar (%d recipes). Type /reload to write it to disk.",
+    DIAG_BAGS_SAVED = "背包硬币诊断已保存到 GoldPilotDB.diag.bolsas（可见框体 %d 个，访问按钮 %d 个，值得拍卖的键 %d 个，已显示硬币 %d 个）。输入 /reload 将其写入磁盘。",
     CRAFT_AGE = "Oldest data used: %s",
     CRAFT_AGE_MIN = "%d min ago",
     CRAFT_AGE_HOUR = "%d h ago",

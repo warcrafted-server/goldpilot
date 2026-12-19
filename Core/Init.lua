@@ -137,6 +137,8 @@ local function command(input)
             addon.Diag:merchant()
         elseif action == "fabricar" or action == "craft" then
             addon.Diag:craft()
+        elseif action == "bolsas" or action == "bags" then
+            addon.Diag:bags()
         else
             addon.Diag:run()
         end

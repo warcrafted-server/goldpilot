@@ -545,6 +545,20 @@ function addon.Diag:craft()
     saveSection("fabricar", report, string.format(addon.L.DIAG_CRAFT_SAVED, count))
 end
 
+-- Monedas de las bolsas: mismos pasos que BagMarks.mark() con volcado de marcos, botones y marcas.
+function addon.Diag:bags()
+    if inCombat() or not addon.BagMarks or type(addon.BagMarks.debug) ~= "function" then return end
+    local report = addon.BagMarks.debug()
+    local framesShown, visited, shown = 0, 0, 0
+    for _, frame in ipairs(report.marcos or {}) do
+        if frame.existe and frame.seMuestra == true then framesShown = framesShown + 1 end
+        visited = visited + (tonumber(frame.botonesVisitados) or 0)
+        shown = shown + (tonumber(frame.monedasMostradas) or 0)
+    end
+    saveSection("bolsas", report, string.format(addon.L.DIAG_BAGS_SAVED,
+        framesShown, visited, tonumber(report.worth) or 0, shown))
+end
+
 local function depositRatesReport()
     local rates = {}
     if type(GoldPilotDB) == "table" and type(GoldPilotDB.depositRates) == "table" then

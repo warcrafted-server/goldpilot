@@ -373,6 +373,7 @@ addon.LocaleRegister("esES", {
     MERCHANT_PRICES_NONE = "GoldPilot no ha podido leer precios en este vendedor. Escribe /gpilot diag vendedor y luego /reload.",
     DIAG_MERCHANT_SAVED = "Diagnóstico del vendedor guardado en GoldPilotDB.diag.vendedor (%d filas, %d precios conocidos). Escribe /reload para que se escriba en el disco.",
     DIAG_CRAFT_SAVED = "Desglose de Fabricar guardado en GoldPilotDB.diag.fabricar (%d recetas). Escribe /reload para que se escriba en el disco.",
+    DIAG_BAGS_SAVED = "Diagnóstico de las monedas de las bolsas guardado en GoldPilotDB.diag.bolsas (%d marcos visibles, %d botones visitados, %d claves que conviene subastar, %d monedas mostradas). Escribe /reload para que se escriba en el disco.",
     CRAFT_AGE = "Datos más antiguos usados: %s",
     CRAFT_AGE_MIN = "hace %d min",
     CRAFT_AGE_HOUR = "hace %d h",

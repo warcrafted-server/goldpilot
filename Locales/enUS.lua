@@ -373,6 +373,7 @@ addon.LocaleRegister("enUS", {
     MERCHANT_PRICES_NONE = "GoldPilot could not read prices at this vendor. Type /gpilot diag merchant and then /reload.",
     DIAG_MERCHANT_SAVED = "Vendor diagnostics saved in GoldPilotDB.diag.vendedor (%d rows, %d known prices). Type /reload to write it to disk.",
     DIAG_CRAFT_SAVED = "Craft breakdown saved in GoldPilotDB.diag.fabricar (%d recipes). Type /reload to write it to disk.",
+    DIAG_BAGS_SAVED = "Bag mark diagnostics saved in GoldPilotDB.diag.bolsas (%d visible frames, %d buttons visited, %d keys worth auctioning, %d coins shown). Type /reload to write it to disk.",
     CRAFT_AGE = "Oldest data used: %s",
     CRAFT_AGE_MIN = "%d min ago",
     CRAFT_AGE_HOUR = "%d h ago",

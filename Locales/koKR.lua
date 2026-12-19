@@ -374,6 +374,7 @@ addon.LocaleRegister("koKR", {
     MERCHANT_PRICES_NONE = "GoldPilot could not read prices at this vendor. Type /gpilot diag merchant and then /reload.",
     DIAG_MERCHANT_SAVED = "Vendor diagnostics saved in GoldPilotDB.diag.vendedor (%d rows, %d known prices). Type /reload to write it to disk.",
     DIAG_CRAFT_SAVED = "Craft breakdown saved in GoldPilotDB.diag.fabricar (%d recipes). Type /reload to write it to disk.",
+    DIAG_BAGS_SAVED = "가방 동전 진단이 GoldPilotDB.diag.bolsas에 저장되었습니다 (보이는 프레임 %d개, 방문한 버튼 %d개, 경매할 키 %d개, 표시된 동전 %d개). 디스크에 쓰려면 /reload를 입력하세요.",
     CRAFT_AGE = "Oldest data used: %s",
     CRAFT_AGE_MIN = "%d min ago",
     CRAFT_AGE_HOUR = "%d h ago",

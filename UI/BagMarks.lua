@@ -95,21 +95,39 @@ local function frameShown(frame)
     return not (ok and value == false)
 end
 
-local function visitButtons(frame, visit)
+local function visitButtons(frame, visit, details)
     local enumerate = frame.EnumerateValidItems
     if type(enumerate) == "function" then
         local ok, first, state, control = pcall(enumerate, frame)
+        if details then
+            if ok then details.enumerateTipo = type(first)
+            else details.errorLlamada = tostring(first) end
+        end
         if ok and type(first) == "function" then
-            local looped = pcall(function()
+            local firstPair = false
+            local looped, loopError = pcall(function()
                 for value, second, third in first, state, control do
-                    if type(value) == "table" then visit(value, second, third)
-                    elseif type(second) == "table" then visit(second) end
+                    if details and not firstPair then
+                        firstPair = true
+                        details.enumeratePar = { type(value), type(second) }
+                    end
+                    if type(value) == "table" then
+                        if details then details.botonesEnumerate = (details.botonesEnumerate or 0) + 1 end
+                        visit(value, second, third)
+                    elseif type(second) == "table" then
+                        if details then details.botonesEnumerate = (details.botonesEnumerate or 0) + 1 end
+                        visit(second)
+                    end
                 end
             end)
+            if details and not looped then details.errorIteracion = tostring(loopError) end
             if looped then return end
         elseif ok and type(first) == "table" then
             for _, button in ipairs(first) do
-                if type(button) == "table" then visit(button) end
+                if type(button) == "table" then
+                    if details then details.botonesEnumerate = (details.botonesEnumerate or 0) + 1 end
+                    visit(button)
+                end
             end
             return
         end
@@ -119,8 +137,16 @@ local function visitButtons(frame, visit)
     local maxSlots = tonumber(_G.MAX_CONTAINER_ITEMS) or 40
     for slot = 1, maxSlots do
         local button = _G[name .. "Item" .. slot]
-        if type(button) == "table" then visit(button) end
+        if type(button) == "table" then
+            if details then details.botonesNombre = (details.botonesNombre or 0) + 1 end
+            visit(button)
+        end
     end
+end
+
+local function itemKey(info, itemID)
+    local key = info.hyperlink and addon.ItemKey.fromLink(info.hyperlink, addon.ItemKey.isGear(itemID)) or nil
+    return key or itemID
 end
 
 local function updateButton(button, fallbackBag, fallbackSlot, worth)
@@ -137,8 +163,7 @@ local function updateButton(button, fallbackBag, fallbackSlot, worth)
     local ok, info = addon.Compat.call("C_Container.GetContainerItemInfo", bag, slot)
     local itemID = ok and type(info) == "table" and tonumber(info.itemID) or nil
     if not itemID then hideMark(button); return end
-    local key = info.hyperlink and addon.ItemKey.fromLink(info.hyperlink, addon.ItemKey.isGear(itemID)) or nil
-    key = key or itemID
+    local key = itemKey(info, itemID)
     if worth[key] then showMark(button) else hideMark(button) end
 end
 
@@ -154,6 +179,178 @@ function BagMarks.mark()
         end
     end
     return true
+end
+
+-- Diagnóstico de la pasada de las monedas: mismos pasos que mark(), con volcado de lo que ve.
+function BagMarks.debug()
+    local report = { marcos = {}, worthEjemplos = {} }
+    local function failure(target, key, message)
+        target.errores = target.errores or {}
+        target.errores[key] = message
+    end
+    local function readMethod(object, name)
+        if type(object) ~= "table" or type(object[name]) ~= "function" then return nil, nil end
+        local ok, value = pcall(object[name], object)
+        if ok then return value, nil end
+        return nil, tostring(value)
+    end
+    local function recordField(entry, key, fn)
+        local ok, value = pcall(fn)
+        if ok then entry[key] = value else failure(entry, key, tostring(value)) end
+    end
+
+    report.auctionOpen = auctionOpen == true
+    local okCombat, fighting = pcall(inCombat)
+    if okCombat then report.inCombat = fighting == true else
+        report.inCombat = false
+        report.errores = { inCombat = tostring(fighting) }
+    end
+    local function setting(key, field)
+        local ok, value = pcall(function() return addon.Settings.get(key) end)
+        if ok then report[field] = value else failure(report, field, tostring(value)) end
+    end
+    setting("openBagsOnAuction", "openBagsOnAuction")
+    setting("bagMarks", "bagMarks")
+
+    local worth = {}
+    local okInventory, inventoryError = pcall(function()
+        local db = GoldPilotDB or {}
+        local built = addon.Inventory.build(db, addon.AuctionHouse.houseKey(), currentCharacter(), now())
+        local rows = type(built) == "table" and type(built.rows) == "table" and built.rows or {}
+        local rowCount = 0
+        for _ in pairs(rows) do rowCount = rowCount + 1 end
+        report.filas = rowCount
+        local worthOK, worthValue = pcall(BagMarks.worth, rows)
+        if worthOK then worth = worthValue or {} else failure(report, "worth", tostring(worthValue)) end
+        local keyCount, examples = 0, 0
+        for key in pairs(worth) do keyCount = keyCount + 1 end
+        report.worth = keyCount
+        for _, row in ipairs(rows) do
+            if type(row) == "table" and row.action == "auction" and examples < 15 then
+                examples = examples + 1
+                local example = {}
+                example.clave = row.key
+                example.itemID = row.itemID
+                example.action = row.action
+                example.qtyAuction = row.qtyAuction
+                report.worthEjemplos[examples] = example
+            end
+        end
+    end)
+    if not okInventory then failure(report, "inventario", tostring(inventoryError)) end
+
+    local candidates = {}
+    local okCandidates, candidateError = pcall(function()
+        local count = tonumber(_G.NUM_CONTAINER_FRAMES) or 5
+        for index = 1, count do
+            local name = "ContainerFrame" .. index
+            candidates[#candidates + 1] = { nombre = name, frame = _G[name] }
+        end
+        candidates[#candidates + 1] = { nombre = "ContainerFrameCombinedBags", frame = _G.ContainerFrameCombinedBags }
+    end)
+    if not okCandidates then failure(report, "marcos", tostring(candidateError)) end
+
+    local canMark = not report.inCombat and report.bagMarks ~= false
+    local function inspectButton(button, fallbackBag, fallbackSlot, apply)
+        local entry = {}
+        local okName, name = pcall(function()
+            local value = button.name
+            if type(value) ~= "string" then value = call(button, "GetName") end
+            return value
+        end)
+        if okName then entry.nombre = name else failure(entry, "nombre", tostring(name)) end
+
+        local bag, bagError = readMethod(button, "GetBagID")
+        entry.bag = bag
+        if bagError then failure(entry, "bag", bagError) end
+        entry.bagReserva = fallbackBag
+        local bagValue = bag
+        if bagValue == nil then bagValue = fallbackBag end
+        recordField(entry, "bagEfectivo", function() return tonumber(bagValue) end)
+
+        local slot, slotError = readMethod(button, "GetID")
+        entry.slot = slot
+        if slotError then failure(entry, "slot", slotError) end
+        entry.slotReserva = fallbackSlot
+        local slotValue = slot
+        if slotValue == nil then slotValue = fallbackSlot end
+        recordField(entry, "slotEfectivo", function() return tonumber(slotValue) end)
+
+        local info
+        if entry.bagEfectivo and entry.slotEfectivo then
+            local okCall, callOK, value = pcall(addon.Compat.call, "C_Container.GetContainerItemInfo",
+                entry.bagEfectivo, entry.slotEfectivo)
+            if not okCall then failure(entry, "info", tostring(callOK))
+            elseif not callOK then failure(entry, "info", tostring(value))
+            else info = value end
+        end
+        recordField(entry, "itemID", function()
+            return type(info) == "table" and tonumber(info.itemID) or nil
+        end)
+        recordField(entry, "hyperlink", function()
+            return type(info) == "table" and info.hyperlink or nil
+        end)
+        if entry.itemID ~= nil then
+            local okKey, key = pcall(itemKey, type(info) == "table" and info or {}, entry.itemID)
+            if okKey then entry.clave = key else failure(entry, "clave", tostring(key)) end
+        end
+        entry.enWorth = entry.clave ~= nil and worth[entry.clave] == true or false
+
+        if apply then
+            local okUpdate, updateError = pcall(updateButton, button, fallbackBag, fallbackSlot, worth)
+            if not okUpdate then failure(entry, "actualizar", tostring(updateError)) end
+        end
+        local mark = marks[button]
+        if mark == nil then mark = button.goldPilotMark end
+        entry.marca = mark ~= nil
+        if mark ~= nil then
+            local shown, shownError = readMethod(mark, "IsShown")
+            if shown == nil and shownError == nil and mark.hidden ~= nil then shown = not mark.hidden end
+            entry.marcaMostrada = shown
+            if shownError then failure(entry, "marcaMostrada", shownError) end
+            local visible, visibleError = readMethod(mark, "IsVisible")
+            if visible == nil and visibleError == nil and mark.hidden ~= nil then visible = not mark.hidden end
+            entry.marcaVisible = visible
+            if visibleError then failure(entry, "marcaVisible", visibleError) end
+        end
+        return entry
+    end
+
+    local function inspectFrame(candidate)
+        local entry = { nombre = candidate.nombre, existe = type(candidate.frame) == "table" }
+        report.marcos[#report.marcos + 1] = entry
+        if not entry.existe then return end
+        local frame = candidate.frame
+        local okFrame, frameError = pcall(function()
+            local shown, shownError = readMethod(frame, "IsShown")
+            entry.isShown = shown
+            if shownError then failure(entry, "IsShown", shownError) end
+            local visible, visibleError = readMethod(frame, "IsVisible")
+            entry.isVisible = visible
+            if visibleError then failure(entry, "IsVisible", visibleError) end
+            entry.seMuestra = frameShown(frame)
+            entry.enumerateValidItems = type(frame.EnumerateValidItems) == "function"
+            entry.botones = {}
+            entry.botonesEnumerate = 0
+            entry.botonesNombre = 0
+            local apply = canMark and entry.seMuestra
+            local okVisit, visitError = pcall(visitButtons, frame, function(button, bag, slot)
+                local buttonEntry = inspectButton(button, bag, slot, apply)
+                if buttonEntry.marca and buttonEntry.marcaMostrada == true and buttonEntry.marcaVisible ~= false then
+                    entry.monedasMostradas = (entry.monedasMostradas or 0) + 1
+                end
+                if #entry.botones < 25 then entry.botones[#entry.botones + 1] = buttonEntry end
+            end, entry)
+            if not okVisit then failure(entry, "visitar", tostring(visitError)) end
+            entry.botonesVisitados = (entry.botonesEnumerate or 0) + (entry.botonesNombre or 0)
+        end)
+        if not okFrame then failure(entry, "marco", tostring(frameError)) end
+    end
+    for _, candidate in ipairs(candidates) do
+        local okFrame, frameError = pcall(inspectFrame, candidate)
+        if not okFrame then failure(report, "marco:" .. tostring(candidate.nombre), tostring(frameError)) end
+    end
+    return report
 end
 
 local function requestPass()

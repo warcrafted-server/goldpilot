@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.58.1] - 2026-12-19
+
+Versión parche: diagnóstico de las monedas de las bolsas.
+
+### Añadido
+- `/gpilot diag bolsas` guarda en GoldPilotDB.diag.bolsas el estado de los marcos y botones de las bolsas y de sus monedas, y avisa en el chat de escribir `/reload` para escribirlo en el disco.
+
 ## [0.58.0] - 2026-12-19
 
 Versión menor: las bolsas se abren con la subasta y marcan lo que conviene subastar.

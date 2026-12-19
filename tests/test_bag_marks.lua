@@ -218,4 +218,88 @@ return {
             mock.fire("AUCTION_HOUSE_CLOSED")
         end)
     end,
+
+    ["debug devuelve marcos, botones visitados, worth y estado de las marcas"] = function(addon, mock)
+        mock.combat = false
+        local opened, closed = { count = 0 }, { count = 0 }
+        local env = setupBags(mock, opened, closed)
+        GoldPilotDB = database()
+        withGlobals(env.globals, function()
+            enableBagMarks(addon)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            local mark = env.b10.goldPilotMark
+            assert(mark, "la pasada previa crea la marca")
+            mark.IsShown = function(self) return not self.hidden end
+            mark.IsVisible = function(self) return not self.hidden end
+            mark:Hide()
+            local report = addon.BagMarks.debug()
+            assert(report.auctionOpen == true)
+            assert(report.openBagsOnAuction ~= false and report.bagMarks ~= false)
+            assert(report.inCombat == false)
+            assert(type(report.filas) == "number" and report.filas >= 3)
+            assert(report.worth >= 2)
+            local sawKey = false
+            for _, example in ipairs(report.worthEjemplos) do
+                assert(example.action == "auction")
+                if example.clave == "100:222" and example.itemID == 100 and example.qtyAuction == 1 then sawKey = true end
+            end
+            assert(sawKey, "worthEjemplos incluye las filas que conviene subastar")
+            assert(#report.marcos == 2)
+            local single, combined = report.marcos[1], report.marcos[2]
+            assert(single.nombre == "ContainerFrame1" and single.existe == true)
+            assert(combined.nombre == "ContainerFrameCombinedBags" and combined.existe == true)
+            for _, frame in ipairs({ single, combined }) do
+                assert(frame.isShown == true and frame.isVisible == true)
+                assert(frame.enumerateValidItems == true)
+                assert(frame.enumerateTipo == "function")
+                assert(frame.enumeratePar and frame.enumeratePar[1] == "number" and frame.enumeratePar[2] == "table")
+                assert(frame.botonesEnumerate == 2 and frame.botonesNombre == 0)
+                assert(frame.botonesVisitados == 2 and #frame.botones == 2)
+            end
+            local first = single.botones[1]
+            assert(first.bag == 0 and first.bagEfectivo == 0 and first.slot == 1 and first.slotEfectivo == 1)
+            assert(first.itemID == 10 and first.hyperlink == "item:10")
+            assert(first.clave == 10 and first.enWorth == true)
+            assert(first.marca == true and first.marcaMostrada == true and first.marcaVisible == true)
+            assert(not mark.hidden, "debug repite la pasada de las marcas")
+            local second = single.botones[2]
+            assert(second.slot == 2 and second.clave == 11 and second.enWorth == false and second.marca == false)
+            local good = combined.botones[1]
+            assert(good.itemID == 100 and good.hyperlink == "item:100::::::::::::1:222")
+            assert(good.clave == "100:222" and good.enWorth == true)
+            assert(good.marca == true and good.marcaMostrada == true and good.marcaVisible == true)
+            local bad = combined.botones[2]
+            assert(bad.clave == "100:333" and bad.enWorth == false and bad.marca == false)
+            SlashCmdList.GOLDPILOT("diag bolsas")
+            local diag = GoldPilotDB.diag.bolsas
+            assert(diag and diag.fecha)
+            assert(diag.marcos[2].botones[1].clave == "100:222")
+            local warned = false
+            for _, line in ipairs(mock.output) do
+                if string.find(line, "GoldPilotDB.diag.bolsas", 1, true) then warned = true end
+            end
+            assert(warned, "avisa de escribir /reload")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+        end)
+    end,
+
+    ["debug guarda el error si la iteracion de EnumerateValidItems falla"] = function(addon, mock)
+        mock.combat = false
+        local opened, closed = { count = 0 }, { count = 0 }
+        local env = setupBags(mock, opened, closed)
+        env.combined.EnumerateValidItems = function(self)
+            return function() error("falla al iterar las bolsas combinadas") end, self, nil
+        end
+        GoldPilotDB = database()
+        withGlobals(env.globals, function()
+            enableBagMarks(addon)
+            local report = addon.BagMarks.debug()
+            local combined = report.marcos[2]
+            assert(combined.nombre == "ContainerFrameCombinedBags")
+            assert(combined.errorIteracion and string.find(combined.errorIteracion, "falla al iterar las bolsas combinadas", 1, true))
+            assert(combined.botonesEnumerate == 0 and combined.botonesNombre == 0)
+            assert(combined.botonesVisitados == 0 and #combined.botones == 0)
+            assert(report.marcos[1].botonesVisitados == 2, "sigue con el otro marco")
+        end)
+    end,
 }
