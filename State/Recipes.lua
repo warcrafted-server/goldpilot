@@ -33,7 +33,8 @@ local function characterKey()
     return name
 end
 
--- Una receta guardada: { n = nombre, o = objeto producido, q = unidades, r = { { q, ids = {...} } },
+-- Una receta guardada: { n = nombre, o = objeto producido, q = unidades, qm = unidades máximas (si
+-- varía), r = { { q, ids = {...} } },
 -- d = dificultad (0 naranja, 1 amarilla, 2 verde, 3 gris), u = sube habilidad, t = nivel en que es gris }.
 -- Cada ranura de reactivo admite varios objetos alternativos (calidades); se guardan todos.
 -- nil si la receta no se puede valorar (sin producto o con un reactivo que no es un objeto).
@@ -55,10 +56,14 @@ function Recipes.parse(info, schematic)
         end
     end
     if #reagents == 0 then return nil end
+    local quantity = math.max(1, tonumber(schematic.quantityMin) or 1)
+    local quantityMax = tonumber(schematic.quantityMax)
+    if quantityMax and quantityMax <= quantity then quantityMax = nil end
     return {
         n = type(info.name) == "string" and string.sub(info.name, 1, 80) or nil,
         o = output,
-        q = math.max(1, tonumber(schematic.quantityMin) or 1),
+        q = quantity,
+        qm = quantityMax,
         r = reagents,
         d = tonumber(info.relativeDifficulty),
         u = info.canSkillUp == true or nil,

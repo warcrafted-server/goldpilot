@@ -77,11 +77,24 @@ end
 function CraftUI:rows(profession)
     local list = profession.list
     if self.view == "skill" then list = addon.Crafting.skillList(list) end
+    local L = addon.L
     local rows = {}
     for _, item in ipairs(list) do
         local text = item.name or ("#" .. tostring(item.id))
         local right, color
-        if item.status == "ok" then right, color = signed(item.profit) else right, color = addon.L.CRAFT_NO_PRICE, GRAY end
+        if item.status == "ok" then
+            if self.view == "skill" and item.perPoint ~= nil then
+                local amount, amountColor = signed(item.perPoint)
+                right, color = string.format(L.CRAFT_PER_POINT, amount), amountColor
+            else
+                right, color = signed(item.profit)
+            end
+        else
+            right, color = L.CRAFT_NO_PRICE, GRAY
+        end
+        if item.crashed or item.inflated or item.thin or item.short or item.limited then
+            right = right .. " !"
+        end
         local row = { key = item.id, text = text, right = right, rightColor = color, item = item }
         local tint = item.skillUp and DIFFICULTY_COLORS[tonumber(item.difficulty) or 1]
         if tint then
@@ -110,6 +123,13 @@ function CraftUI:detail(item)
         addLine(lines, L.CRAFT_PROFIT, profit, profitColor)
         local owned, ownedColor = signed(item.profitOwned)
         addLine(lines, L.CRAFT_PROFIT_OWNED, owned, ownedColor)
+        if item.perPoint ~= nil then
+            local perPoint, perPointColor = signed(item.perPoint)
+            addLine(lines, L.CRAFT_PER_POINT_LABEL, perPoint, perPointColor)
+        end
+        if item.pointsLeft then
+            lines[#lines + 1] = { text = string.format(L.CRAFT_POINTS_LEFT, item.pointsLeft), color = SOFT, size = 11, gap = 4 }
+        end
         addLine(lines, L.CRAFT_COST, addon.Theme.money(item.cost))
         addLine(lines, L.CRAFT_COST_OWNED, addon.Theme.money(item.costOwned))
         addLine(lines, item.via == "vendor" and L.CRAFT_INCOME_VENDOR or L.CRAFT_INCOME_AH, addon.Theme.money(item.income))
@@ -129,6 +149,7 @@ function CraftUI:detail(item)
             lines[#lines + 1] = { text = string.format(L.CRAFT_NO_REAGENT, itemName(itemID)), color = SOFT, size = 11 }
         end
     end
+    if item.limited then lines[#lines + 1] = { text = L.CRAFT_LIMITED, color = RED, size = 11, gap = 4 } end
     section(lines, L.CRAFT_REAGENTS)
     for _, reagent in ipairs(item.reagents) do
         local source = reagent.source == "vendor" and L.CRAFT_SRC_VENDOR or L.CRAFT_SRC_AH

@@ -4,6 +4,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.52.0] - 2026-12-19
+
+Versión menor: «Sube habilidad» ordena por coste por punto.
+
+### Añadido
+- La vista «Sube habilidad» incluye también las recetas verdes y ordena por lo que cuesta cada punto de habilidad, según la probabilidad aproximada de subirlo (naranjas 100 %, amarillas 75 %, verdes 25 %).
+- El detalle muestra el coste aproximado por punto, los puntos que quedan hasta que la receta se vuelve gris y un aviso si algún reactivo del vendedor tiene stock limitado.
+- Las filas con algún aviso (precio hundido, inflado, pocas unidades, falta de stock o stock limitado del vendedor) llevan « !» tras la cifra.
+- Las recetas que producen una cantidad variable se valoran con la media de unidades producidas.
+- El diagnóstico de «Fabricar» incluye la probabilidad de subir punto, el coste por punto, los puntos que quedan y el stock limitado.
+
+### Cambiado
+- «Sube habilidad» ordena por coste por punto en lugar de por ganancia, para subir gastando lo mínimo.
+
 ## [0.51.6] - 2026-12-19
 
 Versión de parche: correcciones de base de «Fabricar».

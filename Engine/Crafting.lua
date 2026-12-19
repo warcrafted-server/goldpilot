@@ -11,6 +11,8 @@ addon.Crafting = Crafting
 Crafting.CRASHED = 0.7  -- el mínimo de subasta por debajo de esta fracción de lo habitual es un precio hundido
 Crafting.INFLATED = 2   -- por encima de esto × lo habitual es un precio inflado (quedan pocas unidades sueltas)
 Crafting.THIN = 3       -- menos unidades a la venta que esto: mercado fino
+-- Probabilidad aproximada de subir un punto de habilidad según la dificultad de la receta.
+Crafting.CHANCE = { [0] = 1, [1] = 0.75, [2] = 0.25 }
 
 local function number(value)
     value = tonumber(value)
@@ -25,9 +27,11 @@ local function reagentPrice(itemID, ctx)
     local auction = type(ah) == "table" and number(ah.min)
     if auction then best = { unit = auction, source = "ah", t = tonumber(ah.t), qty = tonumber(ah.qty) } end
     if ctx.vendorBuy then
-        local price, _, stamp = ctx.vendorBuy(itemID)
+        local price, unlimited, stamp = ctx.vendorBuy(itemID)
         price = number(price)
-        if price and (not best or price < best.unit) then best = { unit = price, source = "vendor", t = tonumber(stamp) } end
+        if price and (not best or price < best.unit) then
+            best = { unit = price, source = "vendor", t = tonumber(stamp), limited = unlimited ~= true }
+        end
     end
     return best
 end
@@ -38,7 +42,8 @@ local function slotCost(slot, ctx)
     for _, itemID in ipairs(slot.ids) do
         local price = reagentPrice(itemID, ctx)
         if price and (not chosen or price.unit < chosen.unit) then
-            chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t, qty = price.qty }
+            chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t, qty = price.qty,
+                limited = price.limited }
         end
     end
     return chosen
@@ -76,19 +81,30 @@ local function productValue(itemID, ctx)
     return best
 end
 
--- Sube habilidad: naranja o amarilla y aún no gris con la habilidad actual.
+-- Sube habilidad: naranja, amarilla o verde y aún no gris con la habilidad actual.
 local function skillsUp(recipe, skill)
     if recipe.u ~= true then return false end
     if skill and tonumber(recipe.t) and skill >= tonumber(recipe.t) then return false end
     local difficulty = tonumber(recipe.d)
-    return difficulty == nil or difficulty <= 1
+    return difficulty == nil or difficulty <= 2
+end
+
+local function quantityOf(recipe)
+    local quantity = tonumber(recipe.q) or 1
+    local quantityMax = tonumber(recipe.qm)
+    if quantityMax and quantityMax > quantity then return (quantity + quantityMax) / 2 end
+    return quantity
 end
 
 -- Valora una receta. ctx: cut, ah(itemID) -> { min, p50 }, vendorBuy(itemID), vendorSell(itemID),
 -- have(itemID) -> unidades en bolsas, skill.
 function Crafting.evaluate(id, recipe, ctx)
-    local result = { id = id, name = recipe.n, output = recipe.o, quantity = recipe.q or 1,
-        difficulty = recipe.d, skillUp = skillsUp(recipe, ctx.skill), reagents = {}, missing = {} }
+    local skill, t = tonumber(ctx.skill), tonumber(recipe.t)
+    local skillUp = skillsUp(recipe, skill)
+    local result = { id = id, name = recipe.n, output = recipe.o, quantity = quantityOf(recipe),
+        difficulty = recipe.d, skillUp = skillUp, reagents = {}, missing = {} }
+    if skillUp then result.chance = Crafting.CHANCE[tonumber(recipe.d)] or 0.75 end
+    if t and skill then result.pointsLeft = math.max(0, t - skill) end
     local cost, costOwned, oldest = 0, 0, nil
     for _, slot in ipairs(recipe.r) do
         local chosen = slotCost(slot, ctx)
@@ -100,8 +116,11 @@ function Crafting.evaluate(id, recipe, ctx)
             costOwned = costOwned + chosen.unit * (slot.q - have)
             local short = chosen.source == "ah" and chosen.qty ~= nil and chosen.qty < slot.q - have
             if short then result.short = true end
+            local limited = chosen.source == "vendor" and chosen.limited == true
+            if limited then result.limited = true end
             result.reagents[#result.reagents + 1] = { itemID = chosen.itemID, quantity = slot.q,
-                unit = chosen.unit, source = chosen.source, have = have, t = chosen.t, short = short or nil }
+                unit = chosen.unit, source = chosen.source, have = have, t = chosen.t, short = short or nil,
+                limited = limited or nil }
             if chosen.t and (not oldest or chosen.t < oldest) then oldest = chosen.t end
         end
     end
@@ -114,7 +133,7 @@ function Crafting.evaluate(id, recipe, ctx)
     local quantity = result.quantity
     result.status = "ok"
     result.cost, result.costOwned = cost, costOwned
-    result.income, result.via, result.crashed = product.net * quantity, product.via, product.crashed
+    result.income, result.via, result.crashed = math.floor(product.net * quantity), product.via, product.crashed
     result.unitPrice, result.variant = product.price, product.variant
     result.latest, result.typical = product.latest, product.typical
     result.inflated, result.thin = product.inflated, product.thin
@@ -122,6 +141,7 @@ function Crafting.evaluate(id, recipe, ctx)
     result.oldest, result.productT = oldest, product.t
     result.profit = result.income - cost
     result.profitOwned = result.income - costOwned
+    if skillUp then result.perPoint = math.floor(result.profit / result.chance) end
     return result
 end
 
@@ -142,15 +162,15 @@ function Crafting.analyze(recipes, ctx)
     return list
 end
 
--- Recetas que suben habilidad, de menor a mayor pérdida (o mayor ganancia): para subir de nivel
--- gastando lo menos posible.
+-- Recetas que suben habilidad, de menor a mayor coste por punto (o mayor ganancia por punto):
+-- para subir de nivel gastando lo menos posible.
 function Crafting.skillList(list)
     local result = {}
     for _, item in ipairs(list) do
         if item.skillUp and item.status == "ok" then result[#result + 1] = item end
     end
     table.sort(result, function(a, b)
-        if a.profit ~= b.profit then return a.profit > b.profit end
+        if a.perPoint ~= b.perPoint then return a.perPoint > b.perPoint end
         return a.id < b.id
     end)
     return result

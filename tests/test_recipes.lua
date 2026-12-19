@@ -83,4 +83,19 @@ return {
             assert(next(addon.Recipes.saved("Player")) == nil)
         end)
     end,
+
+    ["recipes guarda la cantidad máxima solo si supera la mínima"] = function(addon)
+        local info = { name = "Receta variable", learned = true, relativeDifficulty = 0, canSkillUp = true, maxTrivialLevel = 100 }
+        local function schematic(minimum, maximum)
+            return { outputItemID = 500, quantityMin = minimum, quantityMax = maximum, reagentSlotSchematics = { slot(1, 1) } }
+        end
+        local varying = addon.Recipes.parse(info, schematic(1, 3))
+        assert(varying.q == 1 and varying.qm == 3, "guarda el máximo cuando supera la mínima")
+        local fixed = addon.Recipes.parse(info, schematic(2, 2))
+        assert(fixed.q == 2 and fixed.qm == nil, "si es igual no guarda qm")
+        local noMax = addon.Recipes.parse(info, schematic(1))
+        assert(noMax.q == 1 and noMax.qm == nil)
+        local lower = addon.Recipes.parse(info, schematic(3, 2))
+        assert(lower.q == 3 and lower.qm == nil, "un máximo menor que la mínima no se guarda")
+    end,
 }

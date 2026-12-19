@@ -530,7 +530,8 @@ function addon.Diag:craft()
                 estado = item.status, coste = item.cost, ingreso = item.income, via = item.via,
                 precioProducto = item.unitPrice, variante = item.variant, hundido = item.crashed, ultimoMinimo = item.latest, habitual = item.typical, inflado = item.inflated, pocas = item.thin, pocasUnidades = item.short,
                 ganancia = item.profit, sube = item.skillUp, dificultad = item.difficulty,
-                faltan = item.missing, reactivos = reagents }
+                probabilidad = item.chance, porPunto = item.perPoint, quedanPuntos = item.pointsLeft,
+                stockLimitado = item.limited, faltan = item.missing, reactivos = reagents }
             count = count + 1
         end
         report.profesiones[key] = { nombre = profession.name, habilidad = profession.skill, recetas = list }

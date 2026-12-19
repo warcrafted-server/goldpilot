@@ -68,4 +68,32 @@ return {
         assert(#addon.CraftUI.widgets.list.data == 0)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
+
+    ["fabricar: sube habilidad muestra coste por punto, puntos restantes y avisos de stock"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui = addon.CraftUI
+        local rows = ui.widgets.list.data
+        assert(rows[1].right == addon.Theme.money(2000 * 0.95 - 1600), "en Más oro sigue mostrando la ganancia")
+        assert(not rows[1].right:find(" !", 1, true), "sin avisos no lleva exclamación")
+        ui.viewButton.scripts.OnClick(ui.viewButton)
+        rows = ui.widgets.list.data
+        assert(#rows == 1 and rows[1].key == 10)
+        assert(rows[1].right == string.format(addon.L.CRAFT_PER_POINT, addon.Theme.money(math.floor(300 / 0.75))),
+            "en Sube habilidad muestra la ganancia por punto")
+        local text = detailText(ui.widgets.detail)
+        assert(text:find(addon.L.CRAFT_PER_POINT_LABEL, 1, true), "el detalle nombra el coste por punto")
+        assert(text:find(string.format(addon.L.CRAFT_POINTS_LEFT, 52), 1, true), "puntos que quedan hasta gris")
+        GoldPilotDB.vendorBuy[2320] = { p = 50, t = 1 }
+        ui:refresh()
+        local expected = string.format(addon.L.CRAFT_PER_POINT, addon.Theme.money(math.floor(300 / 0.75))) .. " !"
+        assert(ui.widgets.list.data[1].right == expected, "el aviso añade ' !' a la cifra")
+        assert(detailText(ui.widgets.detail):find(addon.L.CRAFT_LIMITED, 1, true), "aviso de stock limitado en el detalle")
+        ui.viewButton.scripts.OnClick(ui.viewButton)
+        assert(ui.widgets.list.data[1].right == addon.Theme.money(2000 * 0.95 - 1600) .. " !",
+            "el aviso también sale en Más oro")
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
 }

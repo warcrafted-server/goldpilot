@@ -190,4 +190,74 @@ return {
         assert(second.status == "ok" and second.variant == true and second.unitPrice == 2000,
             "la caché no confunde listas con el mismo número de productos")
     end,
+
+    ["crafting: verde sube habilidad, gris no, y perPoint usa la probabilidad"] = function(addon)
+        local prices = { ah = { [1] = { min = 100 }, [10] = { min = 200 } } }
+        local ctx = ctxWith(prices, { cut = 0, skill = 148 })
+        assert(addon.Crafting.CHANCE[0] == 1 and addon.Crafting.CHANCE[1] == 0.75 and addon.Crafting.CHANCE[2] == 0.25)
+        local green = { n = "Verde", o = 10, q = 1, d = 2, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
+        local greenResult = addon.Crafting.evaluate(1, green, ctx)
+        assert(greenResult.skillUp == true and greenResult.chance == 0.25, "una verde sube habilidad")
+        assert(greenResult.profit == 100 and greenResult.perPoint == math.floor(100 / 0.25), "perPoint = profit / chance")
+        local gray = { n = "Gris", o = 10, q = 1, d = 3, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
+        local grayResult = addon.Crafting.evaluate(2, gray, ctx)
+        assert(grayResult.skillUp == false and grayResult.chance == nil and grayResult.perPoint == nil, "una gris no sube")
+        local oldGreen = { n = "Verde vieja", o = 10, q = 1, d = 2, u = true, t = 148, r = { { q = 1, ids = { 1 } } } }
+        assert(addon.Crafting.evaluate(3, oldGreen, ctx).skillUp == false, "ya es gris por habilidad")
+        local unknown = { n = "Sin dificultad", o = 10, q = 1, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
+        local unknownResult = addon.Crafting.evaluate(4, unknown, ctx)
+        assert(unknownResult.skillUp == true and unknownResult.chance == 0.75, "d desconocido usa 0.75")
+        local yellow = { n = "Amarilla", o = 10, q = 1, d = 1, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
+        assert(addon.Crafting.evaluate(5, yellow, ctx).perPoint == math.floor(100 / 0.75))
+    end,
+
+    ["crafting: skillList ordena por perPoint y pointsLeft cuenta hasta gris"] = function(addon)
+        local recipes = {
+            [1] = { n = "Naranja cara", o = 11, q = 1, d = 0, u = true, t = 200, r = { { q = 1, ids = { 1 } } } },
+            [2] = { n = "Verde rentable", o = 10, q = 1, d = 2, u = true, t = 200, r = { { q = 1, ids = { 1 } } } },
+            [3] = { n = "Amarilla", o = 12, q = 1, d = 1, u = true, t = 150, r = { { q = 1, ids = { 1 } } } },
+        }
+        local prices = { ah = { [1] = { min = 100 }, [10] = { min = 200 }, [11] = { min = 220 }, [12] = { min = 190 } } }
+        local ctx = ctxWith(prices, { cut = 0, skill = 148 })
+        local list = addon.Crafting.analyze(recipes, ctx)
+        local byId = {}
+        for _, item in ipairs(list) do byId[item.id] = item end
+        assert(byId[1].perPoint == 120 and byId[2].perPoint == 400 and byId[3].perPoint == math.floor(90 / 0.75))
+        assert(byId[1].pointsLeft == 52 and byId[3].pointsLeft == 2, "puntos que quedan hasta gris")
+        local up = addon.Crafting.skillList(list)
+        assert(#up == 3 and up[1].id == 2 and up[2].id == 1 and up[3].id == 3,
+            "la verde rentable va delante de la naranja cara ordenando por punto")
+        local gray = addon.Crafting.evaluate(10, { o = 10, q = 1, d = 2, u = true, t = 148, r = { { q = 1, ids = { 1 } } } }, ctx)
+        assert(gray.pointsLeft == 0 and gray.skillUp == false)
+        local noSkill = ctxWith(prices, { cut = 0 })
+        noSkill.skill = nil
+        assert(addon.Crafting.evaluate(11, recipes[1], noSkill).pointsLeft == nil, "sin habilidad no hay puntos restantes")
+    end,
+
+    ["crafting: qm valora la cantidad media y redondea el ingreso"] = function(addon)
+        local prices = { ah = { [1] = { min = 100 }, [10] = { min = 101 } } }
+        local frac = { o = 10, q = 1, qm = 2, d = 0, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
+        local result = addon.Crafting.evaluate(1, frac, ctxWith(prices, { cut = 0 }))
+        assert(result.quantity == 1.5 and result.income == math.floor(101 * 1.5) and result.profit == 51,
+            "con qm se usa la media de unidades y se redondea el ingreso")
+    end,
+
+    ["crafting: reactivo de vendedor con stock limitado marca limited"] = function(addon)
+        local base = { ah = { [4234] = { min = 300 }, [500] = { min = 1700 } } }
+        local function withVendor(vendor)
+            local ctx = ctxWith(base)
+            ctx.vendorBuy = vendor
+            return addon.Crafting.evaluate(10, CAPE, ctx)
+        end
+        local limited = withVendor(function(id) if id == 2320 then return 50, false, 120 end end)
+        assert(limited.status == "ok" and limited.limited == true)
+        assert(limited.reagents[2].limited == true and limited.reagents[1].limited == nil, "solo el reactivo del vendedor")
+        local unlimited = withVendor(function(id) if id == 2320 then return 50, true, 120 end end)
+        assert(unlimited.limited == nil and unlimited.reagents[2].limited == nil, "stock ilimitado no avisa")
+        local auction = addon.Crafting.evaluate(10, CAPE, ctxWith({
+            ah = { [4234] = { min = 300 }, [2320] = { min = 40 }, [500] = { min = 1700 } } }, {
+                vendorBuy = function(id) if id == 2320 then return 50, false, 120 end end,
+            }))
+        assert(auction.limited == nil and auction.reagents[2].source == "ah", "si gana la subasta no hay stock limitado")
+    end,
 }

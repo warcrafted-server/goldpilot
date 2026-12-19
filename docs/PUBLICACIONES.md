@@ -79,6 +79,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.46.7 | cf7e717 | Rendimiento: barra de escaneo, Mis subastas y buscador de la lista negra | no | no |
 | 0.46.8 | 9e49b74 | Tope acumulado de lo no probado y poda de datos guardados | no | no |
 | 0.51.6 | pendiente | Fabricar: correcciones de base (recetas, bolsas y banco, precios e historial) | no | no |
+| 0.52.0 | pendiente | Fabricar: «Sube habilidad» incluye verdes, ordena por coste por punto y avisa del stock limitado | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
