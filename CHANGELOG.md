@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.51.4] - 2026-12-19
+
+Versión de parche: tooltip de equipo en las profesiones.
+
+### Corregido
+- Los tooltips del equipo dentro de la ventana de profesión seguían sin precio de subasta: sus enlaces llevan otros bonus que los de la subasta. Si no hay datos de esa variante exacta, se muestra, atenuado, el precio de la variante más barata observada.
+
 ## [0.51.3] - 2026-12-19
 
 Versión de parche: tooltip de equipo.

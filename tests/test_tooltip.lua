@@ -140,7 +140,9 @@ return {
         assert(find(first.lines, "Last seen: 0g 0s 80c"))
         local other = tooltip()
         addon.Tooltip:add(other, { id = 25, hyperlink = "item:25::::::::::::1:222" })
-        assert(not find(other.lines, "Last seen") and not find(other.lines, "0g 0s 80c"))
+        -- Una variante no vista (enlaces de recetas con otros bonus) muestra la más barata, atenuada.
+        assert(find(other.lines, "|cff8a8a8a0g 0s 80c|r"), "variante sin datos: se atenúa")
+        assert(find(first.lines, "Last seen: 0g 0s 80c"), "la variante exacta no se atenúa")
     end,
     ["tooltip ligado solo muestra vendedor y no aconseja ni encola subasta"] = function(addon, mock)
         setup()
