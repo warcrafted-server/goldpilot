@@ -3,13 +3,6 @@ local _, addon = ...
 addon.Main = { tabs = {}, tabOrder = {}, registeredTabs = {} }
 local Main = addon.Main
 
--- El valor puede cambiar desde /gpilot set con la pestaña abierta: solo se reescribe la casilla.
-addon.Events:subscribe("main", "GOLDPILOT_SETTING_CHANGED", function(key)
-    local page = Main.pages and Main.pages.settings
-    local row = page and page.rows and page.rows[key]
-    if row and row.refresh then row.refresh() end
-end)
-
 local function inCombat()
     return InCombatLockdown and InCombatLockdown()
 end
@@ -33,6 +26,23 @@ local function nearestStep(steps, value)
     end
     return best
 end
+
+-- El valor puede cambiar desde /gpilot set con la pestaña abierta: se reescribe casilla y deslizador.
+addon.Events:subscribe("main", "GOLDPILOT_SETTING_CHANGED", function(key)
+    local page = Main.pages and Main.pages.settings
+    local box = page and page.checkboxes and page.checkboxes[key]
+    if box and box.SetChecked then box:SetChecked(addon.Settings.get(key) == true) end
+    local row = page and page.rows and page.rows[key]
+    if row then
+        if row.refresh then row.refresh() end
+        if row.slider then
+            local current = tonumber(addon.Settings.get(row.definition.key)) or row.definition.default
+            row.slider.syncing = true
+            row.slider:SetValue(nearestStep(row.definition.steps, current))
+            row.slider.syncing = false
+        end
+    end
+end)
 
 -- Importe sin iconos ni colores, editable: «2g50s», «75s», «30c».
 local function plainMoney(copper)
@@ -130,6 +140,7 @@ local function buildNumberSetting(page, panel, definition, y)
     tip:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -13)
     tip:SetWidth(330)
     if tip.SetWordWrap then tip:SetWordWrap(false) end
+    if tip.SetJustifyH then tip:SetJustifyH("LEFT") end
     if tip.SetTextColor then tip:SetTextColor(0.64, 0.58, 0.49) end
     tip:SetText(addon.L[definition.label .. "_TIP"] or "")
 
@@ -174,26 +185,30 @@ local function buildNumberSetting(page, panel, definition, y)
 end
 
 local function buildAuctionSettings(page, root, sync)
-    local panel = addon.Widgets.panel(root, root.GetFrameLevel and root:GetFrameLevel())
-    panel:SetPoint("TOPLEFT", root, "TOPLEFT", 14, -52)
-    panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", 376, 16)
-    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
+    local function column(left, right)
+        local panel = addon.Widgets.panel(root, root.GetFrameLevel and root:GetFrameLevel())
+        panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -52)
+        panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", right, 16)
+        return panel
+    end
+    local leftPanel, rightPanel = column(14, 376), column(384, 746)
+    local title = leftPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", leftPanel, "TOPLEFT", 14, -14)
     title:SetText(addon.L.SETTING_AUCTION)
-    local y = -34
+    local leftY, rightY = -34, -34
     for _, definition in ipairs(addon.Settings.list("auction")) do
         if definition.type == "number" then
-            y = buildNumberSetting(page, panel, definition, y)
+            rightY = buildNumberSetting(page, rightPanel, definition, rightY)
         else
-            local box = addon.Widgets.checkbox(panel, addon.L[definition.label],
+            local box = addon.Widgets.checkbox(leftPanel, addon.L[definition.label],
                 addon.Settings.get(definition.key) == true, function(checked)
                     if inCombat() then return end
                     addon.Settings.set(definition.key, checked)
                     sync()
                 end)
-            box:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, y)
+            box:SetPoint("TOPLEFT", leftPanel, "TOPLEFT", 10, leftY)
             page.checkboxes[definition.key] = box
-            y = y - 32
+            leftY = leftY - 32
         end
     end
 end
@@ -283,6 +298,9 @@ local function buildWindow()
         if tab.name == "trading" then addPage(tab.name, tab.label or tab.name, tab.builder) end
     end
     addPage("zones", addon.L.TAB_ZONES or "zones", Main.tabs.zones or function() end)
+    for _, tab in ipairs(Main.registeredTabs) do
+        if tab.name == "profit" then addPage(tab.name, tab.label or tab.name, tab.builder) end
+    end
     addPage("settings", addon.L.TAB_SETTINGS, function(page)
         local function sync()
             for key, box in pairs(page.checkboxes or {}) do
@@ -348,7 +366,7 @@ local function buildWindow()
     end)
     for _, tab in ipairs(Main.registeredTabs) do
         if tab.name ~= "inventory" and tab.name ~= "now" and
-            tab.name ~= "trading" and tab.name ~= "zones" then
+            tab.name ~= "trading" and tab.name ~= "zones" and tab.name ~= "profit" then
             addPage(tab.name, tab.label or tab.name, tab.builder)
         end
     end
@@ -403,8 +421,10 @@ function Main:hide()
 end
 
 function Main:toggle()
+    if self.frame and self.frame.IsShown and self.frame:IsShown() then
+        self.frame:Hide()
+        return true
+    end
     if inCombat() then addon.Log:info(addon.L.COMBAT_BLOCKED); return false end
-    local frame = buildWindow()
-    if frame.IsShown and frame:IsShown() then frame:Hide(); return true end
     return self:show()
 end

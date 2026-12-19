@@ -58,7 +58,7 @@ local function selectionBand(button)
     local band = button:CreateTexture(nil, "ARTWORK")
     band:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
     band:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
-    if band.SetWidth then band:SetWidth(2) end
+    if band.SetWidth then band:SetWidth(3) end
     band:SetColorTexture(0.9, 0.72, 0.29, 1)
     return band
 end
@@ -292,9 +292,17 @@ function Widgets.list(parent, onSelect, width)
     scroll:SetScrollChild(content)
     scroll.rows, scroll.data, scroll.selected, scroll.onSelect = {}, {}, nil, onSelect
     local offset = 0
+    local function viewportHeight()
+        local height = scroll.GetHeight and tonumber(scroll:GetHeight()) or 0
+        if not height or height <= 0 then height = 360 end
+        return height
+    end
     local function visibleCount()
-        local height = scroll.GetHeight and scroll:GetHeight() or 360
-        return math.max(1, math.ceil((height or 360) / 28) + 1)
+        return math.max(1, math.ceil(viewportHeight() / 28) + 1)
+    end
+    local function hookScript(object, script, handler)
+        if object.HookScript then object:HookScript(script, handler)
+        elseif object.SetScript then object:SetScript(script, handler) end
     end
     local render
     local function createRow(index)
@@ -303,6 +311,14 @@ function Widgets.list(parent, onSelect, width)
         row.text = text(row, "", 12)
         row.rightText = text(row, "", 11)
         row.rightText:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        row.tagBg = row:CreateTexture(nil, "BORDER")
+        if row.tagBg.SetSize then row.tagBg:SetSize(24, 16) end
+        row.tagBg:SetPoint("RIGHT", row.rightText, "LEFT", -6, 0)
+        row.tagBg:Hide()
+        row.tag = text(row, "", 10, { 0.92, 0.86, 0.72 })
+        if row.tag.SetJustifyH then row.tag:SetJustifyH("RIGHT") end
+        row.tag:SetPoint("RIGHT", row.tagBg, "RIGHT", -4, 0)
+        row.tag:Hide()
         if row.text.SetJustifyH then row.text:SetJustifyH("LEFT") end
         if row.text.SetWordWrap then row.text:SetWordWrap(false) end
         row.background = row:CreateTexture(nil, "BACKGROUND")
@@ -334,7 +350,33 @@ function Widgets.list(parent, onSelect, width)
             if row.rightText.SetTextColor then row.rightText:SetTextColor(unpack(data.rightColor or TEXT_COLOR)) end
             if row.text.ClearAllPoints then row.text:ClearAllPoints() end
             row.text:SetPoint("LEFT", row, "LEFT", data.icon and 34 or 10, 0)
-            row.text:SetPoint("RIGHT", row.rightText, "LEFT", -8, 0)
+            if data.tag and data.tag ~= "" then
+                local tagText = tostring(data.tag)
+                row.tag:SetText(tagText)
+                if row.tag.SetTextColor then row.tag:SetTextColor(unpack(data.tagColor or TEXT_COLOR)) end
+                local tagWidth = math.max(16, #tagText * 7 + 10)
+                if row.tagBg.ClearAllPoints then row.tagBg:ClearAllPoints() end
+                row.tagBg:SetPoint("RIGHT", row.rightText, "LEFT", -6, 0)
+                if row.tagBg.SetSize then row.tagBg:SetSize(tagWidth, 16) end
+                if data.tagBg then
+                    row.tagBg:SetColorTexture(unpack(data.tagBg))
+                    row.tagBg:Show()
+                    if row.tag.ClearAllPoints then row.tag:ClearAllPoints() end
+                    row.tag:SetPoint("RIGHT", row.tagBg, "RIGHT", -4, 0)
+                    row.tag:Show()
+                    row.text:SetPoint("RIGHT", row.tagBg, "LEFT", -6, 0)
+                else
+                    row.tagBg:Hide()
+                    if row.tag.ClearAllPoints then row.tag:ClearAllPoints() end
+                    row.tag:SetPoint("RIGHT", row.rightText, "LEFT", -6, 0)
+                    row.tag:Show()
+                    row.text:SetPoint("RIGHT", row.tag, "LEFT", -6, 0)
+                end
+            else
+                row.tag:Hide()
+                row.tagBg:Hide()
+                row.text:SetPoint("RIGHT", row.rightText, "LEFT", -8, 0)
+            end
             if data.icon then
                 row.icon = row.icon or row:CreateTexture(nil, "ARTWORK")
                 row.icon:SetSize(20, 20)
@@ -361,6 +403,15 @@ function Widgets.list(parent, onSelect, width)
         end
         for index = count + 1, #scroll.rows do scroll.rows[index]:Hide() end
     end
+    local function clampOffset()
+        local limit = math.max(0, #(scroll.data or {}) * 28 - viewportHeight())
+        if offset > limit then
+            offset = limit
+            if scroll.SetVerticalScroll then scroll:SetVerticalScroll(limit) end
+            local bar = scroll.ScrollBar
+            if bar and bar.SetValue then bar:SetValue(limit) end
+        end
+    end
     function scroll:setRows(rows)
         if inCombat() then return false end
         self.data = rows or {}
@@ -368,18 +419,22 @@ function Widgets.list(parent, onSelect, width)
         content:SetHeight(math.max(1, height))
         local bar = self.ScrollBar
         if bar and bar.Show then
-            if height > (self.GetHeight and self:GetHeight() or 360) then bar:Show() else bar:Hide() end
+            if height > viewportHeight() then bar:Show() else bar:Hide() end
         end
         -- Refrescar no debe perder la posición; si la lista se acorta, se ajusta al nuevo final.
-        local limit = math.max(0, height - (scroll.GetHeight and scroll:GetHeight() or 360))
-        if offset > limit then
-            offset = limit
-            if scroll.SetVerticalScroll then scroll:SetVerticalScroll(limit) end
-        end
+        clampOffset()
         render()
     end
-    scroll:SetScript("OnVerticalScroll", function(_, value)
+    hookScript(scroll, "OnVerticalScroll", function(_, value)
         offset = math.max(0, tonumber(value) or 0)
+        render()
+    end)
+    hookScript(scroll, "OnSizeChanged", function()
+        local bar = scroll.ScrollBar
+        if bar and bar.Show then
+            if #(scroll.data or {}) * 28 > viewportHeight() then bar:Show() else bar:Hide() end
+        end
+        clampOffset()
         render()
     end)
     return scroll
@@ -485,10 +540,11 @@ function Widgets.cards(parent, onSelect, width)
             if button.ClearAllPoints then button:ClearAllPoints() end
             button:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(i - 1) * 60)
             button.data = data
-            button.fill:SetColorTexture(data.key == self.selectedKey and 0.2 or 0.04,
-                data.key == self.selectedKey and 0.15 or 0.03,
-                data.key == self.selectedKey and 0.08 or 0.02,
-                data.key == self.selectedKey and 0.9 or 0.75)
+            local selected = data.key == self.selectedKey
+            button.fill:SetColorTexture(selected and 0.22 or 0.09,
+                selected and 0.16 or 0.07,
+                selected and 0.08 or 0.045,
+                selected and 0.95 or 0.88)
             button.band:SetColorTexture(unpack(data.accent or { 0.6, 0.6, 0.6 }))
             button.icon:SetTexture(data.icon or "")
             button.title:SetText(data.title or "")
@@ -496,6 +552,9 @@ function Widgets.cards(parent, onSelect, width)
             button.amount:SetText(data.right or "")
             if button.amount.SetTextColor then button.amount:SetTextColor(unpack(data.rightColor or { 1, 1, 1 })) end
             button.confidence:SetText(data.confidence or "")
+            if button.confidence.SetTextColor then
+                button.confidence:SetTextColor(unpack(data.confidenceColor or { 0.64, 0.58, 0.49 }))
+            end
             local textWidth = math.max(40, width - 52 - 120)
             for _, label in ipairs({ button.title, button.reason }) do
                 if label.ClearAllPoints then label:ClearAllPoints() end
@@ -528,12 +587,23 @@ function Widgets.metrics(parent, values)
         local item = frame("Frame", nil, strip)
         local fill = item:CreateTexture(nil, "BACKGROUND")
         fill:SetAllPoints()
-        fill:SetColorTexture(0.04, 0.03, 0.02, 0.75)
+        fill:SetColorTexture(0.11, 0.085, 0.055, 0.92)
+        item.fill = fill
         local edge = item:CreateTexture(nil, "BORDER")
         edge:SetPoint("BOTTOMLEFT", item, "BOTTOMLEFT", 0, 0)
         edge:SetPoint("BOTTOMRIGHT", item, "BOTTOMRIGHT", 0, 0)
         edge:SetSize(10, 1)
         edge:SetColorTexture(0.35, 0.27, 0.19, 1)
+        item.edge = edge
+        item.border = edge
+        local topLine = item:CreateTexture(nil, "ARTWORK")
+        topLine:SetPoint("TOPLEFT", item, "TOPLEFT", 0, 0)
+        topLine:SetPoint("TOPRIGHT", item, "TOPRIGHT", 0, 0)
+        if topLine.SetHeight then topLine:SetHeight(2) end
+        topLine:SetColorTexture(0.54, 0.42, 0.23, 1)
+        item.topLine = topLine
+        item.goldLine = topLine
+        item.gold = topLine
         item.value = text(item, "", 15, { 1, 1, 1 })
         item.value:SetPoint("TOP", item, "TOP", 0, -8)
         item.label = text(item, "", 11, { 0.64, 0.58, 0.49 })
@@ -567,7 +637,7 @@ function Widgets.checkbox(parent, label, checked, callback)
     local box = frame("CheckButton", nil, parent, "UICheckButtonTemplate")
     box:SetSize(28, 28)
     box:SetChecked(checked == true)
-    local caption = text(parent, label, 13)
+    local caption = text(box, label, 13)
     caption:SetPoint("LEFT", box, "RIGHT", 6, 0)
     box.label = caption
     box:SetScript("OnClick", function(self)

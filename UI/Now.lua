@@ -11,8 +11,8 @@ local COLORS = {
 }
 local ICONS = {
     auction = "INV_Misc_Coin_01", vendor = "INV_Misc_Bag_10", mail = "INV_Letter_15",
-    elsewhere = "INV_Box_01", trend_up = "INV_Misc_Gem_Emerald_01",
-    trend_down = "INV_Misc_Gem_Ruby_01", refresh = "INV_Misc_Note_01", zone = "INV_Misc_Map_01",
+    elsewhere = "INV_Box_01", trend_up = "INV_Misc_Coin_02",
+    trend_down = "INV_Misc_Coin_06", refresh = "INV_Misc_Note_01", zone = "INV_Misc_Map_01",
     sell_now = "INV_Misc_Coin_02", sell_wait = "INV_Misc_PocketWatch_01",
 }
 
@@ -33,6 +33,12 @@ local function confidence(value)
     if value >= 0.75 then return addon.L.NOW_HIGH end
     if value >= 0.5 then return addon.L.NOW_MEDIUM end
     return addon.L.NOW_LOW
+end
+
+local function confidenceColor(value)
+    if value >= 0.75 then return { 0.39, 0.9, 0.46 } end
+    if value >= 0.5 then return { 1, 0.82, 0.4 } end
+    return { 0.64, 0.58, 0.49 }
 end
 
 local function cardKey(card)
@@ -220,6 +226,7 @@ function NowUI:refresh()
         local id = card.id == "mail_other" and "mail" or card.id
         data[#data + 1] = { key = cardKey(card), card = card, title = title(card), reason = reason(card, current),
             right = amount(card), rightColor = COLORS[id], confidence = card.id == "refresh" and "" or confidence(card.confidence or 0),
+            confidenceColor = confidenceColor(card.confidence or 0),
             icon = "Interface/Icons/" .. (ICONS[id] or ICONS.refresh), accent = COLORS[id] }
     end
     local cards = self.widgets.cards
@@ -277,7 +284,7 @@ function NowUI:build(page)
     page.emptyText:SetText(addon.L.NOW_EMPTY)
     page.emptyText:Hide()
     self.inventoryButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-    self.inventoryButton:SetSize(150, 24)
+    self.inventoryButton:SetSize(272, 24)
     self.inventoryButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 450, 20)
     self.inventoryButton:SetText(addon.L.NOW_VIEW_INVENTORY)
     self.inventoryButton:SetScript("OnClick", function()

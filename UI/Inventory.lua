@@ -56,11 +56,18 @@ local function formatRow(row)
     local actionColor = row.action == "auction" and { 0.35, 0.9, 0.4 }
         or row.action == "vendor" and { 1, 0.8, 0.25 } or nil
     local color = row.stale and { 0.5, 0.5, 0.5 } or (row.action == "none" and { 0.65, 0.65, 0.65 } or nil)
-    local star = row.watched and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:14|t " or ""
-    return { key = row.key, itemID = row.itemID, text = star .. name .. " ×" .. row.qty,
+    local marks = ""
+    if row.reserved then marks = marks .. "|cffffd266[R]|r " end
+    if row.watched then marks = marks .. "|cff66ccff[*]|r " end
+    local tag = row.action == "auction" and "AH" or row.action == "vendor" and "Vend." or nil
+    local tagColor = row.action == "auction" and { 0.39, 0.9, 0.46 }
+        or row.action == "vendor" and { 1, 0.82, 0.4 } or nil
+    return { key = row.key, itemID = row.itemID, text = marks .. name .. " ×" .. row.qty,
         right = right, icon = itemIcon(row.itemID, row.key), color = color,
         rightColor = row.stale and color or actionColor or color,
         accent = not row.stale and actionColor or nil,
+        tag = tag, tagColor = tagColor,
+        tagBg = tagColor and { tagColor[1] * 0.16, tagColor[2] * 0.16, tagColor[3] * 0.16, 0.95 } or nil,
         row = row, name = name }
 end
 
@@ -149,6 +156,7 @@ end
 
 function InventoryUI:refresh()
     if inCombat() or not visible() or not self.page then return false end
+    if addon.Main and addon.Main.activeTab ~= nil and addon.Main.activeTab ~= "inventory" then return false end
     GoldPilotDB = GoldPilotDB or {}
     local db = GoldPilotDB
     local key = addon.AuctionHouse.houseKey()
@@ -250,7 +258,9 @@ function InventoryUI:build(page)
     if hint.SetTextColor then hint:SetTextColor(0.5, 0.5, 0.5) end
     hint:SetText(addon.L.INVENTORY_FILTER)
     local function updateHint(box)
-        if (box:GetText() or "") == "" and not (box.HasFocus and box:HasFocus()) then hint:Show() else hint:Hide() end
+        local empty = (box:GetText() or "") == ""
+        if empty and not (box.HasFocus and box:HasFocus()) then hint:Show() else hint:Hide() end
+        if self.filterClear and self.filterClear.SetShown then self.filterClear:SetShown(not empty) end
     end
     self.filterBox:SetScript("OnTextChanged", function(box)
         updateHint(box)
@@ -265,6 +275,20 @@ function InventoryUI:build(page)
         if box.ClearFocus then box:ClearFocus() end
     end)
     self.filterBox:SetScript("OnEnterPressed", function(box) if box.ClearFocus then box:ClearFocus() end end)
+    self.filterClear = CreateFrame("Button", nil, self.filterBox)
+    self.filterClear:SetSize(18, 18)
+    self.filterClear:SetPoint("RIGHT", self.filterBox, "RIGHT", -4, 0)
+    if self.filterClear.SetNormalFontObject then self.filterClear:SetNormalFontObject("GameFontNormalSmall") end
+    self.filterClear:SetText("x")
+    self.filterClear:Hide()
+    self.filterBox.clearButton = self.filterClear
+    self.filterClear:SetScript("OnClick", function()
+        if inCombat() then return end
+        self.filterBox:SetText("")
+        self.filter = ""
+        updateHint(self.filterBox)
+        self:refresh()
+    end)
     self.widgets.list.onSelect = function(formatted)
         if inCombat() then return end
         self.selected = formatted.row
@@ -273,14 +297,20 @@ function InventoryUI:build(page)
     end
     self.reserveButton = makeButton(page, addon.L.INVENTORY_RESERVE, DETAIL_X, function()
         GoldPilotDB.reserved = GoldPilotDB.reserved or {}
+        local maxReserve = math.max(0, self.selected.qty - self.selected.qtyBound)
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            local current = tonumber(GoldPilotDB.reserved[self.selected.key]) or 0
+            GoldPilotDB.reserved[self.selected.key] = math.min(maxReserve, current + 1)
+            self:refresh()
+            return
+        end
         if self.selected.reserved then
             GoldPilotDB.reserved[self.selected.key] = nil
             self:refresh()
             return
         end
-        local amount = IsShiftKeyDown and IsShiftKeyDown() and 1 or self.selected.qty
-        GoldPilotDB.reserved[self.selected.key] = math.min(self.selected.qty - self.selected.qtyBound,
-            (tonumber(GoldPilotDB.reserved[self.selected.key]) or 0) + amount)
+        GoldPilotDB.reserved[self.selected.key] = math.min(maxReserve,
+            (tonumber(GoldPilotDB.reserved[self.selected.key]) or 0) + self.selected.qty)
         self:refresh()
     end)
     self.watchButton = makeButton(page, addon.L.INVENTORY_WATCH, DETAIL_X + 130, function()
