@@ -8,7 +8,7 @@ local _, addon = ...
 --
 -- Solo con una pestaña de GoldPilot a la vista: el resumen es la misma lista que usa la
 -- pestaña Comprar de Blizzard, y fuera de la pestaña se la pisaríamos al jugador.
-local Sweep = { running = false, round = 0, seen = 0, checked = 0, rate = 0 }
+local Sweep = { running = false, round = 0, seen = 0, checked = 0, rate = 0, fullChecked = 0 }
 addon.Sweep = Sweep
 
 local GAP = 1          -- segundos entre rondas
@@ -24,6 +24,10 @@ local maxVendor = 0    -- precio de vendedor más alto conocido: por encima no p
 local lastPrice = 0
 local roundStarted = 0
 local waitingThrottle = false
+-- Objetos distintos vistos en la última ronda entera fiable. Una ronda que ve muchos menos no
+-- es una subasta que se ha vaciado: es una respuesta que no era el resumen (p. ej. la búsqueda
+-- por nombre de Scanner:findKey), y no debe borrar gangas.
+local ANOMALY_MIN, ANOMALY_RATIO = 40, 0.3
 
 local function now() return time() end
 
@@ -119,6 +123,14 @@ local function finishRound(priceCut)
     Sweep.lastRound = now()
     local elapsed = math.max(1, now() - roundStarted)
     Sweep.rate = math.floor(Sweep.checked / elapsed)
+    if not priceCut then
+        if Sweep.fullChecked >= ANOMALY_MIN and Sweep.checked < Sweep.fullChecked * ANOMALY_RATIO then
+            Sweep.anomalies = (Sweep.anomalies or 0) + 1
+            schedule(GAP, start)
+            return
+        end
+        Sweep.fullChecked = Sweep.checked
+    end
     local gone = {}
     for itemID, record in pairs(addon.Deals.items) do
         if not seenRound[itemID] and (not priceCut or (record.min and record.min <= lastPrice)) then
@@ -202,7 +214,7 @@ start = function()
 end
 
 local function onResults()
-    if not Sweep.running then return end
+    if not Sweep.running or addon.Scanner.finding then return end
     readNew()
     schedule(0, step) -- la página siguiente en cuanto el servidor lo permita
 end
@@ -233,7 +245,7 @@ addon.Modules:register("sweep", {
         addon.Events:subscribe("sweep", "AUCTION_HOUSE_BROWSE_FAILURE", function()
             if Sweep.running then Sweep.running = false; schedule(STALL, start) end
         end)
-        addon.Events:subscribe("sweep", "GOLDPILOT_AH_CLOSED", function() Sweep:stop(); checkedMin = {} end)
+        addon.Events:subscribe("sweep", "GOLDPILOT_AH_CLOSED", function() Sweep:stop(); checkedMin = {}; Sweep.fullChecked = 0 end)
         addon.Events:subscribe("sweep", "GOLDPILOT_SCAN_DONE", function() Sweep:start() end)
         addon.Events:subscribe("sweep", "GOLDPILOT_SCAN_STARTED", function() Sweep:start() end)
         addon.Events:subscribe("sweep", "GOLDPILOT_SETTING_CHANGED", function(key)

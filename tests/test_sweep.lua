@@ -118,6 +118,30 @@ return {
         addon.Sweep:stop()
     end,
 
+    ["sweep no borra gangas si una ronda ve muchísimos menos objetos que la anterior"] = function(addon, mock)
+        local h = setup(addon, mock)
+        addon.Scanner.house("Alliance").byItem[1001] = { 250, 1 }
+        addon.Deals.evaluate(1001)
+        local full = {}
+        for i = 1, 60 do full[i] = { 100000 + i, 5000 + i } end
+        h.state.results = full
+        addon.Sweep:start()
+        h.advance(60)
+        assert(addon.Sweep.fullChecked == 60, "la ronda entera fiable ve los 60 objetos")
+        assert(addon.Deals.items[1001] == nil, "sin anomalía, lo que no aparece se retira")
+        addon.Scanner.house("Alliance").byItem[1001] = { 250, 1 }
+        addon.Deals.evaluate(1001)
+        -- Respuesta ajena (una sola página con pocos objetos) leída como ronda entera.
+        h.state.results = { { 100001, 5001 } }
+        addon.Sweep:stop()
+        addon.Sweep.round = 5
+        addon.Sweep:start()
+        h.advance(60)
+        assert(addon.Deals.items[1001] ~= nil, "una ronda anómala no borra gangas")
+        assert((addon.Sweep.anomalies or 0) >= 1)
+        addon.Sweep:stop()
+    end,
+
     ["sweep retira al acabar la ronda las gangas que no ha visto"] = function(addon, mock)
         local h = setup(addon, mock)
         addon.Scanner.house("Alliance").byItem[1001] = { 250, 1 }

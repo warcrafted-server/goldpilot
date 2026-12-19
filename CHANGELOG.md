@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.10] - 2026-12-19
+
+Versión de parche: corrige un riesgo en la vigilancia.
+
+### Corregido
+- La vigilancia ya no borra todas las gangas ni la lista de la compra si una ronda recibe una respuesta que no era el resumen de la subasta (por ejemplo la búsqueda por nombre de un equipo con variantes): una ronda entera que ve menos del 30 % de los objetos de la anterior se descarta sin retirar nada.
+- La vigilancia ignora las respuestas del resumen mientras se busca la clave de un equipo.
+
 ## [0.46.9] - 2026-12-19
 
 Versión de parche: solo cambia el diagnóstico.
