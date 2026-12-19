@@ -78,12 +78,12 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.46.6 | 379e7af | Combate: sin ventanas en combate | no | no |
 | 0.46.7 | cf7e717 | Rendimiento: barra de escaneo, Mis subastas y buscador de la lista negra | no | no |
 | 0.46.8 | 9e49b74 | Tope acumulado de lo no probado y poda de datos guardados | no | no |
-| 0.51.6 | pendiente | Fabricar: correcciones de base (recetas, bolsas y banco, precios e historial) | no | no |
-| 0.52.0 | pendiente | Fabricar: «Sube habilidad» incluye verdes, ordena por coste por punto y avisa del stock limitado | no | no |
-| 0.53.0 | pendiente | Fabricar: selector de venta, cantidades x1/x5/hasta gris, botón + GP Compras y reactivos por procedencia | no | no |
-| 0.54.0 | pendiente | Fabricar: avisos de producto saturado, depósito en riesgo y reactivo con anuncio cebo; el equipo suma las unidades de sus variantes | no | no |
-| 0.55.0 | pendiente | Fabricar: los reactivos que sabes fabricar se valoran por el coste de sus materiales si sale más barato que comprarlos | no | no |
-| 0.56.0 | pendiente | Fabricar: vista «Plan de subida» con los pasos, el resumen y los reactivos del plan para + GP Compras | no | no |
+| 0.51.6 | b99ee02 | Fabricar: correcciones de base (recetas, bolsas y banco, precios e historial) | no | no |
+| 0.52.0 | afac859 | Fabricar: «Sube habilidad» incluye verdes, ordena por coste por punto y avisa del stock limitado | no | no |
+| 0.53.0 | d75c521 | Fabricar: selector de venta, cantidades x1/x5/hasta gris, botón + GP Compras y reactivos por procedencia | no | no |
+| 0.54.0 | 7ce0e04 | Fabricar: avisos de producto saturado, depósito en riesgo y reactivo con anuncio cebo; el equipo suma las unidades de sus variantes | no | no |
+| 0.55.0 | bebe2b7 | Fabricar: los reactivos que sabes fabricar se valoran por el coste de sus materiales si sale más barato que comprarlos | no | no |
+| 0.56.0 | 97d22e0 | Fabricar: vista «Plan de subida» con los pasos, el resumen y los reactivos del plan para + GP Compras | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
