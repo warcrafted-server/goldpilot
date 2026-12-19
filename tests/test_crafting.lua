@@ -368,6 +368,135 @@ return {
         assert(large.depositRisk == nil and large.deposit == nil, "con ganancia grande no hay riesgo")
     end,
 
+    ["crafting: una barra fabricada con mineral barato gana a la barra de subasta y abarata la receta final"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = {
+            [100] = { name = "Barra", sell = 0, stack = 20, class = 7 },
+            [200] = { name = "Mineral", sell = 1, stack = 20, class = 7 },
+            [500] = { name = "Producto", sell = 0, stack = 1, class = 4 },
+        }
+        GoldPilotDB = {
+            houses = { h = { cut = 0 } },
+            prices = { h = {
+                [200] = { last = { t = 50, min = 100, p50 = 100, qty = 20 } },
+                [100] = { last = { t = 100, min = 500, p50 = 500, qty = 20 } },
+                [500] = { last = { t = 100, min = 2000, p50 = 2000, qty = 20 } },
+            } },
+            chars = { Player = { bags = {}, recipes = {
+                ["164"] = { name = "Herrería", skill = 100, max = 150, t = 1, list = {
+                    [20] = { n = "Barra", o = 100, q = 1, d = 1, u = true, t = 300,
+                        r = { { q = 2, ids = { 200 } } } },
+                } },
+                ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = {
+                    [10] = { n = "Producto", o = 500, q = 1, d = 1, u = true, t = 300,
+                        r = { { q = 1, ids = { 100 } } } },
+                } },
+            } } },
+        }
+        local item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(item.status == "ok" and item.usesCraft == true, "usa el intermedio de otra profesión del personaje")
+        assert(item.cost == 200 and item.reagents[1].source == "craft" and item.reagents[1].unit == 200,
+            "2 minerales de 100 = 200, más barato que la barra de subasta (500)")
+        assert(item.reagents[1].itemID == 100 and item.reagents[1].sub.id == 20
+            and item.reagents[1].sub.name == "Barra" and item.reagents[1].sub.skillUp == true,
+            "guarda el desglose del maker elegido")
+        assert(item.reagents[1].sub.reagents[1].itemID == 200 and item.reagents[1].sub.reagents[1].source == "ah")
+        assert(item.reagents[1].sub.reagents[1].owned == 0 and item.reagents[1].sub.reagents[1].have == 0)
+        assert(item.oldest == 50, "la fecha más antigua cuenta los subreactivos")
+    end,
+
+    ["crafting: si fabricar el intermedio sale más caro o igual, se compra"] = function(addon)
+        local prices = { ah = { [200] = { min = 150 }, [100] = { min = 150 }, [500] = { min = 2000 } } }
+        local ctx = ctxWith(prices, { cut = 0, makers = {
+            [100] = { { id = 20, recipe = { n = "Barra", o = 100, q = 1, d = 1, u = true, t = 300,
+                r = { { q = 2, ids = { 200 } } } }, skill = 100 } },
+        } })
+        local recipe = { n = "Producto", o = 500, q = 1, d = 1, u = true, t = 300, r = { { q = 1, ids = { 100 } } } }
+        local result = addon.Crafting.evaluate(10, recipe, ctx)
+        assert(result.status == "ok" and result.usesCraft == nil)
+        assert(result.cost == 150 and result.reagents[1].source == "ah" and result.reagents[1].unit == 150,
+            "la barra de subasta (150) gana a fabricarla (300)")
+        prices.ah[200] = { min = 75 }
+        result = addon.Crafting.evaluate(10, recipe, ctx)
+        assert(result.cost == 150 and result.reagents[1].source == "ah" and result.usesCraft == nil,
+            "en empate (150) se compra: fabricar solo gana si es estrictamente más barato")
+    end,
+
+    ["crafting: un ciclo A<->B no se cuelga ni cuenta doble"] = function(addon)
+        local makers = {
+            [300] = { { id = 1, recipe = { n = "A", o = 300, q = 1, r = { { q = 1, ids = { 301 } } } }, skill = 100 } },
+            [301] = { { id = 2, recipe = { n = "B", o = 301, q = 1, r = { { q = 1, ids = { 300 } } } }, skill = 100 } },
+        }
+        local prices = { ah = { [300] = { min = 50 }, [301] = { min = 1000 } } }
+        local ctx = ctxWith(prices, { cut = 0, makers = makers })
+        local resultA = addon.Crafting.evaluate(1, makers[300][1].recipe, ctx)
+        assert(resultA.status == "ok" and resultA.cost == 50 and resultA.usesCraft == true,
+            "B se fabrica con A comprada a 50; no vuelve a fabricar A")
+        assert(resultA.reagents[1].sub.id == 2 and resultA.reagents[1].sub.reagents[1].source == "ah",
+            "el ciclo se corta con la subasta")
+        local resultB = addon.Crafting.evaluate(2, makers[301][1].recipe, ctx)
+        assert(resultB.status == "ok" and resultB.cost == 50 and resultB.reagents[1].source == "ah",
+            "al valorar B, A se compra y B no se cuenta dos veces")
+    end,
+
+    ["crafting: profundidad 2 no expande la tercera capa"] = function(addon)
+        local makers = {
+            [1] = { { id = 11, recipe = { n = "Mineral refinado", o = 1, q = 1, r = { { q = 1, ids = { 9 } } } }, skill = 100 } },
+            [2] = { { id = 12, recipe = { n = "Barra", o = 2, q = 1, r = { { q = 2, ids = { 1 } } } }, skill = 100 } },
+            [3] = { { id = 13, recipe = { n = "Pieza", o = 3, q = 1, r = { { q = 2, ids = { 2 } } } }, skill = 100 } },
+        }
+        local prices = { ah = {
+            [1] = { min = 100 }, [9] = { min = 1 }, [2] = { min = 9999 }, [3] = { min = 9999 }, [500] = { min = 9999 },
+        } }
+        local ctx = ctxWith(prices, { cut = 0, makers = makers })
+        local product = { n = "Producto", o = 500, q = 1, r = { { q = 1, ids = { 3 } } } }
+        local result = addon.Crafting.evaluate(20, product, ctx)
+        assert(result.status == "ok" and result.usesCraft == true)
+        assert(result.cost == 400, "2 barras de 2 minerales a 100 = 400; el mineral no se fabrica a 1")
+        local sub = result.reagents[1].sub
+        assert(sub.id == 13 and sub.reagents[1].sub.id == 12)
+        assert(sub.reagents[1].sub.reagents[1].source == "ah" and sub.reagents[1].sub.reagents[1].itemID == 1,
+            "la pieza usa barras y las barras compran el mineral; la receta del mineral no se expande")
+    end,
+
+    ["crafting: shoppingNeeds expande el intermedio a sus minerales y descuenta lo que se tiene"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [100] = { name = "Barra", class = 7 }, [200] = { name = "Mineral", class = 7 },
+            [500] = { name = "Producto", class = 4 } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0 } },
+            prices = { h = {
+                [200] = { last = { t = 100, min = 100, p50 = 100, qty = 20 } },
+                [100] = { last = { t = 100, min = 500, p50 = 500, qty = 20 } },
+                [500] = { last = { t = 100, min = 2000, p50 = 2000, qty = 20 } },
+            } },
+            chars = { Player = { bags = { [100] = 1, [200] = 1 }, recipes = {
+                ["164"] = { name = "Herrería", skill = 100, max = 150, t = 1, list = {
+                    [20] = { n = "Barra", o = 100, q = 1, d = 1, u = true, t = 300,
+                        r = { { q = 2, ids = { 200 } } } },
+                } },
+                ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = {
+                    [10] = { n = "Producto", o = 500, q = 1, d = 1, u = true, t = 300,
+                        r = { { q = 3, ids = { 100 } } } },
+                } },
+            } } },
+        }
+        local item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(item.reagents[1].source == "craft" and item.reagents[1].owned == 1)
+        local needs = addon.Crafting.shoppingNeeds(item, 1)
+        assert(#needs == 1 and needs[1].itemID == 200)
+        assert(needs[1].qty == 3, "faltan 2 barras -> 2 fabricaciones -> 4 minerales - 1 que tienes = 3")
+        assert(needs[1].max == math.ceil(100 * 1.2))
+        local twice = addon.Crafting.shoppingNeeds(item, 2)
+        assert(#twice == 1 and twice[1].qty == 9, "3*2 - 1 = 5 barras -> 10 minerales - 1 = 9")
+        local merged = addon.Crafting.shoppingNeeds({ reagents = {
+            { itemID = 200, quantity = 2, unit = 100, source = "ah", owned = 0 },
+            { itemID = 200, quantity = 3, unit = 100, source = "ah", owned = 0 },
+        } }, 1)
+        assert(#merged == 1 and merged[1].itemID == 200 and merged[1].qty == 5 and merged[1].max == 120,
+            "el mismo itemID se suma en una sola entrada")
+    end,
+
     ["crafting: reactivo de subasta con anuncio suelto muy barato marca cebo"] = function(addon)
         local prices = { ah = { [4234] = { min = 10, p50 = 100 }, [500] = { min = 1700 } }, buy = { [2320] = 50 } }
         local result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))

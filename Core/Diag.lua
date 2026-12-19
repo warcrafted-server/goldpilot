@@ -523,8 +523,13 @@ function addon.Diag:craft()
             if index > 25 then break end
             local reagents = {}
             for position, reagent in ipairs(item.reagents) do
-                reagents[position] = { id = reagent.itemID, n = reagent.quantity, unidad = reagent.unit,
-                    origen = reagent.source, t = reagent.t, tengo = reagent.have }
+                local entry = { id = reagent.itemID, n = reagent.quantity, unidad = reagent.unit,
+                    origen = reagent.source, fuente = reagent.source, t = reagent.t, tengo = reagent.have }
+                if reagent.source == "craft" and reagent.sub then
+                    entry.receta = { id = reagent.sub.id, nombre = reagent.sub.name }
+                    entry.recetaID, entry.recetaNombre = reagent.sub.id, reagent.sub.name
+                end
+                reagents[position] = entry
             end
             list[#list + 1] = { id = item.id, nombre = item.name, producto = item.output, unidades = item.quantity,
                 estado = item.status, coste = item.cost, ingreso = item.income, via = item.via,

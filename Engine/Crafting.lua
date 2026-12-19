@@ -19,6 +19,7 @@ Crafting.BAIT = 0.7         -- anuncio suelto muy barato frente a lo habitual
 -- Probabilidad aproximada de subir un punto de habilidad según la dificultad de la receta.
 Crafting.CHANCE = { [0] = 1, [1] = 0.75, [2] = 0.25 }
 Crafting.SHOP_MARGIN = 1.2 -- margen sobre el precio unitario al añadir reactivos a GP Compras
+Crafting.CRAFT_DEPTH = 2 -- capas de fabricación que se valoran al calcular un reactivo fabricado
 
 local function number(value)
     value = tonumber(value)
@@ -42,14 +43,25 @@ local function reagentPrice(itemID, ctx)
     return best
 end
 
--- Valora una ranura de reactivo con varios objetos alternativos: gana el más barato.
-local function slotCost(slot, ctx)
+local craftUnit
+
+-- Valora una ranura de reactivo con varios objetos alternativos: gana el más barato entre
+-- la subasta, el vendedor y lo que el personaje sepa fabricar.
+local function slotCost(slot, ctx, visiting)
     local chosen
     for _, itemID in ipairs(slot.ids) do
         local price = reagentPrice(itemID, ctx)
         if price and (not chosen or price.unit < chosen.unit) then
             chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t, qty = price.qty,
                 p50 = price.p50, limited = price.limited }
+        end
+    end
+    if visiting then
+        for _, itemID in ipairs(slot.ids) do
+            local craft = craftUnit(itemID, ctx, 1, visiting)
+            if craft and (not chosen or craft.unit < chosen.unit) then
+                chosen = { itemID = itemID, unit = craft.unit, source = "craft", t = craft.t, sub = craft }
+            end
         end
     end
     return chosen
@@ -107,6 +119,58 @@ local function quantityOf(recipe)
     return quantity
 end
 
+-- Coste unitario de fabricar itemID con la mejor receta del personaje: { unit, id, name, skillUp,
+-- quantity, reagents, t }. `depth` limita las capas de fabricación recursivas.
+craftUnit = function(itemID, ctx, depth, visiting)
+    local makers = ctx.makers and ctx.makers[itemID]
+    if not makers or visiting[itemID] then return nil end
+    visiting[itemID] = true
+    local best
+    for _, maker in ipairs(makers) do
+        local recipe = maker.recipe
+        if type(recipe) == "table" and type(recipe.r) == "table" then
+            local cost, valid, oldest = 0, true, nil
+            local reagents = {}
+            for _, slot in ipairs(recipe.r) do
+                local chosen
+                for _, id in ipairs(slot.ids) do
+                    local price = reagentPrice(id, ctx)
+                    if price and (not chosen or price.unit < chosen.unit) then
+                        chosen = { itemID = id, unit = price.unit, source = price.source, t = price.t }
+                    end
+                    if depth < Crafting.CRAFT_DEPTH then
+                        local sub = craftUnit(id, ctx, depth + 1, visiting)
+                        if sub and (not chosen or sub.unit < chosen.unit) then
+                            chosen = { itemID = id, unit = sub.unit, source = "craft", t = sub.t, sub = sub }
+                        end
+                    end
+                end
+                if not chosen then
+                    valid = false
+                    break
+                end
+                local quantity = tonumber(slot.q) or 1
+                cost = cost + chosen.unit * quantity
+                local owned = math.max(0, tonumber(ctx.have and ctx.have(chosen.itemID)) or 0)
+                reagents[#reagents + 1] = { itemID = chosen.itemID, quantity = quantity, unit = chosen.unit,
+                    source = chosen.source, sub = chosen.sub, t = chosen.t, owned = owned,
+                    have = math.min(quantity, owned) }
+                if chosen.t and (not oldest or chosen.t < oldest) then oldest = chosen.t end
+            end
+            if valid then
+                local quantity = quantityOf(recipe)
+                local unit = cost / quantity
+                if not best or unit < best.unit then
+                    best = { unit = unit, id = maker.id, name = recipe.n, skillUp = skillsUp(recipe, maker.skill),
+                        quantity = quantity, reagents = reagents, t = oldest }
+                end
+            end
+        end
+    end
+    visiting[itemID] = nil
+    return best
+end
+
 -- Valora una receta. ctx: cut, ah(itemID) -> { min, p50 }, vendorBuy(itemID), vendorSell(itemID),
 -- have(itemID) -> unidades en bolsas, skill.
 function Crafting.evaluate(id, recipe, ctx)
@@ -117,8 +181,10 @@ function Crafting.evaluate(id, recipe, ctx)
     if skillUp then result.chance = Crafting.CHANCE[tonumber(recipe.d)] or 0.75 end
     if t and skill then result.pointsLeft = math.max(0, t - skill) end
     local cost, costOwned, oldest = 0, 0, nil
+    local visiting = {}
+    if recipe.o then visiting[tonumber(recipe.o) or recipe.o] = true end
     for _, slot in ipairs(recipe.r) do
-        local chosen = slotCost(slot, ctx)
+        local chosen = slotCost(slot, ctx, visiting)
         if not chosen then
             result.missing[#result.missing + 1] = slot.ids[1]
         else
@@ -132,9 +198,10 @@ function Crafting.evaluate(id, recipe, ctx)
             if limited then result.limited = true end
             local bait = chosen.source == "ah" and chosen.p50 ~= nil and chosen.unit < chosen.p50 * Crafting.BAIT
             if bait then result.bait = true end
+            if chosen.source == "craft" then result.usesCraft = true end
             result.reagents[#result.reagents + 1] = { itemID = chosen.itemID, quantity = slot.q,
                 unit = chosen.unit, source = chosen.source, have = have, owned = owned, t = chosen.t,
-                short = short or nil, limited = limited or nil, bait = bait or nil }
+                short = short or nil, limited = limited or nil, bait = bait or nil, sub = chosen.sub }
             if chosen.t and (not oldest or chosen.t < oldest) then oldest = chosen.t end
         end
     end
@@ -169,19 +236,35 @@ end
 -- Reactivos de subasta que faltan para fabricar `crafts` veces: { itemID, qty, max } con el
 -- precio máximo por unidad ya con margen. Los que ya se tienen de sobra no entran.
 function Crafting.shoppingNeeds(item, crafts)
-    local result = {}
-    crafts = tonumber(crafts) or 1
-    for _, reagent in ipairs(item and item.reagents or {}) do
-        if reagent.source == "ah" then
+    local result, byItem = {}, {}
+    local function add(itemID, qty, unit)
+        local entry = byItem[itemID]
+        local max = math.ceil(unit * Crafting.SHOP_MARGIN)
+        if entry then
+            entry.qty = entry.qty + qty
+            if max > entry.max then entry.max = max end
+        else
+            entry = { itemID = itemID, qty = qty, max = max }
+            byItem[itemID] = entry
+            result[#result + 1] = entry
+        end
+    end
+    local function collect(reagents, times)
+        for _, reagent in ipairs(reagents or {}) do
             local owned = tonumber(reagent.owned) or tonumber(reagent.have) or 0
-            local qty = (tonumber(reagent.quantity) or 0) * crafts - owned
-            local unit = tonumber(reagent.unit)
-            if qty > 0 and reagent.itemID and unit then
-                result[#result + 1] = { itemID = reagent.itemID, qty = qty,
-                    max = math.ceil(unit * Crafting.SHOP_MARGIN) }
+            local qty = (tonumber(reagent.quantity) or 0) * times - owned
+            if reagent.source == "ah" then
+                local unit = tonumber(reagent.unit)
+                if qty > 0 and reagent.itemID and unit then add(reagent.itemID, qty, unit) end
+            elseif reagent.source == "craft" and reagent.sub and qty > 0 then
+                local subQuantity = tonumber(reagent.sub.quantity) or 1
+                if subQuantity <= 0 then subQuantity = 1 end
+                local subCrafts = math.ceil(qty / subQuantity)
+                if subCrafts > 0 then collect(reagent.sub.reagents, subCrafts) end
             end
         end
     end
+    collect(item and item.reagents, tonumber(crafts) or 1)
     return result
 end
 
@@ -317,11 +400,24 @@ function Crafting.build(db, houseKey, characterName, now, options)
         return { min = observed.min, p50 = observed.p50, qty = observed.qty, t = observed.t, typical = typical }
     end
     local saved = addon.Recipes and addon.Recipes.saved(characterName) or {}
-    local wanted = {}
+    local wanted, makers = {}, {}
     for _, profession in pairs(saved) do
-        for _, recipe in pairs(type(profession.list) == "table" and profession.list or {}) do
-            if type(recipe) == "table" and tonumber(recipe.o) then wanted[tonumber(recipe.o)] = true end
+        local skill = tonumber(profession.skill)
+        for id, recipe in pairs(type(profession.list) == "table" and profession.list or {}) do
+            if type(recipe) == "table" and tonumber(recipe.o) then
+                local output = tonumber(recipe.o)
+                wanted[output] = true
+                local list = makers[output]
+                if not list then list = {}; makers[output] = list end
+                list[#list + 1] = { id = id, recipe = recipe, skill = skill }
+            end
         end
+    end
+    for _, list in pairs(makers) do
+        table.sort(list, function(a, b)
+            if type(a.id) == "number" and type(b.id) == "number" then return a.id < b.id end
+            return tostring(a.id) < tostring(b.id)
+        end)
     end
     local variants = variantPrices(db, houseKey, wanted, now, maxAge)
     local plain = auction
@@ -342,6 +438,7 @@ function Crafting.build(db, houseKey, characterName, now, options)
                 return vendor and vendor.price
             end,
             have = function(itemID) return bagCount(db, characterName, itemID) end,
+            makers = makers,
         }
         output[key] = { name = profession.name, skill = profession.skill, max = profession.max,
             t = profession.t, list = Crafting.analyze(profession.list, ctx) }

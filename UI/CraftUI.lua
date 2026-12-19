@@ -156,6 +156,9 @@ function CraftUI:detail(item)
         end
         addLine(lines, L.CRAFT_COST, addon.Theme.money(item.cost))
         addLine(lines, L.CRAFT_COST_OWNED, addon.Theme.money(item.costOwned))
+        if item.usesCraft then
+            lines[#lines + 1] = { text = L.CRAFT_USES_CRAFT, color = SOFT, size = 11, gap = 4 }
+        end
         addLine(lines, item.via == "vendor" and L.CRAFT_INCOME_VENDOR or L.CRAFT_INCOME_AH, addon.Theme.money(item.income))
         if item.crashed then lines[#lines + 1] = { text = L.CRAFT_CRASHED, color = RED, size = 11, gap = 4 } end
         if item.inflated then
@@ -179,21 +182,40 @@ function CraftUI:detail(item)
         end
     end
     if item.limited then lines[#lines + 1] = { text = L.CRAFT_LIMITED, color = RED, size = 11, gap = 4 } end
+    local function sourceLabel(source)
+        if source == "vendor" then return L.CRAFT_SRC_VENDOR end
+        if source == "craft" then return L.CRAFT_SRC_CRAFT end
+        return L.CRAFT_SRC_AH
+    end
+    local function subReagents(reagent, indent)
+        for _, sub in ipairs(reagent.sub and reagent.sub.reagents or {}) do
+            local text = string.format("%s%d × %s · %s", indent, sub.quantity, itemName(sub.itemID), sourceLabel(sub.source))
+            if sub.source == "craft" and sub.sub and sub.sub.skillUp then
+                text = text .. " · " .. L.CRAFT_SUB_SKILL_UP
+            end
+            addLine(lines, text, addon.Theme.money(sub.unit * sub.quantity))
+            if sub.source == "craft" and sub.sub then subReagents(sub, indent .. "  ") end
+        end
+    end
     local function reagentsOf(source, heading)
         local shown = false
         for _, reagent in ipairs(item.reagents) do
             if reagent.source == source then
                 if not shown then section(lines, heading); shown = true end
-                local sourceLabel = reagent.source == "vendor" and L.CRAFT_SRC_VENDOR or L.CRAFT_SRC_AH
                 local text = string.format("%d × %s", reagent.quantity, itemName(reagent.itemID))
                 if reagent.have > 0 then text = text .. string.format(L.CRAFT_HAVE, reagent.have) end
                 if reagent.bait then text = text .. " · " .. L.CRAFT_BAIT_REAGENT end
-                addLine(lines, text, addon.Theme.money(reagent.unit * reagent.quantity) .. " · " .. sourceLabel)
+                if reagent.source == "craft" and reagent.sub and reagent.sub.skillUp then
+                    text = text .. " · " .. L.CRAFT_SUB_SKILL_UP
+                end
+                addLine(lines, text, addon.Theme.money(reagent.unit * reagent.quantity) .. " · " .. sourceLabel(reagent.source))
+                if reagent.source == "craft" then subReagents(reagent, "    ") end
             end
         end
     end
     reagentsOf("vendor", L.CRAFT_SECTION_VENDOR)
     reagentsOf("ah", L.CRAFT_SECTION_AH)
+    reagentsOf("craft", L.CRAFT_SECTION_CRAFT)
     return lines
 end
 

@@ -195,4 +195,47 @@ return {
         assert(text:find(L.CRAFT_BAIT_REAGENT, 1, true), "el reactivo cebo se marca en su sección")
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
+
+    ["fabricar: sección Lo fabricas tu con subreactivos, fuente y sube habilidad"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        local house = addon.AuctionHouse.houseKey()
+        mock.items[100] = { name = "Barra de cobre", class = 7, subclass = 6 }
+        mock.items[200] = { name = "Mineral de cobre", class = 7, subclass = 6 }
+        mock.items[502] = { name = "Espada", class = 4, subclass = 1, sell = 0 }
+        GoldPilotDB.prices[house][200] = priced(100)
+        GoldPilotDB.prices[house][100] = priced(500)
+        GoldPilotDB.prices[house][502] = priced(2000)
+        GoldPilotDB.chars.Ana.recipes["164"] = { name = "Herrería", skill = 100, max = 225, t = 1, list = {
+            [20] = { n = "Barra de cobre", o = 100, q = 1, d = 1, u = true, t = 300,
+                r = { { q = 2, ids = { 200 } } } },
+        } }
+        GoldPilotDB.chars.Ana.recipes["171"] = { name = "Armería", skill = 100, max = 225, t = 1, list = {
+            [30] = { n = "Espada", o = 502, q = 1, d = 1, u = true, t = 300,
+                r = { { q = 1, ids = { 100 } } } },
+        } }
+        GoldPilotCharDB.craftProfession = "171"
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui, L = addon.CraftUI, addon.L
+        local rows = ui.widgets.list.data
+        assert(#rows == 1 and rows[1].key == 30)
+        local text = detailText(ui.widgets.detail)
+        assert(text:find(L.CRAFT_SECTION_CRAFT, 1, true), "sección Lo fabricas tu")
+        assert(text:find(L.CRAFT_USES_CRAFT, 1, true), "aviso del coste de los materiales")
+        assert(text:find("Barra de cobre", 1, true) and text:find("Mineral de cobre", 1, true), "reactivo y subreactivo")
+        assert(text:find(L.CRAFT_SRC_AH, 1, true), "de dónde sale el subreactivo")
+        assert(text:find(L.CRAFT_SUB_SKILL_UP, 1, true), "marca sube habilidad de la subreceta")
+        local originalShopping = addon.Shopping
+        local calls = {}
+        addon.Shopping = {
+            get = function() return nil end,
+            set = function(id, max, qty) calls[#calls + 1] = { id, max, qty }; return true end,
+        }
+        ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
+        addon.Shopping = originalShopping
+        assert(#calls == 1 and calls[1][1] == 200 and calls[1][2] == 120 and calls[1][3] == 2,
+            "+ GP Compras añade los minerales del intermedio")
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
 }

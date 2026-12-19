@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.55.0] - 2026-12-19
+
+Versión menor: en «Fabricar», los reactivos que el personaje sabe fabricar se valoran por lo que cuesta fabricarlos si sale más barato que comprarlos.
+
+### Añadido
+- En «Fabricar», un reactivo que el personaje sabe fabricar (barras, cuero curtido, telas, etc.) se valora por el coste de sus materiales si sale más barato que comprarlo en la subasta o al vendedor; si fabricarlo sale más caro, se sigue comprando. Incluye los intermedios de cualquier profesión del mismo personaje.
+- El detalle muestra una sección «Lo fabricas tu» con esos reactivos, sus subreactivos y de dónde salen, y marca «sube habilidad» si la receta intermedia la sube. También avisa de que el coste es el de sus materiales.
+- El botón «+ GP Compras» añade los materiales de subasta que faltan para fabricar los intermedios, descontando lo que ya tienes en bolsas.
+- El diagnóstico de «Fabricar» indica la fuente de cada reactivo y, si es fabricado, la receta intermedia.
+
 ## [0.54.0] - 2026-12-19
 
 Versión menor: avisos de mercado en «Fabricar».
