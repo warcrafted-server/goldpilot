@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.51.0] - 2026-12-19
+
+Versión menor: pestaña «Fabricar».
+
+### Añadido
+- Pestaña «Fabricar» en la ventana de `/gpilot` (entre Zonas y Ajustes): para cada profesión guardada, lista las recetas que sabes ordenadas por ganancia, con el detalle del coste de cada reactivo, el ingreso neto y la ganancia con y sin lo que ya tienes en bolsas, el aviso de precio hundido y la marca de las que suben habilidad. La vista «Sube habilidad» muestra solo las naranjas y amarillas, de menor a mayor pérdida.
+- Traducciones del texto nuevo en los 10 idiomas del addon (las de idiomas distintos del español usan el texto en inglés hasta que se revisen).
+
 ## [0.50.0] - 2026-12-19
 
 Versión menor: motor de «Qué fabricar» (aún sin pantalla).

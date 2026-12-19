@@ -12,7 +12,7 @@
 ## Notes-zhCN: WoW Forever 的经济与拍卖行顾问。
 ## Notes-zhTW: WoW Forever 的經濟與拍賣場顧問。
 ## Author: WarCrafted
-## Version: 0.50.0
+## Version: 0.51.0
 ## X-Curse-Project-ID: 1827348
 ## IconTexture: Interface/AddOns/GoldPilot/Media/Icon
 ## SavedVariables: GoldPilotDB
@@ -95,6 +95,7 @@ UI/Now.lua
 UI/TradingUI.lua
 UI/RouteMap.lua
 UI/Zones.lua
+UI/CraftUI.lua
 UI/SessionHUD.lua
 UI/Tooltip.lua
 UI/Minimap.lua

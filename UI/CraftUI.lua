@@ -1,0 +1,214 @@
+local _, addon = ...
+
+-- Pestaña «Fabricar»: de las recetas que sabes, cuáles dejan oro (comprando los reactivos en la
+-- subasta o al vendedor y vendiendo el producto) y cuáles suben habilidad. El oro manda el
+-- orden. Los datos salen de Engine/Crafting con lo que GoldPilot guardó al abrir cada profesión.
+local CraftUI = {}
+addon.CraftUI = CraftUI
+
+local GREEN, RED, GRAY = { 0.35, 0.9, 0.4 }, { 1, 0.3, 0.25 }, { 0.65, 0.65, 0.65 }
+local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.55, 0.5, 0.42 }, { 0.78, 0.72, 0.55 }
+
+local function combat()
+    return InCombatLockdown and InCombatLockdown()
+end
+
+local function visible()
+    return addon.Main and addon.Main.frame and addon.Main.frame.IsShown and addon.Main.frame:IsShown()
+end
+
+local function currentTime()
+    local ok, value = addon.Compat.call("time")
+    return ok and tonumber(value) or 0
+end
+
+local function characterName()
+    local _, name = addon.Compat.call("UnitName", "player")
+    return type(name) == "string" and name or "unknown"
+end
+
+-- Dinero con signo: las pérdidas salen en rojo con un menos delante.
+local function signed(copper)
+    if copper < 0 then return "-" .. addon.Theme.money(-copper), RED end
+    return addon.Theme.money(copper), copper > 0 and GREEN or GRAY
+end
+
+local function itemName(itemID)
+    if addon.InventoryUI and addon.InventoryUI.itemName then return addon.InventoryUI.itemName(itemID, itemID) end
+    return "#" .. tostring(itemID)
+end
+
+local function section(lines, label)
+    lines[#lines + 1] = { text = label, color = MUTED, size = 11, gap = 10 }
+end
+
+local function addLine(lines, label, right, rightColor)
+    lines[#lines + 1] = { text = label, right = right, color = SOFT, rightColor = rightColor }
+end
+
+local function difficultyLabel(value)
+    local L = addon.L
+    if value == 0 then return L.CRAFT_DIFF_ORANGE end
+    if value == 1 then return L.CRAFT_DIFF_YELLOW end
+    if value == 2 then return L.CRAFT_DIFF_GREEN end
+    if value == 3 then return L.CRAFT_DIFF_GRAY end
+    return nil
+end
+
+-- Profesiones guardadas del personaje, por nombre.
+function CraftUI:professions()
+    local built = addon.Crafting.build(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), characterName(), currentTime())
+    local keys = {}
+    for key in pairs(built) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b) return tostring(built[a].name) < tostring(built[b].name) end)
+    return built, keys
+end
+
+function CraftUI:rows(profession)
+    local list = profession.list
+    if self.view == "skill" then list = addon.Crafting.skillList(list) end
+    local rows = {}
+    for _, item in ipairs(list) do
+        local text = item.name or ("#" .. tostring(item.id))
+        if item.skillUp and self.view ~= "skill" then text = text .. " " .. addon.L.CRAFT_SKILL_TAG end
+        local right, color
+        if item.status == "ok" then right, color = signed(item.profit) else right, color = addon.L.CRAFT_NO_PRICE, GRAY end
+        rows[#rows + 1] = { key = item.id, text = text, right = right, rightColor = color, item = item }
+    end
+    return rows
+end
+
+function CraftUI:detail(item)
+    local L, lines = addon.L, {}
+    lines[#lines + 1] = { text = item.name or ("#" .. tostring(item.id)), size = 14, color = GOLD }
+    local label = difficultyLabel(tonumber(item.difficulty))
+    if item.skillUp then
+        lines[#lines + 1] = { text = L.CRAFT_SKILL_UP .. (label and (" · " .. label) or ""), color = GREEN, size = 11 }
+    elseif label then
+        lines[#lines + 1] = { text = label, color = GRAY, size = 11 }
+    end
+    if item.status == "ok" then
+        local profit, profitColor = signed(item.profit)
+        addLine(lines, L.CRAFT_PROFIT, profit, profitColor)
+        local owned, ownedColor = signed(item.profitOwned)
+        addLine(lines, L.CRAFT_PROFIT_OWNED, owned, ownedColor)
+        addLine(lines, L.CRAFT_COST, addon.Theme.money(item.cost))
+        addLine(lines, L.CRAFT_COST_OWNED, addon.Theme.money(item.costOwned))
+        addLine(lines, item.via == "vendor" and L.CRAFT_INCOME_VENDOR or L.CRAFT_INCOME_AH, addon.Theme.money(item.income))
+        if item.crashed then lines[#lines + 1] = { text = L.CRAFT_CRASHED, color = RED, size = 11, gap = 4 } end
+    else
+        if item.noProduct then lines[#lines + 1] = { text = L.CRAFT_NO_PRODUCT, color = SOFT, size = 11, gap = 4 } end
+        for _, itemID in ipairs(item.missing or {}) do
+            lines[#lines + 1] = { text = string.format(L.CRAFT_NO_REAGENT, itemName(itemID)), color = SOFT, size = 11 }
+        end
+    end
+    section(lines, L.CRAFT_REAGENTS)
+    for _, reagent in ipairs(item.reagents) do
+        local source = reagent.source == "vendor" and L.CRAFT_SRC_VENDOR or L.CRAFT_SRC_AH
+        local text = string.format("%d × %s", reagent.quantity, itemName(reagent.itemID))
+        if reagent.have > 0 then text = text .. string.format(L.CRAFT_HAVE, reagent.have) end
+        addLine(lines, text, addon.Theme.money(reagent.unit * reagent.quantity) .. " · " .. source)
+    end
+    return lines
+end
+
+function CraftUI:refresh()
+    if combat() or not visible() or not self.page or addon.Main.activeTab ~= "craft" then return false end
+    GoldPilotCharDB = GoldPilotCharDB or {}
+    self.view = GoldPilotCharDB.craftView == "skill" and "skill" or "gold"
+    self.viewButton:SetText(self.view == "skill" and addon.L.CRAFT_VIEW_SKILL or addon.L.CRAFT_VIEW_GOLD)
+    local built, keys = self:professions()
+    if #keys == 0 then
+        self.professionButton:SetText(addon.L.CRAFT_NO_PROFESSION)
+        self.page.emptyText:SetText(addon.L.CRAFT_EMPTY)
+        self.page.emptyText:Show()
+        self.widgets.list:setRows({})
+        self.widgets.detail:setLines({ { text = addon.L.CRAFT_EMPTY, color = GRAY } })
+        return true
+    end
+    local key = GoldPilotCharDB.craftProfession
+    if not built[key] then key = keys[1]; GoldPilotCharDB.craftProfession = key end
+    local profession = built[key]
+    self.professionKeys = keys
+    self.professionButton:SetText(string.format(addon.L.CRAFT_PROFESSION, tostring(profession.name or key),
+        tonumber(profession.skill) or 0, tonumber(profession.max) or 0))
+    local rows = self:rows(profession)
+    local selected
+    for _, row in ipairs(rows) do if row.key == self.selectedID then selected = row end end
+    if not selected then selected = rows[1]; self.selectedID = selected and selected.key or nil end
+    self.widgets.list.selected = self.selectedID
+    self.widgets.list:setRows(rows)
+    if #rows == 0 then
+        self.page.emptyText:SetText(self.view == "skill" and addon.L.CRAFT_NO_SKILLUPS or addon.L.CRAFT_EMPTY)
+        self.page.emptyText:Show()
+        self.widgets.detail:setLines({ { text = addon.L.CRAFT_PICK, color = GRAY } })
+    else
+        self.page.emptyText:Hide()
+        self.widgets.detail:setLines(self:detail(selected.item))
+    end
+    return true
+end
+
+function CraftUI:build(page)
+    if self.page == page and page._craftBuilt then return self:refresh() end
+    self.page, page._craftBuilt = page, true
+    self.widgets = { list = addon.Widgets.list(page, nil, 372), detail = addon.Widgets.detail(page) }
+    self.widgets.list:ClearAllPoints()
+    self.widgets.list:SetPoint("TOPLEFT", page, "TOPLEFT", 20, -52)
+    self.widgets.list:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 20, 20)
+    self.widgets.list:SetWidth(372)
+    self.widgets.detail:ClearAllPoints()
+    self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -48)
+    self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 16)
+    self.widgets.detail.contentWidth = 298
+    local list = self.widgets.list
+    local background = addon.Widgets.panel(page, list.GetFrameLevel and list:GetFrameLevel() - 1)
+    background:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -48)
+    background:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 418, 16)
+    page.emptyText = background:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    page.emptyText:SetPoint("CENTER", background, "CENTER", 0, 0)
+    if page.emptyText.SetWidth then page.emptyText:SetWidth(340) end
+    page.emptyText:Hide()
+    self.professionButton = addon.Widgets.selector(page, 230)
+    self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -16)
+    self.professionButton:SetScript("OnClick", function()
+        if combat() or not self.professionKeys then return end
+        GoldPilotCharDB = GoldPilotCharDB or {}
+        local current = 1
+        for index, key in ipairs(self.professionKeys) do
+            if key == GoldPilotCharDB.craftProfession then current = index end
+        end
+        GoldPilotCharDB.craftProfession = self.professionKeys[current % #self.professionKeys + 1]
+        self.selectedID = nil
+        self:refresh()
+    end)
+    self.viewButton = addon.Widgets.selector(page, 170)
+    self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 256, -16)
+    self.viewButton:SetScript("OnClick", function()
+        if combat() then return end
+        GoldPilotCharDB = GoldPilotCharDB or {}
+        GoldPilotCharDB.craftView = GoldPilotCharDB.craftView == "skill" and "gold" or "skill"
+        self.selectedID = nil
+        self:refresh()
+    end)
+    self.widgets.list.onSelect = function(row)
+        if combat() then return end
+        self.selectedID = row.key
+        self:refresh()
+    end
+    return self:refresh()
+end
+
+addon.Main:registerTab("craft", function(page) CraftUI:build(page) end, addon.L.TAB_CRAFT)
+
+addon.Modules:register("craft-ui", { onEnable = function()
+    local function refresh()
+        if visible() and addon.Main.activeTab == "craft" then CraftUI:refresh() end
+    end
+    for _, event in ipairs({ "GOLDPILOT_RECIPES_CHANGED", "GOLDPILOT_VENDOR_PRICES", "GOLDPILOT_PRICES_RECORDED",
+        "GET_ITEM_INFO_RECEIVED" }) do
+        addon.Events:subscribe("craft-ui", event, refresh, 0.5)
+    end
+end })
+
+return CraftUI

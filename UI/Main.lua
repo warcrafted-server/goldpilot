@@ -301,6 +301,9 @@ local function buildWindow()
     for _, tab in ipairs(Main.registeredTabs) do
         if tab.name == "profit" then addPage(tab.name, tab.label or tab.name, tab.builder) end
     end
+    for _, tab in ipairs(Main.registeredTabs) do
+        if tab.name == "craft" then addPage(tab.name, tab.label or tab.name, tab.builder) end
+    end
     addPage("settings", addon.L.TAB_SETTINGS, function(page)
         local function sync()
             for key, box in pairs(page.checkboxes or {}) do
@@ -366,7 +369,7 @@ local function buildWindow()
     end)
     for _, tab in ipairs(Main.registeredTabs) do
         if tab.name ~= "inventory" and tab.name ~= "now" and
-            tab.name ~= "trading" and tab.name ~= "zones" and tab.name ~= "profit" then
+            tab.name ~= "trading" and tab.name ~= "zones" and tab.name ~= "profit" and tab.name ~= "craft" then
             addPage(tab.name, tab.label or tab.name, tab.builder)
         end
     end

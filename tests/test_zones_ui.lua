@@ -43,13 +43,13 @@ local function setup(addon, mock)
 end
 
 return {
-    ["zonas se registra entre comercio y ajustes y se abre"] = function(addon)
+    ["zonas se registra entre comercio y fabricar y se abre"] = function(addon)
         addon.Main:show()
         local bar = addon.Main.tabsBar
-        assert(#bar.buttons == 5)
+        assert(#bar.buttons == 6)
         assert(bar.buttons[1].name == "now" and bar.buttons[2].name == "inventory")
         assert(bar.buttons[3].name == "trading"
-            and bar.buttons[4].name == "zones" and bar.buttons[5].name == "settings")
+            and bar.buttons[4].name == "zones" and bar.buttons[5].name == "craft" and bar.buttons[6].name == "settings")
         bar.buttons[4].scripts.OnClick(bar.buttons[4])
         assert(addon.Main.activeTab == "zones" and not addon.Main.pages.zones.hidden)
     end,
