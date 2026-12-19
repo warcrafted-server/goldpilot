@@ -8,12 +8,14 @@ local COLORS = {
     elsewhere = { 0.75, 0.55, 1 }, trend_up = { 0.35, 0.9, 0.4 },
     trend_down = { 0.9, 0.45, 0.35 }, refresh = { 0.6, 0.6, 0.6 }, zone = { 0.95, 0.75, 0.3 },
     sell_now = { 0.35, 0.9, 0.4 }, sell_wait = { 0.9, 0.7, 0.3 },
+    craft = { 0.45, 0.85, 1.0 },
 }
 local ICONS = {
     auction = "INV_Misc_Coin_01", vendor = "INV_Misc_Bag_10", mail = "INV_Letter_15",
     elsewhere = "INV_Box_01", trend_up = "INV_Misc_Coin_02",
     trend_down = "INV_Misc_Coin_06", refresh = "INV_Misc_Note_01", zone = "INV_Misc_Map_01",
     sell_now = "INV_Misc_Coin_02", sell_wait = "INV_Misc_PocketWatch_01",
+    craft = "INV_Misc_Gear_01",
 }
 
 local function combat()
@@ -78,6 +80,7 @@ local function title(card)
     if id == "trend_down" then return L.NOW_TREND_DOWN end
     if id == "sell_now" then return L.NOW_SELL_NOW end
     if id == "sell_wait" then return L.NOW_SELL_WAIT end
+    if id == "craft" then return string.format(card.count == 1 and L.NOW_CRAFT_ONE or L.NOW_CRAFT, card.count) end
     if id == "zone" then return string.format(L.NOW_ZONE, mapName(card.mapID)) end
     return L.NOW_REFRESH
 end
@@ -116,6 +119,7 @@ local function reason(card, current)
     if id == "zone" then
         return string.format(L.NOW_REASON_ZONE, math.floor((tonumber(card.active) or 0) / 60))
     end
+    if id == "craft" then return L.NOW_REASON_CRAFT end
     return string.format(card.count == 1 and L.NOW_REASON_REFRESH_ONE or L.NOW_REASON_REFRESH, card.count)
 end
 
@@ -153,6 +157,8 @@ local function detail(card, current)
         why = L.NOW_WHY_SELL_WAIT
     elseif card.id == "zone" then
         why = L.NOW_WHY_ZONE
+    elseif card.id == "craft" then
+        why = L.NOW_WHY_CRAFT
     else
         why = L.NOW_WHY_REFRESH
     end
@@ -180,7 +186,7 @@ local function detail(card, current)
     elseif card.items and #card.items > 0 then
         lines[#lines + 1] = { text = L.NOW_TOP, size = 11, color = { 0.55, 0.5, 0.42 }, gap = 10 }
         for _, item in ipairs(card.items) do
-            local name = addon.InventoryUI.itemName(item.itemID, item.key)
+            local name = item.name or addon.InventoryUI.itemName(item.itemID, item.key)
             local right
             if card.id == "trend_up" or card.id == "trend_down" or card.id == "sell_now" or card.id == "sell_wait" then
                 right = (item.percent < 0 and "-" or "+") .. tostring(math.abs(item.percent)) .. "%"
@@ -243,9 +249,13 @@ function NowUI:refresh()
         local kind = chosen.card.id
         if kind == "auction" or kind == "vendor" or kind == "elsewhere" then self.inventoryButton:Show()
         else self.inventoryButton:Hide() end
+        if self.craftButton then
+            if kind == "craft" then self.craftButton:Show() else self.craftButton:Hide() end
+        end
     else
         self.widgets.detail:setLines({})
         self.inventoryButton:Hide()
+        if self.craftButton then self.craftButton:Hide() end
     end
     local totals = built.totals or {}
     self.widgets.metrics:setItems({
@@ -295,6 +305,15 @@ function NowUI:build(page)
         addon.InventoryUI.filter = ""
         if addon.InventoryUI.filterBox then addon.InventoryUI.filterBox:SetText("") end
         addon.Main.tabsBar:select("inventory")
+    end)
+    self.craftButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    self.craftButton:SetSize(272, 24)
+    self.craftButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 450, 20)
+    self.craftButton:SetText(addon.L.NOW_OPEN_CRAFT)
+    self.craftButton:Hide()
+    self.craftButton:SetScript("OnClick", function()
+        if combat() then return end
+        addon.Main.tabsBar:select("craft")
     end)
     self.scopeButton = addon.Widgets.selector(page, 150)
     self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)

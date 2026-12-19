@@ -102,6 +102,45 @@ local function timingCard(id, rows, houseKey, now, opts)
     return card
 end
 
+local function craftCard(ctx, db, now, opts)
+    local crafting = addon.Crafting
+    if type(crafting) ~= "table" or type(crafting.build) ~= "function" then return nil end
+    local char = type(db.chars) == "table" and db.chars[ctx.char]
+    local recipes = type(char) == "table" and char.recipes
+    if type(recipes) ~= "table" or next(recipes) == nil then return nil end
+    local ok, built = pcall(crafting.build, db, ctx.houseKey, ctx.char, now)
+    if not ok or type(built) ~= "table" then return nil end
+    local profitable = {}
+    for profKey, profession in pairs(built) do
+        local items = type(profession) == "table" and profession.list
+        if type(items) == "table" then
+            for _, item in ipairs(items) do
+                local profit = type(item) == "table" and tonumber(item.profit)
+                if item and item.status == "ok" and profit and profit >= opts.minGain
+                    and not item.crashed and not item.inflated then
+                    profitable[#profitable + 1] = { item = item, profession = profession.name or tostring(profKey) }
+                end
+            end
+        end
+    end
+    if #profitable == 0 then return nil end
+    table.sort(profitable, function(a, b)
+        local ap, bp = tonumber(a.item.profit) or 0, tonumber(b.item.profit) or 0
+        if ap ~= bp then return ap > bp end
+        return tostring(a.item.id) < tostring(b.item.id)
+    end)
+    local best = profitable[1]
+    local card = { id = "craft", kind = "info", class = best.item.priceSrc or "OBS",
+        gain = best.item.profit, confidence = best.item.thin and 0.6 or 0.85,
+        count = #profitable, profession = best.profession, items = {} }
+    for index = 1, math.min(5, #profitable) do
+        local item = profitable[index].item
+        card.items[#card.items + 1] = { itemID = item.output, key = item.output,
+            qty = item.quantity or 1, value = item.profit, name = item.name }
+    end
+    return card
+end
+
 function Advice.build(ctx)
     ctx = ctx or {}
     local db, now = ctx.db or {}, tonumber(ctx.now) or 0
@@ -243,6 +282,8 @@ function Advice.build(ctx)
         local timing = timingCard(id, bags.rows, ctx.houseKey, now, opts)
         if timing.count > 0 then result[#result + 1] = timing end
     end
+    local craft = craftCard(normalized, db, now, opts)
+    if craft then result[#result + 1] = craft end
     for _, card in ipairs(infos) do result[#result+1]=card end
     return { cards = result, totals = totals }
 end

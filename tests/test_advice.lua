@@ -291,4 +291,46 @@ return {
         GoldPilotMarket = original
         assert(ok, err)
     end,
+    ["tarjeta de fabricar con las recetas rentables y sus cinco mejores"] = function(addon, mock)
+        UnitName = function() return "A" end
+        mock.items = {
+            [500] = { name = "Capa", sell = 0, stack = 1, class = 4 },
+            [501] = { name = "Otra", sell = 0, stack = 1, class = 4 },
+            [502] = { name = "Perdida", sell = 0, stack = 1, class = 4 },
+            [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 },
+            [2320] = { name = "Hilo", sell = 1, stack = 20, class = 7 },
+        }
+        local db = {
+            houses = { h = { cut = 0 } },
+            vendorBuy = { [2320] = { p = 50, t = 190 } },
+            prices = { h = {
+                [4234] = price(199, 300, 20),
+                [500] = price(199, 2000, 20),
+                [501] = price(199, 1000, 1),
+            } },
+            chars = { A = { bags = {}, bank = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = {
+                [10] = { n = "Capa", o = 500, q = 1, d = 1, u = true, t = 200,
+                    r = { { q = 5, ids = { 4234 } }, { q = 2, ids = { 2320 } } } },
+                [11] = { n = "Otra", o = 501, q = 1, d = 1, u = true, t = 200,
+                    r = { { q = 1, ids = { 4234 } } } },
+                [12] = { n = "Perdida", o = 502, q = 1, d = 1, u = true, t = 200,
+                    r = { { q = 9, ids = { 4234 } } } },
+            } } } } },
+        }
+        GoldPilotDB = db
+        local result = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = 200 })
+        local craft = card(result, "craft")
+        assert(craft and craft.kind == "info" and craft.class == "OBS")
+        assert(craft.count == 2 and craft.gain == 700)
+        assert(craft.confidence == 0.6, "la mejor receta tiene poco stock y baja la confianza")
+        assert(craft.profession == "Peletería")
+        assert(#craft.items == 2)
+        assert(craft.items[1].itemID == 501 and craft.items[1].key == 501 and craft.items[1].qty == 1)
+        assert(craft.items[1].value == 700 and craft.items[1].name == "Otra")
+        assert(craft.items[2].itemID == 500 and craft.items[2].value == 400 and craft.items[2].name == "Capa")
+        local limited = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = 200, opts = { minGain = 600 } })
+        assert(card(limited, "craft").count == 1 and card(limited, "craft").gain == 700)
+        local none = addon.Advice.build({ db = db, houseKey = "h", char = "A", now = 200, opts = { minGain = 1000 } })
+        assert(card(none, "craft") == nil)
+    end,
 }

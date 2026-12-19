@@ -683,4 +683,206 @@ return {
         addon.Market.get = originalGet
         if not ok then error(err) end
     end,
+
+    ["crafting: skillChance reparte la probabilidad por umbrales"] = function(addon)
+        local f = addon.Crafting.skillChance
+        assert(f(50, 100, 120, 140, 160) == 0, "por debajo del requisito")
+        assert(f(160, 100, 120, 140, 160) == 0 and f(170, 100, 120, 140, 160) == 0, "gris o más")
+        assert(f(100, 100, 120, 140, 160) == 1, "naranja o amarilla")
+        assert(f(119, 100, 120, 140, 160) == 1)
+        assert(f(120, 100, 120, 140, 160) == 1, "en el umbral amarillo todavía 1")
+        assert(f(130, 100, 120, 140, 160) == (160 - 130) / (160 - 120))
+        assert(f(150, 100, 120, 140, 160) == 0.25)
+        assert(f(999, 1, 1, 1, 1000) == 0.01, "suelo del 1 %")
+        assert(f(100, 100, 200, 200, 200) == 1, "amarilla en gris")
+    end,
+
+    ["crafting.build usa los reactivos oficiales de vendedor si no hay precio observado"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = {
+            [500] = { name = "Capa", sell = 0, stack = 1, class = 4 },
+            [3371] = { name = "Frasco", sell = 1, stack = 20, class = 7 },
+            [765] = { name = "Hierba", sell = 1, stack = 20, class = 7 },
+        }
+        local recipe = { n = "Capa", o = 500, q = 1, d = 1, u = true, t = 200,
+            r = { { q = 2, ids = { 3371 } }, { q = 1, ids = { 765 } } } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0 } }, vendorBuy = {},
+            prices = { h = { [500] = { last = { t = 190, min = 1000, p50 = 1000, qty = 10 } } } },
+            chars = { Player = { bags = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1,
+                list = { [10] = recipe } } } } },
+        }
+        local catalog = addon.RecipesCatalog.vendorReagents
+        assert(catalog[3371].p == 18 and catalog[3371].u == true)
+        assert(catalog[765].p == 40 and catalog[765].u == false)
+        local item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(item.status == "ok" and item.reagents[1].source == "vendor" and item.reagents[1].unit == 18)
+        assert(item.reagents[2].source == "vendor" and item.reagents[2].unit == 40)
+        assert(item.cost == 2 * 18 + 40 and item.profit == 1000 - 76)
+        assert(item.limited == true and item.reagents[2].limited == true and item.reagents[1].limited == nil,
+            "solo el reactivo de stock limitado avisa")
+        GoldPilotDB.vendorBuy[3371] = { p = 5, t = 195, u = false }
+        local observed = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(observed.reagents[1].unit == 5 and observed.reagents[1].source == "vendor", "manda lo observado")
+        assert(observed.cost == 5 * 2 + 40 and observed.limited == true)
+    end,
+
+    ["crafting: evaluate rellena los umbrales de la receta o del catálogo sin tocar la probabilidad"] = function(addon)
+        local prices = { ah = { [1] = { min = 100 }, [10] = { min = 200 } } }
+        local ctx = ctxWith(prices, { cut = 0, skill = 148 })
+        local recipe = { n = "Umbrales", o = 10, q = 1, d = 1, u = true, t = 200, req = 100, y = 120, g = 140, gr = 160,
+            r = { { q = 1, ids = { 1 } } } }
+        local result = addon.Crafting.evaluate(1, recipe, ctx)
+        assert(result.req == 100 and result.yellow == 120 and result.green == 140 and result.gray == 160)
+        assert(result.chance == 0.75 and result.perPoint == math.floor(100 / 0.75),
+            "chance y perPoint siguen como antes")
+        local plain = { n = "Sin umbrales", o = 10, q = 1, d = 1, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
+        local before = addon.Crafting.evaluate(2, plain, ctx)
+        assert(before.req == nil and before.yellow == nil and before.green == nil and before.gray == nil)
+        local fromCatalog = addon.Crafting.evaluate(2, plain, ctxWith(prices, { cut = 0, skill = 148,
+            catalog = { [2] = { req = 1, y = 10, g = 20, gr = 30 } } }))
+        assert(fromCatalog.req == 1 and fromCatalog.yellow == 10 and fromCatalog.green == 20 and fromCatalog.gray == 30)
+        assert(fromCatalog.chance == 0.75, "la probabilidad de evaluate no cambia")
+    end,
+
+    ["crafting: planOptimal elige la ruta óptima punto a punto y agrupa pasos"] = function(addon)
+        local A = { id = 1, name = "A", o = 501, q = 1, status = "ok", learned = true, profit = 50,
+            req = 100, yellow = 100, green = 100, gray = 101,
+            reagents = { { itemID = 10, quantity = 2, unit = 50, source = "ah", owned = 1 } } }
+        local B = { id = 2, name = "B", o = 502, q = 1, status = "ok", learned = true, profit = 20,
+            req = 100, yellow = 100, green = 100, gray = 110,
+            reagents = { { itemID = 10, quantity = 1, unit = 50, source = "ah", owned = 1 } } }
+        local plan = addon.Crafting.planOptimal({ A, B }, 100, 103)
+        assert(plan.reached == 103 and plan.target == 103 and plan.blocked == false)
+        assert(#plan.steps == 2 and plan.steps[1].item == A)
+        assert(plan.steps[1].from == 100 and plan.steps[1].to == 101)
+        assert(plan.steps[1].crafts == 1 and plan.steps[1].profit == 50)
+        assert(plan.steps[2].item == B and plan.steps[2].from == 101 and plan.steps[2].to == 103)
+        assert(plan.steps[2].crafts == 3 and plan.steps[2].profit == 60,
+            "B: 1/0.9 + 1/0.8 = 2.36 -> 3 fabricaciones")
+        assert(plan.crafts == 4 and plan.total == 110)
+        assert(#plan.needs == 1 and plan.needs[1].itemID == 10 and plan.needs[1].qty == 4 and plan.needs[1].max == 60,
+            "2 + 3 brutos menos 1 propio = 4")
+        assert(#plan.usedUnlearned == 0 and plan.acquireTotal == 0)
+        local blocked = addon.Crafting.planOptimal({
+            { id = 9, status = "ok", learned = true, profit = 10, req = 100, yellow = 100, gray = 102, green = 100 },
+        }, 100, 105)
+        assert(blocked.reached == 102 and blocked.target == 105 and blocked.blocked == true)
+        local noGray = addon.Crafting.planOptimal({ { id = 9, status = "ok", profit = 10 } }, 100, 105)
+        assert(noGray.reached == 100 and #noGray.steps == 0 and noGray.blocked == true,
+            "sin gray ni trivial no se usa")
+    end,
+
+    ["crafting: planOptimal soporta no aprendidas con coste de adquisición una sola vez"] = function(addon)
+        local learned = { id = 1, name = "Sabida", o = 501, q = 1, status = "ok", learned = true, profit = 10,
+            req = 100, yellow = 100, green = 100, gray = 102, reagents = {} }
+        local fresh = { id = 2, name = "Nueva", o = 502, q = 1, status = "ok", learned = false, acquireCost = 50,
+            profit = 100, req = 100, yellow = 100, green = 100, gray = 103, reagents = {} }
+        local base = addon.Crafting.planOptimal({ learned, fresh }, 100, 103)
+        assert(base.reached == 102 and base.blocked == true, "sin includeUnlearned no usa la no aprendida")
+        assert(#base.steps == 1 and base.steps[1].item == learned and base.steps[1].crafts == 3 and base.total == 30)
+        local plan = addon.Crafting.planOptimal({ learned, fresh }, 100, 103, { includeUnlearned = true })
+        assert(plan.reached == 103 and plan.blocked == false and #plan.steps == 1)
+        assert(plan.steps[1].item == fresh and plan.steps[1].from == 100 and plan.steps[1].to == 103)
+        assert(plan.steps[1].crafts == 6 and plan.steps[1].profit == 600 and plan.steps[1].acquireCost == 50)
+        assert(#plan.usedUnlearned == 1 and plan.usedUnlearned[1] == fresh and plan.acquireTotal == 50)
+        assert(plan.total == 550 and plan.crafts == 6)
+        local free = { id = 4, name = "Gratis", o = 504, q = 1, status = "ok", learned = false, acquireCost = 0,
+            profit = 100, req = 100, yellow = 100, green = 100, gray = 103, reagents = {} }
+        local withFree = addon.Crafting.planOptimal({ learned, free }, 100, 103, { includeUnlearned = true })
+        assert(#withFree.steps == 1 and withFree.steps[1].item == free and withFree.acquireTotal == 0,
+            "las gratuitas cuentan en el DP base")
+        local solid = { id = 1, name = "Sabida", o = 501, q = 1, status = "ok", learned = true, profit = 100,
+            req = 100, yellow = 100, green = 100, gray = 110, reagents = {} }
+        local costly = { id = 3, name = "Cara", o = 503, q = 1, status = "ok", learned = false, acquireCost = 500,
+            profit = 10, req = 100, yellow = 100, green = 100, gray = 110, reagents = {} }
+        local choose = addon.Crafting.planOptimal({ solid, costly }, 100, 102, { includeUnlearned = true })
+        assert(#choose.steps == 1 and choose.steps[1].item == solid and choose.acquireTotal == 0,
+            "si la no aprendida no compensa, se queda la aprendida")
+    end,
+
+    ["crafting: missingRecipes filtra por facción y calcula vendedor, instructor, AH y break-even"] = function(addon, mock)
+        addon.RecipesCatalog = {
+            vendorReagents = { [10] = { p = 20, u = true } },
+            trainers = { ["165"] = {
+                { n = "Instructora Alianza", z = "Z", f = "A", m = 1, x = 1, y = 1, max = 150 },
+                { n = "Instructor Horda", z = "Z", f = "H", m = 2, x = 1, y = 1, max = 225 },
+                { n = "Instructor Neutral", z = "Z", f = "N", m = 3, x = 1, y = 1, max = 75 },
+            } },
+            recipes = { ["165"] = {
+                [101] = { o = 500, q = 1, req = 100, y = 120, g = 140, gr = 160, src = "V", plan = 900, bp = 999,
+                    v = { { n = "Vendedor A", f = "A", p = 300 }, { n = "Vendedor H", f = "H", p = 100 },
+                        { n = "Vendedor N", f = "N", p = 500 } }, r = { { q = 2, ids = { 10 } } } },
+                [102] = { o = 501, q = 1, req = 110, y = 130, g = 150, gr = 170, src = "T", r = { { q = 1, ids = { 10 } } } },
+                [103] = { o = 502, q = 1, req = 120, y = 140, g = 160, gr = 180, src = "A", plan = 901,
+                    r = { { q = 1, ids = { 10 } } } },
+                [104] = { o = 503, q = 1, req = 130, y = 150, g = 170, gr = 190, src = "D", r = { { q = 1, ids = { 10 } } } },
+                [105] = { o = 504, q = 1, req = 200, y = 220, g = 240, gr = 260, src = "V",
+                    v = { { n = "Vendedor A", f = "A", p = 10 } }, r = { { q = 1, ids = { 10 } } } },
+                [106] = { o = 505, q = 1, req = 100, y = 120, g = 140, gr = 160, src = "V", plan = 902,
+                    v = { { n = "Vendedor H", f = "H", p = 50 } }, r = { { q = 1, ids = { 10 } } } },
+                [107] = { o = 506, q = 1, req = 100, y = 120, g = 140, gr = 160, src = "A", plan = 903,
+                    r = { { q = 1, ids = { 10 } } } },
+                [108] = { o = 507, q = 1, req = 100, y = 120, g = 140, gr = 160, src = "T", r = { { q = 1, ids = { 10 } } } },
+                [109] = { o = 508, q = 1, req = 100, y = 120, g = 140, gr = 160, src = "A", plan = 904,
+                    r = { { q = 1, ids = { 10 } } } },
+                [110] = { o = 509, q = 1, req = 100, y = 120, g = 140, gr = 100, src = "V",
+                    v = { { n = "Vendedor N", f = "N", p = 10 } }, r = { { q = 1, ids = { 10 } } } },
+            } },
+        }
+        local function priced(value, qty)
+            return { last = { t = 199, min = value, p50 = value, qty = qty or 10 } }
+        end
+        local db = {
+            houses = { h = { cut = 0 } }, vendorBuy = {},
+            prices = { h = {
+                [500] = priced(500), [501] = priced(300), [502] = priced(200), [503] = priced(100),
+                [504] = priced(500), [505] = priced(400), [506] = priced(300), [507] = priced(300),
+                [508] = priced(250), [509] = priced(10),
+                [901] = priced(250), [902] = priced(230), [903] = priced(180), [904] = priced(90),
+            } },
+            chars = { Ana = { bags = {}, bank = {}, recipes = { ["165"] = { name = "Peletería", skill = 115, max = 225, t = 1,
+                list = { [109] = { n = "Aprendida", o = 508, q = 1, r = { { q = 1, ids = { 10 } } } } } } } } },
+        }
+        GoldPilotDB = db
+        local miss = addon.Crafting.missingRecipes(db, "h", "Ana", "165", 200, { faction = "A" })
+        local byId = {}
+        for _, item in ipairs(miss) do byId[item.id] = item end
+        assert(byId[109] == nil, "las ya aprendidas no salen")
+        assert(byId[105] == nil, "fuera de la ventana de habilidad")
+        assert(byId[110] == nil, "gris y sin ganancia no sale")
+        assert(miss[1].id == 101, "primero la receta aprendible con más ganancia")
+        local vendor = byId[101]
+        assert(vendor and vendor.acquireVia == "vendor" and vendor.acquireCost == 300)
+        assert(vendor.vendor.n == "Vendedor A" and vendor.breakEven == 1 and vendor.learned == false)
+        assert(vendor.src == "V" and vendor.plan == 900 and vendor.canLearnNow == true)
+        assert(vendor.req == 100 and vendor.yellow == 120 and vendor.green == 140 and vendor.gray == 160)
+        assert(vendor.profit == 460 and vendor.roiReason == "both")
+        local trainer = byId[102]
+        assert(trainer and trainer.acquireVia == "trainer" and trainer.acquireCost == 0)
+        assert(trainer.trainer and trainer.trainer.n == "Instructora Alianza" and trainer.breakEven == nil)
+        local ah = byId[103]
+        assert(ah and ah.acquireVia == "ah" and ah.acquireCost == 250 and ah.vendor == nil)
+        assert(ah.breakEven == 2, "250 / 180 se recupera con 2 fabricaciones")
+        local drop = byId[104]
+        assert(drop and drop.acquireVia == "drop" and drop.acquireCost == nil and drop.breakEven == nil)
+        local hordeFallback = byId[106]
+        assert(hordeFallback and hordeFallback.acquireVia == "ah" and hordeFallback.acquireCost == 230,
+            "sin vendedor de tu facción recurre al plano en subasta")
+        assert(byId[107].acquireVia == "ah" and byId[107].acquireCost == 180)
+        assert(byId[108].acquireVia == "trainer" and byId[108].trainer.n == "Instructora Alianza")
+        local all = addon.Crafting.missingRecipes(db, "h", "Ana", "165", 200, { faction = "A", all = true })
+        local allById = {}
+        for _, item in ipairs(all) do allById[item.id] = item end
+        assert(allById[105] and allById[105].req == 200 and allById[105].canLearnNow == false)
+        local horde = addon.Crafting.missingRecipes(db, "h", "Ana", "165", 200, { faction = "H" })
+        local hBy = {}
+        for _, item in ipairs(horde) do hBy[item.id] = item end
+        assert(hBy[101].acquireVia == "vendor" and hBy[101].vendor.n == "Vendedor H" and hBy[101].acquireCost == 100)
+        assert(hBy[101].breakEven == 1)
+        assert(hBy[106].acquireVia == "vendor" and hBy[106].acquireCost == 50 and hBy[106].vendor.n == "Vendedor H")
+        assert(hBy[102].acquireVia == "trainer" and hBy[102].trainer.n == "Instructor Horda")
+        assert(hBy[108].acquireVia == "trainer" and hBy[108].trainer.n == "Instructor Horda")
+        assert(hBy[107].acquireVia == "ah" and hBy[107].acquireCost == 180, "un plano de subasta sirve a cualquier facción")
+    end,
 }

@@ -20,6 +20,14 @@ Crafting.CHANCE = { [0] = 1, [1] = 0.75, [2] = 0.25 }
 Crafting.SHOP_MARGIN = 1.2 -- margen sobre el precio unitario al añadir reactivos a GP Compras
 Crafting.CRAFT_DEPTH = 2 -- capas de fabricación que se valoran al calcular un reactivo fabricado
 
+-- Probabilidad de subir un punto de habilidad según los umbrales de la receta.
+function Crafting.skillChance(skill, req, yellow, green, gray)
+    skill, req, yellow, gray = tonumber(skill) or 0, tonumber(req) or 0, tonumber(yellow) or 0, tonumber(gray) or 0
+    if skill < req or skill >= gray then return 0 end
+    if skill < yellow or yellow >= gray then return 1 end
+    return math.max(0.01, (gray - skill) / (gray - yellow))
+end
+
 local function number(value)
     value = tonumber(value)
     if value and value > 0 then return value end
@@ -187,6 +195,22 @@ function Crafting.evaluate(id, recipe, ctx)
     local skillUp = skillsUp(recipe, skill)
     local result = { id = id, name = recipe.n, output = recipe.o, quantity = quantityOf(recipe),
         difficulty = recipe.d, skillUp = skillUp, reagents = {}, missing = {} }
+    local catalogRecipe = type(ctx.catalog) == "table" and (ctx.catalog[id] or ctx.catalog[tostring(id)]) or nil
+    if recipe.req ~= nil or recipe.y ~= nil or recipe.g ~= nil or recipe.gr ~= nil or catalogRecipe then
+        local function threshold(first, second)
+            local value = tonumber(recipe[first])
+            if value == nil and second then value = tonumber(recipe[second]) end
+            if value == nil and type(catalogRecipe) == "table" then
+                value = tonumber(catalogRecipe[first])
+                if value == nil and second then value = tonumber(catalogRecipe[second]) end
+            end
+            return value
+        end
+        result.req = threshold("req")
+        result.yellow = threshold("y", "yellow")
+        result.green = threshold("g", "green")
+        result.gray = threshold("gr", "gray")
+    end
     if skillUp then result.chance = Crafting.CHANCE[tonumber(recipe.d)] or 0.75 end
     if t then result.trivial = t end
     if t and skill then result.pointsLeft = math.max(0, t - skill) end
@@ -397,6 +421,160 @@ function Crafting.plan(list, skill, target)
         crafts = crafts, needs = missing }
 end
 
+local function planOptimalValid(item, s)
+    if type(item) ~= "table" or item.status ~= "ok" then return false end
+    local req = tonumber(item.req) or 0
+    local gray = tonumber(item.gray) or tonumber(item.trivial)
+    if not gray then return false end
+    return req <= s and s < gray
+end
+
+local function planOptimalChance(item, s)
+    local req = tonumber(item.req) or 0
+    local yellow, gray = tonumber(item.yellow), tonumber(item.gray)
+    if yellow and gray then
+        local green = tonumber(item.green) or yellow
+        return Crafting.skillChance(s, req, yellow, green, gray)
+    end
+    return tonumber(item.chance) or 0.75
+end
+
+-- Plan óptimo punto a punto: en cada nivel de habilidad elige la receta válida que más aporta,
+-- resolviendo la ruta por programación dinámica desde el objetivo hasta la habilidad actual.
+function Crafting.planOptimal(candidates, skill, target, opts)
+    skill = tonumber(skill) or 0
+    target = tonumber(target) or skill
+    local includeUnlearned = type(opts) == "table" and opts.includeUnlearned == true
+    if target <= skill then
+        return { steps = {}, reached = skill, target = target, blocked = skill < target,
+            needs = {}, usedUnlearned = {}, acquireTotal = 0, total = 0, crafts = 0 }
+    end
+    local list = {}
+    for _, item in ipairs(candidates or {}) do
+        if type(item) == "table" and item.status == "ok" then list[#list + 1] = item end
+    end
+    local function baseAllowed(item)
+        if item.learned ~= false then return true end
+        if not includeUnlearned then return false end
+        return (tonumber(item.acquireCost) or 0) <= 0
+    end
+    local function solve(isAllowed)
+        local choice, dp = {}, {}
+        dp[target] = { reached = target, total = 0 }
+        for s = target - 1, skill, -1 do
+            local nextState = dp[s + 1] or { reached = target, total = 0 }
+            local bestItem, bestTotal, bestP
+            for _, item in ipairs(list) do
+                if isAllowed(item) and planOptimalValid(item, s) then
+                    local p = planOptimalChance(item, s)
+                    if p and p > 0 then
+                        local expectedCrafts = 1 / p
+                        local profit = tonumber(item.profit) or 0
+                        local stepScore
+                        if profit >= 0 then stepScore = profit * math.min(expectedCrafts, 4)
+                        else stepScore = profit * expectedCrafts end
+                        local total = stepScore + nextState.total
+                        if not bestItem or total > bestTotal
+                            or (total == bestTotal and tostring(item.id) < tostring(bestItem.id)) then
+                            bestItem, bestTotal, bestP = item, total, p
+                        end
+                    end
+                end
+            end
+            if bestItem then
+                choice[s] = { item = bestItem, p = bestP }
+                dp[s] = { reached = nextState.reached, total = bestTotal }
+            else
+                dp[s] = { reached = s, total = 0 }
+            end
+        end
+        local steps = {}
+        local current
+        local s = skill
+        while s < target do
+            local entry = choice[s]
+            if not entry then break end
+            local item, inv = entry.item, 1 / entry.p
+            if current and current.item == item then
+                current.to, current.sumInv = s + 1, current.sumInv + inv
+            else
+                if current then steps[#steps + 1] = current end
+                current = { item = item, from = s, to = s + 1, sumInv = inv }
+            end
+            s = s + 1
+        end
+        if current then steps[#steps + 1] = current end
+        local used, usedUnlearned, acquireTotal, total, crafts = {}, {}, 0, 0, 0
+        for _, step in ipairs(steps) do
+            local item = step.item
+            local acquire = 0
+            if item.learned == false then
+                local cost = tonumber(item.acquireCost) or 0
+                if not used[item] then
+                    used[item] = true
+                    usedUnlearned[#usedUnlearned + 1] = item
+                    acquireTotal = acquireTotal + cost
+                    acquire = cost
+                end
+            end
+            step.crafts = math.ceil(step.sumInv)
+            step.profit = math.floor((tonumber(item.profit) or 0) * step.crafts)
+            step.acquireCost = acquire
+            step.sumInv = nil
+            total = total + step.profit
+            crafts = crafts + step.crafts
+        end
+        local needs, needsByItem = {}, {}
+        for _, step in ipairs(steps) do
+            for _, need in ipairs(Crafting.shoppingNeeds(step.item, step.crafts, true)) do
+                local entry = needsByItem[need.itemID]
+                local owned = need.owned or 0
+                if entry then
+                    entry.qty = entry.qty + need.qty
+                    if need.max > entry.max then entry.max = need.max end
+                    if owned > (entry.owned or 0) then entry.owned = owned end
+                else
+                    entry = { itemID = need.itemID, qty = need.qty, max = need.max }
+                    if owned > 0 then entry.owned = owned end
+                    needsByItem[need.itemID] = entry
+                    needs[#needs + 1] = entry
+                end
+            end
+        end
+        local missing = {}
+        for _, entry in ipairs(needs) do
+            local qty = entry.qty - (entry.owned or 0)
+            if qty > 0 then missing[#missing + 1] = { itemID = entry.itemID, qty = qty, max = entry.max } end
+        end
+        return { steps = steps, reached = s, target = target, blocked = s < target,
+            needs = missing, usedUnlearned = usedUnlearned, acquireTotal = acquireTotal,
+            total = total - acquireTotal, crafts = crafts }
+    end
+    local function better(candidate, current)
+        if not current then return true end
+        if candidate.reached ~= current.reached then return candidate.reached > current.reached end
+        return candidate.total > current.total
+    end
+    local best = solve(baseAllowed)
+    if includeUnlearned then
+        local expensive = {}
+        for _, item in ipairs(list) do
+            if item.learned == false and (tonumber(item.acquireCost) or 0) > 0 then
+                expensive[#expensive + 1] = item
+            end
+        end
+        for _, extra in ipairs(expensive) do
+            local candidate = solve(function(item) return baseAllowed(item) or item == extra end)
+            if better(candidate, best) then best = candidate end
+        end
+        if #expensive > 1 then
+            local candidate = solve(function() return true end)
+            if better(candidate, best) then best = candidate end
+        end
+    end
+    return best
+end
+
 -- Equipo: la subasta lo guarda por variante («id:bonus»), no por el id a secas. Para un producto de
 -- receta se toma la variante más barata (la valoración prudente) y se marca como variante.
 local variantCache
@@ -458,10 +636,33 @@ local function bagCount(db, characterName, itemID)
     return total
 end
 
--- Conecta el cálculo con los datos reales: precios observados de la subasta, precios de los
--- vendedores, bolsas y comisión de la casa. Devuelve { [clave de profesión] = { name, skill, max,
--- t, list } } para el personaje.
-function Crafting.build(db, houseKey, characterName, now, options)
+-- Precio de compra al vendedor: primero lo observado al abrir mercaderes y, si no hay dato,
+-- el catálogo oficial de reactivos de vendedor.
+local function vendorBuyPrice(itemID)
+    if addon.MerchantPrices and type(addon.MerchantPrices.price) == "function" then
+        local price, unlimited, stamp = addon.MerchantPrices.price(itemID)
+        if price ~= nil then return price, unlimited, stamp end
+    end
+    local entry = addon.RecipesCatalog and addon.RecipesCatalog.vendorReagents
+        and addon.RecipesCatalog.vendorReagents[tonumber(itemID)]
+    if type(entry) == "table" then return entry.p, entry.u == true, nil end
+end
+
+local function savedRecipes(db, characterName)
+    local char = type(db.chars) == "table" and db.chars[characterName]
+    if type(char) == "table" and type(char.recipes) == "table" then return char.recipes end
+    return addon.Recipes and addon.Recipes.saved(characterName) or {}
+end
+
+local function catalogEntry(root, key)
+    if type(root) ~= "table" then return nil end
+    if key ~= nil and root[key] ~= nil then return root[key] end
+    if key ~= nil and root[tostring(key)] ~= nil then return root[tostring(key)] end
+    local numeric = tonumber(key)
+    if numeric and root[numeric] ~= nil then return root[numeric] end
+end
+
+local function pricingContext(db, houseKey, characterName, now, options)
     db = type(db) == "table" and db or {}
     local sellMode = type(options) == "table" and options.sellMode == "vendor" and "vendor" or "best"
     local house = type(db.houses) == "table" and db.houses[houseKey]
@@ -528,7 +729,7 @@ function Crafting.build(db, houseKey, characterName, now, options)
         return { min = observed.min, p50 = observed.p50, qty = observed.qty, t = observed.t, typical = typical,
             src = "OBS", rate = ext and number(ext.rate) or nil }
     end
-    local saved = addon.Recipes and addon.Recipes.saved(characterName) or {}
+    local saved = savedRecipes(db, characterName)
     local wanted, makers = {}, {}
     for _, profession in pairs(saved) do
         local skill = tonumber(profession.skill)
@@ -557,24 +758,206 @@ function Crafting.build(db, houseKey, characterName, now, options)
         if variant and (not now or not tonumber(variant.t) or now - tonumber(variant.t) <= maxAge) then return variant end
         return nil
     end
-    local output = {}
     local duration = addon.Settings and addon.Settings.get("auctionDuration") or 1
     local depositRate = addon.DepositRates and addon.DepositRates.rate(duration) or nil
+    local base = {
+        cut = cut, ah = auction, sellMode = sellMode, depositRate = depositRate,
+        vendorBuy = vendorBuyPrice,
+        vendorSell = function(itemID)
+            local vendor = addon.Valuation.vendor(itemID)
+            return vendor and vendor.price
+        end,
+        have = function(itemID) return bagCount(db, characterName, itemID) end,
+        makers = makers, costForQty = costForQty,
+    }
+    return base, saved
+end
+
+local function contextWithSkill(base, skill)
+    local ctx = {}
+    for key, value in pairs(base) do ctx[key] = value end
+    ctx.skill = skill
+    return ctx
+end
+
+-- Conecta el cálculo con los datos reales: precios observados de la subasta, precios de los
+-- vendedores, bolsas y comisión de la casa. Devuelve { [clave de profesión] = { name, skill, max,
+-- t, list } } para el personaje.
+function Crafting.build(db, houseKey, characterName, now, options)
+    local base, saved = pricingContext(db, houseKey, characterName, now, options)
+    local output = {}
     for key, profession in pairs(saved) do
-        local ctx = {
-            cut = cut, ah = auction, skill = tonumber(profession.skill), sellMode = sellMode, depositRate = depositRate,
-            vendorBuy = addon.MerchantPrices and addon.MerchantPrices.price,
-            vendorSell = function(itemID)
-                local vendor = addon.Valuation.vendor(itemID)
-                return vendor and vendor.price
-            end,
-            have = function(itemID) return bagCount(db, characterName, itemID) end,
-            makers = makers, costForQty = costForQty,
-        }
+        local ctx = contextWithSkill(base, tonumber(profession.skill))
         output[key] = { name = profession.name, skill = profession.skill, max = profession.max,
             t = profession.t, list = Crafting.analyze(profession.list, ctx) }
     end
     return output
+end
+
+local function playerFaction(options)
+    local value = type(options) == "table" and options.faction or nil
+    if value == nil then
+        local ok, team = addon.Compat.call("UnitFactionGroup", "player")
+        if ok then value = team end
+    end
+    if value == "Alliance" or value == "A" then return "A" end
+    if value == "Horde" or value == "H" then return "H" end
+    return "N"
+end
+
+local function factionCompatible(entry, faction)
+    local f = type(entry) == "table" and entry.f or nil
+    return f == "N" or f == faction
+end
+
+local function chooseVendor(recipe, faction)
+    local best, bestPrice
+    for _, vendor in ipairs(type(recipe.v) == "table" and recipe.v or {}) do
+        if type(vendor) == "table" and factionCompatible(vendor, faction) then
+            local price = tonumber(vendor.p)
+            if not best then best, bestPrice = vendor, price end
+            if price and price > 0 and (not bestPrice or bestPrice <= 0 or price < bestPrice) then
+                best, bestPrice = vendor, price
+            end
+        end
+    end
+    return best
+end
+
+local function chooseTrainer(profKey, req, faction)
+    local catalog = addon.RecipesCatalog
+    local list = catalogEntry(catalog and catalog.trainers, profKey)
+    if type(list) ~= "table" then return nil end
+    req = tonumber(req) or 0
+    local best, bestMax
+    for _, trainer in ipairs(list) do
+        if type(trainer) == "table" and factionCompatible(trainer, faction) then
+            local max = tonumber(trainer.max) or 0
+            if max >= req and (not best or max > bestMax) then best, bestMax = trainer, max end
+        end
+    end
+    if best then return best end
+    for _, trainer in ipairs(list) do
+        if type(trainer) == "table" and factionCompatible(trainer, faction) then
+            local max = tonumber(trainer.max) or 0
+            if not best or max > bestMax then best, bestMax = trainer, max end
+        end
+    end
+    return best
+end
+
+-- Recetas de la profesión que el personaje aún no ha aprendido, con cómo y cuánto cuesta
+-- conseguirlas (vendedor, instructor, plano en subasta o botín) y su rentabilidad.
+function Crafting.missingRecipes(db, houseKey, characterName, profKey, now, options)
+    options = type(options) == "table" and options or {}
+    local catalog = addon.RecipesCatalog
+    local recipes = catalogEntry(catalog and catalog.recipes, profKey)
+    if type(recipes) ~= "table" then return {} end
+    local base, saved = pricingContext(db, houseKey, characterName, now, options)
+    local profession = catalogEntry(saved, profKey)
+    local learned = type(profession) == "table" and type(profession.list) == "table" and profession.list or {}
+    local skill = tonumber(profession and profession.skill) or tonumber(options.skill) or 0
+    local faction = playerFaction(options)
+    local window = tonumber(options.skillWindow) or 50
+    local limit
+    if options.all ~= true then limit = skill + window end
+    local ctx = contextWithSkill(base, skill)
+    local list = {}
+    for id, recipe in pairs(recipes) do
+        if type(recipe) == "table" then
+            local numericID = tonumber(id)
+            local already = learned[id] ~= nil or learned[tostring(id)] ~= nil
+                or (numericID and (learned[numericID] ~= nil or learned[tostring(numericID)] ~= nil))
+            local req = tonumber(recipe.req) or 0
+            if not already and (limit == nil or req <= limit) then
+                local result = Crafting.evaluate(id, recipe, ctx)
+                local gray = tonumber(recipe.gr) or tonumber(recipe.gray) or 0
+                local profit = tonumber(result.profit) or 0
+                if not (gray <= skill and profit <= 0) then
+                    local acquireVia, acquireCost, vendor, trainer
+                    if recipe.src == "V" then
+                        vendor = chooseVendor(recipe, faction)
+                        if vendor then
+                            acquireVia = "vendor"
+                            acquireCost = tonumber(vendor.p) or tonumber(recipe.bp) or 0
+                        elseif recipe.plan then
+                            acquireVia = "ah"
+                            local planAh = base.ah and base.ah(recipe.plan)
+                            acquireCost = planAh and planAh.min or nil
+                        else
+                            acquireVia, acquireCost = "drop", nil
+                        end
+                    elseif recipe.src == "T" then
+                        acquireVia, acquireCost = "trainer", 0
+                        trainer = chooseTrainer(profKey, req, faction)
+                    elseif recipe.src == "A" then
+                        acquireVia = "ah"
+                        local planAh = recipe.plan and base.ah and base.ah(recipe.plan)
+                        acquireCost = planAh and planAh.min or nil
+                    else
+                        acquireVia, acquireCost = "drop", nil
+                    end
+                    result.learned = false
+                    result.src = recipe.src
+                    result.plan = recipe.plan
+                    result.acquireVia = acquireVia
+                    result.acquireCost = acquireCost
+                    result.vendor = vendor
+                    result.trainer = trainer
+                    result.req = tonumber(recipe.req) or 0
+                    result.yellow = tonumber(recipe.y)
+                    result.green = tonumber(recipe.g)
+                    result.gray = tonumber(recipe.gr) or tonumber(recipe.gray)
+                    result.canLearnNow = skill >= result.req
+                    local skillUseful = result.req <= skill + 25 and (result.gray or 0) > skill
+                    if profit > 0 and skillUseful then result.roiReason = "both"
+                    elseif profit > 0 then result.roiReason = "gold"
+                    else result.roiReason = "skill" end
+                    if profit > 0 and acquireCost and acquireCost > 0 then
+                        result.breakEven = math.ceil(acquireCost / profit)
+                    end
+                    if result.status == "ok" and (result.gray or 0) > skill then
+                        local chance = Crafting.skillChance(math.max(skill, result.req), result.req,
+                            result.yellow or result.req, result.green or result.yellow or result.req, result.gray)
+                        if chance > 0 then
+                            result.chance = chance
+                            result.perPoint = math.floor(profit / chance)
+                        end
+                    end
+                    list[#list + 1] = result
+                end
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        local aok, bok = a.status == "ok", b.status == "ok"
+        if aok ~= bok then return aok end
+        if aok then
+            local ag = a.canLearnNow and (tonumber(a.profit) or 0) > 0
+            local bg = b.canLearnNow and (tonumber(b.profit) or 0) > 0
+            if ag ~= bg then return ag end
+            if ag then
+                local ap, bp = tonumber(a.profit) or 0, tonumber(b.profit) or 0
+                if ap ~= bp then return ap > bp end
+            else
+                local askill = (tonumber(a.req) or 0) <= skill + 25 and (tonumber(a.gray) or 0) > skill
+                local bskill = (tonumber(b.req) or 0) <= skill + 25 and (tonumber(b.gray) or 0) > skill
+                if askill ~= bskill then return askill end
+                if askill then
+                    local ap, bp = tonumber(a.perPoint) or -math.huge, tonumber(b.perPoint) or -math.huge
+                    if ap ~= bp then return ap > bp end
+                else
+                    local ap, bp = tonumber(a.req) or 0, tonumber(b.req) or 0
+                    if ap ~= bp then return ap < bp end
+                end
+            end
+        else
+            local ap, bp = tonumber(a.req) or 0, tonumber(b.req) or 0
+            if ap ~= bp then return ap < bp end
+        end
+        return tostring(a.id) < tostring(b.id)
+    end)
+    return list
 end
 
 return Crafting

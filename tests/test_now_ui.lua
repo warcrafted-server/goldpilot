@@ -280,4 +280,39 @@ return {
         end
         addon.L = originals
     end,
+    ["Now dibuja la tarjeta Fabricar y su botón abre la pestaña craft"] = function(addon, mock)
+        addon.Main:show()
+        local L = addon.L
+        local craft = card("craft", { kind = "info", gain = 700, confidence = 0.85, count = 2,
+            profession = "Peletería",
+            items = { { itemID = 501, key = 501, qty = 1, value = 700, name = "Otra" },
+                { itemID = 500, key = 500, qty = 2, value = 400, name = "Capa" } } })
+        setCards(addon, { craft })
+        local widgets = addon.NowUI.widgets
+        assert(widgets.cards.items[1].title.value == string.format(L.NOW_CRAFT, 2))
+        assert(widgets.cards.items[1].reason.value == L.NOW_REASON_CRAFT)
+        assert(widgets.cards.items[1].amount.value == "+" .. addon.Theme.money(700))
+        assert(widgets.cards.items[1].icon.texture == "Interface/Icons/INV_Misc_Gear_01")
+        assert(widgets.cards.items[1].band.color[1] == 0.45 and widgets.cards.items[1].band.color[2] == 0.85
+            and widgets.cards.items[1].band.color[3] == 1.0)
+        assert(addon.NowUI.inventoryButton.hidden and not addon.NowUI.craftButton.hidden)
+        assert(addon.NowUI.craftButton:GetText() == L.NOW_OPEN_CRAFT)
+        local text = lines(widgets.detail)
+        assert(text:find(L.NOW_WHY_CRAFT, 1, true))
+        assert(text:find("Otra ×1", 1, true) and text:find("Capa ×2", 1, true))
+        local single = card("craft", { kind = "info", gain = 400, confidence = 0.85, count = 1,
+            items = { { itemID = 500, key = 500, qty = 1, value = 400, name = "Capa" } } })
+        setCards(addon, { single })
+        assert(widgets.cards.items[1].title.value == string.format(L.NOW_CRAFT_ONE, 1))
+        assert(not addon.NowUI.craftButton.hidden)
+        setCards(addon, { card("auction") })
+        assert(addon.NowUI.craftButton.hidden and not addon.NowUI.inventoryButton.hidden)
+        setCards(addon, { single })
+        mock.combat = true
+        addon.NowUI.craftButton.scripts.OnClick(addon.NowUI.craftButton)
+        assert(addon.Main.activeTab == "now", "en combate no cambia de pestaña")
+        mock.combat = false
+        addon.NowUI.craftButton.scripts.OnClick(addon.NowUI.craftButton)
+        assert(addon.Main.activeTab == "craft")
+    end,
 }
