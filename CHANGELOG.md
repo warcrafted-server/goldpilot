@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.12] - 2026-12-19
+
+Versión de parche: robustez de órdenes y datos.
+
+### Corregido
+- Los importes escritos a mano son estrictos: «-5g» o «2g50x» ya no se aceptan como 5 de oro o 2 de oro.
+- En modo seguro (si falla la actualización de los datos guardados) las órdenes que escriben datos (`set`, `watch`, `lista`, `session`, `route`) y la importación de AHBot no hacen nada.
+- La poda de precios elimina también las entradas dañadas sin última observación.
+
 ## [0.46.11] - 2026-12-19
 
 Versión de parche: correcciones del vendedor.

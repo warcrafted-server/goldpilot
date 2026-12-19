@@ -120,7 +120,21 @@ return {
         assert(addon.parseMoney("1o") == 10000)
         assert(addon.parseMoney("abc") == nil)
         assert(addon.parseMoney(nil) == nil)
+        assert(addon.parseMoney("-5g") == nil and addon.parseMoney("2g50x") == nil)
+        assert(addon.parseMoney("1o 25p 10c") == nil, "p no es una unidad")
+        assert(addon.parseMoney("1g 50s") == 15000 and addon.parseMoney("2g50s10c ") == 25010)
     end,
+    ["en modo seguro las órdenes que escriben datos no hacen nada"] = function(addon, mock)
+        addon.safeMode = true
+        local before = addon.Settings.get("minProfit")
+        SlashCmdList.GOLDPILOT("set minProfit 9g")
+        SlashCmdList.GOLDPILOT("watch 25")
+        addon.safeMode = nil
+        assert(addon.Settings.get("minProfit") == before, "el ajuste no cambia")
+        assert(not (GoldPilotDB and GoldPilotDB.watch and GoldPilotDB.watch[25]), "no se escribe nada")
+        assert(mock.output[#mock.output]:find("Modo seguro", 1, true))
+    end,
+
     ["/gpilot set acepta dinero y porcentaje en los ajustes numéricos"] = function(addon, mock)
         SlashCmdList.GOLDPILOT("set minProfit 1g20s")
         assert(addon.Settings.get("minProfit") == 12000)

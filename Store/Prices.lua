@@ -237,7 +237,8 @@ function Prices.prune(db, now, opts)
                 else
                     house[itemKey] = encoded(last, dailyPacked, weeklyPacked)
                 end
-            elseif dailyPacked ~= "" or weeklyPacked ~= "" then
+            else
+                -- Sin última observación no queda nada fiable (con o sin histórico): fuera.
                 house[itemKey] = nil
                 stats.droppedItems = stats.droppedItems + 1
             end

@@ -113,7 +113,7 @@ end
 
 addon.Events:subscribe("import", "PLAYER_LOGIN", function()
     local db = GoldPilotDB
-    if type(db) == "table" and type(_G.AHBotDB) == "table" and db.importedAHBot ~= true then
+    if not addon.safeMode and type(db) == "table" and type(_G.AHBotDB) == "table" and db.importedAHBot ~= true then
         local imported = ImportAHBot.run(db, _G.AHBotDB)
         if imported then
             addon.Log:info(string.format(addon.L.IMPORT_AHBOT_DONE, imported.shopping, imported.days,

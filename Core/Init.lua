@@ -7,12 +7,16 @@ addon.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMet
 local function parseMoney(text)
     text = string.lower(text or "")
     if string.match(text, "^%d+$") then return tonumber(text) end
-    local total, found = 0, false
-    for amount, unit in string.gmatch(text, "(%d+)%s*([gsco])") do
+    -- Todo el texto tiene que ser importes válidos: «-5g» o «2g50x» no valen.
+    local total, position = 0, 1
+    while true do
+        local _, stop, amount, unit = string.find(text, "^%s*(%d+)%s*([gsco])", position)
+        if not stop then break end
         local factor = (unit == "g" or unit == "o") and 10000 or unit == "s" and 100 or 1
-        total, found = total + tonumber(amount) * factor, true
+        total, position = total + tonumber(amount) * factor, stop + 1
     end
-    return found and total or nil
+    if position == 1 or string.find(text, "%S", position) then return nil end
+    return total
 end
 addon.parseMoney = parseMoney
 
@@ -38,9 +42,17 @@ local function sessionValues(session)
     return math.floor(active / 60), value.total, addon.Sessions.rate(value.total, active) or 0
 end
 
+-- Órdenes que escriben en GoldPilotDB: en modo seguro no hacen nada.
+local SAFE_BLOCKED = { set = true, watch = true, seguir = true, lista = true, list = true,
+    session = true, sesion = true, route = true, ruta = true }
+
 local function command(input)
     local subcommand = string.match(input or "", "^%s*(%S*)") or ""
     subcommand = string.lower(subcommand)
+    if addon.safeMode and SAFE_BLOCKED[subcommand] then
+        addon.Log:error("Modo seguro: la actualización de los datos guardados falló y GoldPilot no los modifica. Usa /gpilot diag.")
+        return
+    end
     if subcommand == "" or subcommand == "window" then
         if addon.Main then addon.Main:toggle() end
         return
