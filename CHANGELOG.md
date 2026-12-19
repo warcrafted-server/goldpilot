@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.9] - 2026-12-19
+
+Versión de parche: solo cambia el diagnóstico.
+
+### Cambiado
+- `/gpilot diag recetas` toma primero las recetas que ya sabes (hasta 4) y vuelca de ellas el esquema completo, con los reactivos de cada ranura, que antes se perdían al aplanar las tablas.
+
 ## [0.46.8] - 2026-12-03
 
 ### Corregido

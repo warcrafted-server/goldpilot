@@ -50,7 +50,8 @@ return {
         withGlobals({ InCombatLockdown = function() return false end, time = function() return 321 end,
             C_TradeSkillUI = {
                 GetAllRecipeIDs = function() return ids end,
-                GetRecipeInfo = function(id) return { name = string.rep("x", 130), recipeID = id, nested = { a = 1 } } end,
+                GetRecipeInfo = function(id) return { name = string.rep("x", 130), recipeID = id, learned = id <= 12, nested = { a = 1 } } end,
+                GetRecipeSchematic = function() return { reagentSlotSchematics = { { reagents = { { itemID = 99, quantityRequired = 3 } } } } } end,
                 GetRecipeNumReagents = function() return 1 end,
                 GetRecipeReagentInfo = function() error("broken") end,
             },
@@ -66,8 +67,9 @@ return {
                 assert(#entry.GetRecipeInfo[1].name == 120)
                 assert(entry.GetRecipeInfo[1].nested.claves[1] == "a")
                 assert(entry.GetRecipeReagentInfo.error == true)
+                assert(entry.GetRecipeSchematic[1] == nil and entry.GetRecipeSchematic.reagentSlotSchematics[1].reagents[1].itemID == 99)
             end
-            assert(count == 5 and said(mock, addon.L.DIAG_RECIPES_SAVED:match("^[^%(]+")))
+            assert(count == 4 and said(mock, addon.L.DIAG_RECIPES_SAVED:match("^[^%(]+")))
         end)
     end,
     ["sondas guardan subasta correo botín y profesiones sin datos personales"] = function(addon, mock)

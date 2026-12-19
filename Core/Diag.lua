@@ -385,6 +385,18 @@ local function recipeValue(value)
     return recipeScalar(value)
 end
 
+-- Volcado con profundidad limitada: el aplanado de recipeTable pierde los reactivos del esquema.
+local function recipeDeep(value, depth)
+    if type(value) ~= "table" then return recipeScalar(value) end
+    if depth <= 0 then return "..." end
+    local keys = {}
+    for key in pairs(value) do keys[#keys + 1] = key end
+    table.sort(keys, function(x, y) return tostring(x) < tostring(y) end)
+    local result = {}
+    for i = 1, math.min(#keys, 40) do result[keys[i]] = recipeDeep(value[keys[i]], depth - 1) end
+    return result
+end
+
 local function recipeCall(path, ...)
     local values = pack(addon.Compat.call(path, ...))
     if values[1] ~= true then return { error = true } end
@@ -410,12 +422,24 @@ function addon.Diag:recipes()
             for id in pairs(ids) do ordered[#ordered + 1] = id end
             table.sort(ordered, function(a, b) return tostring(a) < tostring(b) end)
         end
-        for i = 1, math.min(#ordered, 5) do
-            local id, entry = ordered[i], {}
+        -- Las recetas aprendidas primero: son las que interesan y el esquema completo solo se vuelca de ellas.
+        local learned, others = {}, {}
+        for _, id in ipairs(ordered) do
+            local okInfo, info = addon.Compat.call("C_TradeSkillUI.GetRecipeInfo", id)
+            if okInfo and type(info) == "table" and info.learned == true then learned[#learned + 1] = id
+            else others[#others + 1] = id end
+        end
+        local sample = {}
+        for i = 1, math.min(#learned, 4) do sample[#sample + 1] = learned[i] end
+        for i = 1, math.min(#others, 2) do sample[#sample + 1] = others[i] end
+        for i = 1, #sample do
+            local id, entry = sample[i], {}
             for _, fn in ipairs({ "GetRecipeInfo", "GetRecipeSchematic", "GetRecipeOutputItemData", "GetRecipeNumReagents", "GetRecipeItemLink", "GetRecipeNumItemsProduced" }) do
                 local path = "C_TradeSkillUI." .. fn
                 if present[path] then
-                    if fn == "GetRecipeSchematic" then entry[fn] = recipeCall(path, id, false)
+                    if fn == "GetRecipeSchematic" then
+                        local okS, schematic = addon.Compat.call(path, id, false)
+                        entry[fn] = okS and recipeDeep(schematic, 5) or { error = true }
                     else entry[fn] = recipeCall(path, id) end
                 end
             end
