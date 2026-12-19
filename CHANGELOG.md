@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.47.1] - 2026-12-19
+
+Versión de parche: solo cambia el aspecto.
+
+### Cambiado
+- Rediseño visual unificado (estilo «Boceto 1») en Widgets, Ajustes en dos columnas, Ahora, Inventario, Comprar, Compras, barra de escaneo, asistente de venta, Mis subastas, Ganancias, Comercio, pines del mapa, tooltip y HUD de sesión. Sin cambios en la lógica de compra, venta ni datos.
+
 ## [0.47.0] - 2026-12-19
 
 Versión menor: añade un diagnóstico, sin cambiar el comportamiento.
