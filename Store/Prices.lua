@@ -164,11 +164,12 @@ function Prices.get(db, houseKey, itemKey)
     return { t = last.t, min = last.min, p50 = last.p50, qty = last.qty, src = "OBS" }
 end
 
--- Equipo sin variante conocida (enlace de receta, de tienda…): la variante más barata de la subasta.
+-- Equipo sin dato de su variante exacta (enlace de receta, de tienda…): el precio del id a secas o la variante más barata.
 function Prices.cheapestVariant(db, houseKey, itemID)
     local house = db and db.prices and db.prices[houseKey]
     if type(house) ~= "table" or not itemID then return nil end
-    local best
+    local best = Prices.get(db, houseKey, itemID)
+    if best and not (best.min and best.min > 0) then best = nil end
     for key in pairs(house) do
         if type(key) == "string" and tonumber(string.match(key, "^(%d+):")) == itemID then
             local observed = Prices.get(db, houseKey, key)

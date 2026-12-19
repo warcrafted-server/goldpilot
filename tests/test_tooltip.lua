@@ -70,6 +70,16 @@ return {
         assert(not find(frame.lines, "no observed"))
     end,
 
+    ["tooltip de equipo con enlace de variante usa el precio guardado por id a secas"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 4 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = {
+            [25] = { last = { t = 99900, min = 3749, p50 = 3749, qty = 69, src = "OBS" } } } } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25, hyperlink = "item:25::::::::::::1:777" })
+        assert(find(frame.lines, "0g 37s 49c"), "usa el precio del id a secas")
+    end,
     ["tooltip usa lineas dobles cuando existen"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }

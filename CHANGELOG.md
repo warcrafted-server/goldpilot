@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.51.5] - 2026-12-19
+
+Versión de parche: tooltip de equipo en las profesiones.
+
+### Corregido
+- El equipo seguía sin precio de subasta en la ventana de profesión: la subasta de Forever lo guarda con el id a secas y el enlace de la receta trae una variante. Si no hay datos de esa variante, se usa el precio del id a secas (o el de la variante más barata), atenuado.
+
 ## [0.51.4] - 2026-12-19
 
 Versión de parche: tooltip de equipo en las profesiones.
