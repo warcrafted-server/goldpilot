@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.50.0] - 2026-12-19
+
+Versión menor: motor de «Qué fabricar» (aún sin pantalla).
+
+### Añadido
+- Cálculo de cada receta aprendida: coste de los reactivos (lo más barato entre la subasta y el vendedor, con alternativas), ingreso del producto (subasta con la comisión real de la casa descontada, o vendedor si paga más), ganancia comprando todo y con lo que ya tienes en bolsas, aviso de precio hundido y si sube habilidad. Se ordena por oro y las recetas sin datos de precio quedan al final.
+
 ## [0.49.0] - 2026-12-19
 
 Versión menor: segundo dato para «Qué fabricar» (aún sin pantalla).
