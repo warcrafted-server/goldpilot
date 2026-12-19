@@ -307,4 +307,79 @@ return {
             "sin pasos muestra el texto vacío")
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
+
+    ["fabricar: boton Actualizar precios activo con la subasta abierta y encola unicos"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui, L = addon.CraftUI, addon.L
+        local button = ui.refreshPricesButton
+        assert(button and button:GetText() == L.CRAFT_REFRESH_PRICES)
+        assert(button.width == 164 and button.height == 24)
+        assert(button.point[1] == "TOPLEFT" and button.point[3] == "TOPLEFT"
+            and button.point[4] == 582 and button.point[5] == -78)
+        assert(button.enabled == false, "con la subasta cerrada el boton esta desactivado")
+        local originalIsOpen, originalEnqueue = addon.AuctionHouse.isOpen, addon.AuctionHouse.enqueue
+        local open = true
+        addon.AuctionHouse.isOpen = function() return open end
+        ui:refresh()
+        assert(button.enabled == true, "con la subasta abierta se activa")
+        local calls = {}
+        addon.AuctionHouse.enqueue = function(self, itemID, front, force)
+            calls[#calls + 1] = { itemID, front, force }
+            return true
+        end
+        local ok, err = pcall(function()
+            button.scripts.OnClick(button)
+            local ids = {}
+            for _, call in ipairs(calls) do
+                ids[call[1]] = true
+                assert(call[2] == true and call[3] == true, "se encola con prioridad y force")
+            end
+            assert(#calls == 6 and ids[500] and ids[501] and ids[502] and ids[4234] and ids[2320] and ids[9999],
+                "productos y reactivos unicos de la profesion activa")
+            assert(mock.output[#mock.output]:find(string.format(L.CRAFT_REFRESH_QUEUED, 6), 1, true))
+            local before = #calls
+            mock.combat = true
+            ui:refreshPrices()
+            assert(#calls == before, "en combate no encola")
+            mock.combat = false
+            open = false
+            ui:refresh()
+            assert(button.enabled == false, "al cerrar la subasta se desactiva")
+            ui:refreshPrices()
+            assert(#calls == before, "con la subasta cerrada no encola")
+        end)
+        mock.combat = false
+        addon.AuctionHouse.isOpen, addon.AuctionHouse.enqueue = originalIsOpen, originalEnqueue
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+        if not ok then error(err) end
+    end,
+
+    ["fabricar: el detalle muestra ventas estimadas y ganancia diaria"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        local house = addon.AuctionHouse.houseKey()
+        GoldPilotDB.prices[house][500] = { last = { t = 199000, min = 2000, p50 = 2000, qty = 20 } }
+        local originalGet = addon.Market.get
+        addon.Market.get = function(key, itemID)
+            if key == house and itemID == 500 then
+                return { t = 199000, min = 2000, p50 = 2000, qty = 5, rate = 4 }
+            end
+        end
+        local ok, err = pcall(function()
+            addon.Main:show()
+            addon.Main.tabsBar:select("craft")
+            local ui, L = addon.CraftUI, addon.L
+            local text = detailText(ui.widgets.detail)
+            assert(text:find(L.CRAFT_RATE, 1, true), "fila de ventas estimadas")
+            assert(text:find("~4/d", 1, true), "tasa redondeada por dia")
+            assert(text:find(L.CRAFT_DAILY_PROFIT, 1, true), "fila de ganancia diaria")
+            assert(text:find(addon.Theme.money(1200), 1, true), "ganancia multiplicada por la tasa diaria")
+        end)
+        addon.Market.get = originalGet
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+        if not ok then error(err) end
+    end,
 }

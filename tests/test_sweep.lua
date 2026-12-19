@@ -282,4 +282,38 @@ return {
         assert(calls >= 2, "un browseMore que falla reintenta el paso en vez de esperar al STALL")
         addon.Sweep:stop()
     end,
+
+    ["sweep recalcula el corte al quitar un objeto caro de GP Compras y al cerrar la subasta"] = function(addon, mock)
+        local h = setup(addon, mock)
+        h.state.results = { { 2592, 33 } }
+        addon.Sweep:start()
+        h.advance(0.5)
+        assert(addon.Sweep.round == 1 and not addon.Sweep.running)
+        addon.Sweep:stop()
+
+        GoldPilotDB.shopping = { [2770] = { max = 400, qty = 1 } }
+        h.state.results = { { 2592, 33 }, { 3000, 40 }, { 2592, 20 }, { 2592, 20 } }
+        addon.Sweep:start()
+        h.advance(0.5)
+        assert(addon.Sweep.round == 2 and h.state.more >= 1,
+            "con un maximo alto en GP Compras el corte por precio no salta en 40")
+        addon.Sweep:stop()
+
+        GoldPilotDB.shopping = {}
+        local more = h.state.more
+        h.state.results = { { 2592, 33 }, { 3000, 40 }, { 2592, 20 }, { 2592, 20 } }
+        addon.Sweep:start()
+        h.advance(0.5)
+        assert(addon.Sweep.round == 3 and h.state.more == more and not addon.Sweep.running,
+            "sin el objeto caro el corte vuelve al vendedor visto en la siguiente ronda")
+        addon.Sweep:stop()
+
+        addon.Events:send("GOLDPILOT_AH_CLOSED")
+        h.state.results = { { 3000, 40 }, { 3000, 40 }, { 3000, 40 }, { 3000, 40 } }
+        addon.Sweep:start()
+        h.advance(0.5)
+        assert(addon.Sweep.round == 4 and h.state.more > more,
+            "al cerrar la subasta se olvida el vendedor visto y deja de cortar en 40")
+        addon.Sweep:stop()
+    end,
 }

@@ -20,8 +20,12 @@ local OWNER = "sweep"
 
 local checkedMin = {}  -- itemID -> mínimo del resumen ya comprobado con una búsqueda
 local seenRound = {}   -- itemID visto en la ronda (la primera vez es su variante más barata)
-local maxVendor = 0    -- precio de vendedor más alto conocido: por encima no puede haber gangas
+local maxSeenVendor = 0    -- precio de vendedor más alto conocido: por encima no puede haber gangas
 local lastPrice = 0
+
+local function cutoff()
+    return math.max(maxSeenVendor, addon.Shopping and addon.Shopping.highest() or 0)
+end
 local roundStarted = 0
 local waitingThrottle = false
 -- Objetos distintos vistos en la última ronda entera fiable. Una ronda que ve muchos menos no
@@ -80,7 +84,7 @@ local function inspect(info, budget)
         if budget > 0 and addon.Vendor.request(itemID) then budget = budget - 1 end
         return budget
     end
-    if vendor and vendor > maxVendor then maxVendor = vendor end
+    if vendor and vendor > maxSeenVendor then maxSeenVendor = vendor end
     -- Precio por unidad más alto que interesa: bajo el vendedor (ganga) o hasta el máximo
     -- de la lista de la compra.
     local limit = math.max(vendor and vendor - 1 or 0, wanted or 0)
@@ -163,7 +167,8 @@ local function step()
     if not allowed() then Sweep:stop(); return end
     local ok, full = addon.Compat.call("C_AuctionHouse.HasFullBrowseResults")
     full = ok and full and true or false
-    local cut = not Sweep.wholeRound and maxVendor > 0 and lastPrice > maxVendor
+    local limit = cutoff()
+    local cut = not Sweep.wholeRound and limit > 0 and lastPrice > limit
     if full or cut then finishRound(cut and not full); return end
     -- Primero las consultas de detalle (precio exacto de una ganga); después la página siguiente.
     local scanner = addon.Scanner
@@ -201,9 +206,8 @@ start = function()
     -- máximo de la lista de la compra.
     for _, record in pairs(addon.Deals.items) do
         local vendor = tonumber(record.vendor)
-        if vendor and vendor > maxVendor then maxVendor = vendor end
+        if vendor and vendor > maxSeenVendor then maxSeenVendor = vendor end
     end
-    if addon.Shopping then maxVendor = math.max(maxVendor, addon.Shopping.highest()) end
     local sent = addon.Scanner:browse(QUERY)
     if not sent then
         Sweep.running = false
@@ -245,7 +249,9 @@ addon.Modules:register("sweep", {
         addon.Events:subscribe("sweep", "AUCTION_HOUSE_BROWSE_FAILURE", function()
             if Sweep.running then Sweep.running = false; schedule(STALL, start) end
         end)
-        addon.Events:subscribe("sweep", "GOLDPILOT_AH_CLOSED", function() Sweep:stop(); checkedMin = {}; Sweep.fullChecked = 0 end)
+        addon.Events:subscribe("sweep", "GOLDPILOT_AH_CLOSED", function()
+            Sweep:stop(); checkedMin = {}; Sweep.fullChecked = 0; maxSeenVendor = 0
+        end)
         addon.Events:subscribe("sweep", "GOLDPILOT_SCAN_DONE", function() Sweep:start() end)
         addon.Events:subscribe("sweep", "GOLDPILOT_SCAN_STARTED", function() Sweep:start() end)
         addon.Events:subscribe("sweep", "GOLDPILOT_SETTING_CHANGED", function(key)

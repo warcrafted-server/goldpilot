@@ -579,4 +579,108 @@ return {
         local none = addon.Crafting.plan({}, 100, 110)
         assert(#none.steps == 0 and none.reached == 100 and none.blocked == true)
     end,
+
+    ["crafting: la curva de oferta valora comprar varias unidades"] = function(addon)
+        local prices = { ah = { [4234] = { min = 100, qty = 1 }, [500] = { min = 3000 } }, buy = { [2320] = 50 } }
+        local ctx = ctxWith(prices, {
+            costForQty = function(itemID, qty)
+                if itemID == 4234 then
+                    if qty == 5 then return 900, 5 end
+                    return 500, 1
+                end
+            end,
+        })
+        local result = addon.Crafting.evaluate(10, CAPE, ctx)
+        assert(result.status == "ok" and result.reagents[1].unit == 180 and result.cost == 5 * 180 + 2 * 50,
+            "5 cueros a coste real medio 180 + hilos 50")
+        assert(result.reagents[1].source == "ah")
+        ctx.costForQty = function() return 500, 1 end
+        local partial = addon.Crafting.evaluate(10, CAPE, ctx)
+        assert(partial.reagents[1].unit == 100 and partial.cost == 5 * 100 + 2 * 50,
+            "si la curva no cubre las unidades se mantiene el minimo")
+    end,
+
+    ["crafting.build usa la curva de oferta en memoria del Scanner"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [500] = { name = "Capa", sell = 0, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0 } },
+            vendorBuy = { [2320] = { p = 50, t = 120 } },
+            prices = { h = {
+                [4234] = { last = { t = 190, min = 300, p50 = 300, qty = 10 } },
+                [500] = { last = { t = 190, min = 2000, p50 = 2000, qty = 2 } },
+            } },
+            chars = { Player = { bags = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = { [10] = CAPE } } } } },
+        }
+        local house = addon.Scanner.house("h")
+        house.byItem[4234] = { 250, 1, 300, 10, 200, 2 }
+        local item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(item.status == "ok" and item.reagents[1].unit == 250 and item.cost == 1250 + 100,
+            "2 a 200 + 1 a 250 + 2 a 300 = 1250 por los 5 cueros")
+        house.byItem[4234] = { 200, 2, 250, 1 }
+        item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(item.reagents[1].unit == 300 and item.cost == 1600,
+            "si no hay unidades suficientes se mantiene el minimo observado")
+    end,
+
+    ["crafting.build integra la aplicacion y calcula la ganancia diaria"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [500] = { name = "Capa", sell = 0, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0.05 } },
+            vendorBuy = { [2320] = { p = 50, t = 120 } },
+            prices = { h = { [4234] = { last = { t = 195, min = 300, p50 = 300, qty = 10 } } } },
+            chars = { Player = { bags = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = { [10] = CAPE } } } } },
+        }
+        local originalGet = addon.Market.get
+        local ext = { [500] = { t = 196, min = 1800, p50 = 1900, qty = 5, rate = 2.5 } }
+        addon.Market.get = function(houseKey, itemID) return houseKey == "h" and ext[itemID] or nil end
+        local ok, err = pcall(function()
+            local item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+            assert(item.status == "ok" and item.priceSrc == "EXT" and item.unitPrice == 1800,
+                "sin observado usa la aplicacion")
+            assert(item.rate == 2.5 and item.profit == math.floor(1800 * 0.95) - 1600
+                and item.dailyProfit == math.floor(item.profit * 2.5))
+            assert(item.perPoint == math.floor(item.profit / 0.75), "la probabilidad de subida no cambia")
+            GoldPilotDB.prices.h[500] = { last = { t = 199, min = 1700, p50 = 1700, qty = 2 } }
+            item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+            assert(item.priceSrc == "OBS" and item.unitPrice == 1700 and item.rate == 2.5)
+            assert(item.profit == 15 and item.dailyProfit == math.floor(15 * 2.5))
+            GoldPilotDB.prices.h[500] = { last = { t = 190, min = 1700, p50 = 1700, qty = 2 } }
+            item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+            assert(item.priceSrc == "EXT" and item.unitPrice == 1800 and item.profit == 110 and item.dailyProfit == 275,
+                "una aplicacion mas reciente gana al observado")
+        end)
+        addon.Market.get = originalGet
+        if not ok then error(err) end
+    end,
+
+    ["crafting.build respeta el ajuste appPrices"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [500] = { name = "Capa", sell = 0, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
+        GoldPilotDB = {
+            settings = { appPrices = false },
+            houses = { h = { cut = 0.05 } },
+            vendorBuy = { [2320] = { p = 50, t = 120 } },
+            prices = { h = { [4234] = { last = { t = 195, min = 300, p50 = 300, qty = 10 } },
+                [500] = { last = { t = 195, min = 1700, p50 = 1700, qty = 2 } } } },
+            chars = { Player = { bags = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = { [10] = CAPE } } } } },
+        }
+        local originalGet = addon.Market.get
+        local queried = 0
+        addon.Market.get = function()
+            queried = queried + 1
+            return { t = 199, min = 1000, p50 = 1000, qty = 5, rate = 4 }
+        end
+        local ok, err = pcall(function()
+            local item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+            assert(queried == 0 and item.priceSrc == "OBS" and item.unitPrice == 1700)
+            assert(item.rate == nil and item.dailyProfit == nil)
+            GoldPilotDB.prices.h[500] = nil
+            item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+            assert(item.status == "nodata" and item.noProduct == true)
+        end)
+        addon.Market.get = originalGet
+        if not ok then error(err) end
+    end,
 }

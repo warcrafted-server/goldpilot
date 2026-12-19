@@ -17,6 +17,15 @@ local function visible()
     return addon.Main and addon.Main.frame and addon.Main.frame.IsShown and addon.Main.frame:IsShown()
 end
 
+local function setEnabled(button, enabled)
+    if not button then return end
+    if button.Enable and button.Disable then
+        if enabled then button:Enable() else button:Disable() end
+    elseif button.SetEnabled then
+        button:SetEnabled(enabled and true or false)
+    end
+end
+
 local function currentTime()
     local ok, value = addon.Compat.call("time")
     return ok and tonumber(value) or 0
@@ -231,6 +240,13 @@ function CraftUI:detail(item)
             local perPoint, perPointColor = signed(item.perPoint)
             addLine(lines, L.CRAFT_PER_POINT_LABEL, perPoint, perPointColor)
         end
+        if item.rate and item.rate > 0 then
+            addLine(lines, L.CRAFT_RATE, "~" .. math.floor(item.rate + 0.5) .. "/d")
+            if item.dailyProfit and item.dailyProfit > 0 then
+                local daily, dailyColor = signed(item.dailyProfit)
+                addLine(lines, L.CRAFT_DAILY_PROFIT, daily, dailyColor)
+            end
+        end
         if item.pointsLeft then
             lines[#lines + 1] = { text = string.format(L.CRAFT_POINTS_LEFT, item.pointsLeft), color = SOFT, size = 11, gap = 4 }
         end
@@ -301,6 +317,7 @@ end
 
 function CraftUI:refresh()
     if combat() or not visible() or not self.page or addon.Main.activeTab ~= "craft" then return false end
+    setEnabled(self.refreshPricesButton, addon.AuctionHouse and addon.AuctionHouse:isOpen())
     GoldPilotCharDB = GoldPilotCharDB or {}
     self.view = viewOf(GoldPilotCharDB.craftView)
     self.sell = sellModeOf(GoldPilotCharDB.craftSell)
@@ -386,6 +403,41 @@ function CraftUI:addToShopping()
     end
 end
 
+function CraftUI:refreshPrices()
+    if combat() then return end
+    local AuctionHouse = addon.AuctionHouse
+    if not AuctionHouse or not AuctionHouse:isOpen() then return end
+    local built, keys = self:professions()
+    if not built or not keys or #keys == 0 then return end
+    local key = GoldPilotCharDB and GoldPilotCharDB.craftProfession
+    local profession = built[key] or built[keys[1]]
+    if not profession then return end
+    local ids, seen = {}, {}
+    local function add(itemID)
+        itemID = tonumber(itemID)
+        if itemID and not seen[itemID] then
+            seen[itemID] = true
+            ids[#ids + 1] = itemID
+        end
+    end
+    local function addReagents(reagents, missing)
+        for _, itemID in ipairs(missing or {}) do add(itemID) end
+        for _, reagent in ipairs(reagents or {}) do
+            add(reagent.itemID)
+            if reagent.sub then addReagents(reagent.sub.reagents, reagent.sub.missing) end
+        end
+    end
+    for _, item in ipairs(profession.list or {}) do
+        add(item.output)
+        addReagents(item.reagents, item.missing)
+    end
+    local queued = 0
+    for _, itemID in ipairs(ids) do
+        if AuctionHouse:enqueue(itemID, true, true) ~= false then queued = queued + 1 end
+    end
+    addon.Log:info(string.format(addon.L.CRAFT_REFRESH_QUEUED, queued))
+end
+
 function CraftUI:build(page)
     if self.page == page and page._craftBuilt then return self:refresh() end
     self.page, page._craftBuilt = page, true
@@ -460,6 +512,11 @@ function CraftUI:build(page)
     self.shoppingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -78)
     self.shoppingButton:SetText(addon.L.CRAFT_ADD_SHOPPING)
     self.shoppingButton:SetScript("OnClick", function() self:addToShopping() end)
+    self.refreshPricesButton = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
+    self.refreshPricesButton:SetSize(164, 24)
+    self.refreshPricesButton:SetPoint("TOPLEFT", page, "TOPLEFT", 582, -78)
+    self.refreshPricesButton:SetText(addon.L.CRAFT_REFRESH_PRICES)
+    self.refreshPricesButton:SetScript("OnClick", function() self:refreshPrices() end)
     self.sellSelector, self.batchSelector, self.addShoppingButton = self.sellButton, self.batchButton, self.shoppingButton
     self.addButton, self.quantityButton = self.shoppingButton, self.batchButton
     self.widgets.list.onSelect = function(row)
@@ -479,6 +536,9 @@ addon.Modules:register("craft-ui", { onEnable = function()
     for _, event in ipairs({ "GOLDPILOT_RECIPES_CHANGED", "GOLDPILOT_VENDOR_PRICES", "GOLDPILOT_PRICES_RECORDED",
         "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED" }) do
         addon.Events:subscribe("craft-ui", event, refresh, 0.5)
+    end
+    for _, event in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
+        addon.Events:subscribe("craft-ui", event, refresh)
     end
 end })
 

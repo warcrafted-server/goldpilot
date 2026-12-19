@@ -26,12 +26,21 @@ local function number(value)
 end
 
 -- Precio al que se puede conseguir un reactivo: { unit, source } con la opción más barata entre
--- la subasta y el vendedor, o nil si no se conoce ninguna.
-local function reagentPrice(itemID, ctx)
+-- la subasta y el vendedor, o nil si no se conoce ninguna. Con costForQty, la subasta se valora
+-- con el coste real de comprar qty unidades de la curva de oferta en memoria.
+local function reagentPrice(itemID, ctx, qty)
     local best
     local ah = ctx.ah and ctx.ah(itemID)
     local auction = type(ah) == "table" and number(ah.min)
-    if auction then best = { unit = auction, source = "ah", t = tonumber(ah.t), qty = tonumber(ah.qty), p50 = number(ah.p50) } end
+    if auction then
+        local unit = auction
+        qty = tonumber(qty)
+        if ctx.costForQty and qty and qty >= 1 then
+            local total, covered = ctx.costForQty(itemID, qty)
+            if total and total > 0 and covered and covered >= qty then unit = total / qty end
+        end
+        best = { unit = unit, source = "ah", t = tonumber(ah.t), qty = tonumber(ah.qty), p50 = number(ah.p50) }
+    end
     if ctx.vendorBuy then
         local price, unlimited, stamp = ctx.vendorBuy(itemID)
         price = number(price)
@@ -49,7 +58,7 @@ local craftUnit
 local function slotCost(slot, ctx, visiting)
     local chosen
     for _, itemID in ipairs(slot.ids) do
-        local price = reagentPrice(itemID, ctx)
+        local price = reagentPrice(itemID, ctx, slot.q)
         if price and (not chosen or price.unit < chosen.unit) then
             chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t, qty = price.qty,
                 p50 = price.p50, limited = price.limited }
@@ -93,7 +102,8 @@ local function productValue(itemID, ctx)
                 crowded = qty ~= nil and qty >= crowdedAt
                 local cut = tonumber(ctx.cut) or 0
                 best = { net = math.floor(price * (1 - cut)), via = "ah", price = price, latest = latest,
-                    typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true }
+                    typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true,
+                    priceSrc = ah.src, rate = number(ah.rate) }
             end
         end
     end
@@ -133,7 +143,7 @@ craftUnit = function(itemID, ctx, depth, visiting)
             for _, slot in ipairs(recipe.r) do
                 local chosen
                 for _, id in ipairs(slot.ids) do
-                    local price = reagentPrice(id, ctx)
+                    local price = reagentPrice(id, ctx, slot.q)
                     if price and (not chosen or price.unit < chosen.unit) then
                         chosen = { itemID = id, unit = price.unit, source = price.source, t = price.t }
                     end
@@ -218,10 +228,14 @@ function Crafting.evaluate(id, recipe, ctx)
     result.unitPrice, result.variant = product.price, product.variant
     result.latest, result.typical = product.latest, product.typical
     result.inflated, result.thin, result.crowded = product.inflated, product.thin, product.crowded
+    result.priceSrc, result.rate = product.priceSrc, product.rate
     if product.t and (not oldest or product.t < oldest) then oldest = product.t end
     result.oldest, result.productT = oldest, product.t
     result.profit = result.income - cost
     result.profitOwned = result.income - costOwned
+    if result.rate and result.rate > 0 and result.profit > 0 then
+        result.dailyProfit = math.floor(result.profit * result.rate)
+    end
     if result.via == "ah" and result.profit > 0 then
         local vendorSell = ctx.vendorSell and number(ctx.vendorSell(recipe.o))
         local depositRate = number(ctx.depositRate)
@@ -453,10 +467,50 @@ function Crafting.build(db, houseKey, characterName, now, options)
     local house = type(db.houses) == "table" and db.houses[houseKey]
     local cut = type(house) == "table" and tonumber(house.cut) or addon.Sell and addon.Sell.CUT or 0.05
     local maxAge = 14 * 86400
+    local appPrices = not addon.Settings or addon.Settings.get("appPrices") ~= false
+    local function costForQty(itemID, qty)
+        qty = tonumber(qty) or 1
+        if qty < 1 then return nil end
+        local scanner = addon.Scanner
+        local scannerHouse = scanner and scanner.house and scanner.house(houseKey)
+        if type(scannerHouse) ~= "table" or type(scannerHouse.byItem) ~= "table" then return nil end
+        if now and scannerHouse.t and scannerHouse.t ~= 0 and now - scannerHouse.t > maxAge then return nil end
+        local list = scannerHouse.byItem[itemID]
+        if type(list) ~= "table" or #list < 2 then return nil end
+        local tiers = {}
+        for index = 1, #list - 1, 2 do
+            local price, units = tonumber(list[index]), tonumber(list[index + 1])
+            if price and price > 0 and units and units > 0 then tiers[#tiers + 1] = { price, units } end
+        end
+        if #tiers == 0 then return nil end
+        table.sort(tiers, function(a, b) return a[1] < b[1] end)
+        local total, covered = 0, 0
+        for _, tier in ipairs(tiers) do
+            local take = math.min(tier[2], qty - covered)
+            total = total + take * tier[1]
+            covered = covered + take
+            if covered >= qty then break end
+        end
+        if covered <= 0 then return nil end
+        return total, covered
+    end
     local function auction(itemID)
         local observed = addon.Prices and addon.Prices.get(db, houseKey, itemID)
-        if not observed or not number(observed.min) then return nil end
-        if now and tonumber(observed.t) and now - tonumber(observed.t) > maxAge then return nil end
+        local validObserved = observed and number(observed.min) and true or false
+        if validObserved and now and tonumber(observed.t) and now - tonumber(observed.t) > maxAge then
+            validObserved = false
+        end
+        local ext = appPrices and addon.Market and type(addon.Market.get) == "function"
+            and addon.Market.get(houseKey, itemID) or nil
+        local extValid = ext and (number(ext.min) or number(ext.p50))
+            and (not now or not tonumber(ext.t) or now - tonumber(ext.t) <= maxAge)
+        local extNewer = extValid and validObserved and tonumber(ext.t) and tonumber(observed.t)
+            and tonumber(ext.t) > tonumber(observed.t)
+        if extValid and (not validObserved or extNewer) then
+            return { min = number(ext.min) or number(ext.p50), p50 = number(ext.p50) or number(ext.min),
+                qty = tonumber(ext.qty), t = tonumber(ext.t), src = "EXT", rate = number(ext.rate) }
+        end
+        if not validObserved then return nil end
         -- Lo habitual: mediana del mínimo de los últimos 7 días guardados (sin el de hoy).
         local today = now and math.floor(now / 86400)
         local mins = {}
@@ -471,7 +525,8 @@ function Crafting.build(db, houseKey, characterName, now, options)
             table.sort(values)
             typical = values[math.floor((#values + 1) / 2)]
         end
-        return { min = observed.min, p50 = observed.p50, qty = observed.qty, t = observed.t, typical = typical }
+        return { min = observed.min, p50 = observed.p50, qty = observed.qty, t = observed.t, typical = typical,
+            src = "OBS", rate = ext and number(ext.rate) or nil }
     end
     local saved = addon.Recipes and addon.Recipes.saved(characterName) or {}
     local wanted, makers = {}, {}
@@ -514,7 +569,7 @@ function Crafting.build(db, houseKey, characterName, now, options)
                 return vendor and vendor.price
             end,
             have = function(itemID) return bagCount(db, characterName, itemID) end,
-            makers = makers,
+            makers = makers, costForQty = costForQty,
         }
         output[key] = { name = profession.name, skill = profession.skill, max = profession.max,
             t = profession.t, list = Crafting.analyze(profession.list, ctx) }
