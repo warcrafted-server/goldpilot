@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.53.0] - 2026-12-19
+
+Versión menor: «Fabricar» elige la venta, prepara varias fabricaciones y añade los reactivos a GP Compras.
+
+### Añadido
+- En «Fabricar», el selector «Venta: mejor» / «Venta: solo vendedor» permite valorar el producto solo con el precio del vendedor, sin usar la subasta.
+- Selector de cantidad «x1», «x5» y «hasta gris» para elegir cuántas fabricaciones se preparan.
+- Botón «+ GP Compras»: añade a la lista de la compra los reactivos de subasta que faltan para la cantidad elegida, con un margen del 20 % sobre su precio y sumando a lo que ya hubiera en la lista. No compra nada automáticamente.
+- El detalle separa los reactivos en «Al vendedor» y «En subasta» y solo muestra las secciones que tienen algo.
+
 ## [0.52.0] - 2026-12-19
 
 Versión menor: «Sube habilidad» ordena por coste por punto.

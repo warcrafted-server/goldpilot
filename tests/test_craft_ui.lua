@@ -96,4 +96,80 @@ return {
             "el aviso también sale en Más oro")
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
+
+    ["fabricar: selector de venta solo vendedor y detalle por secciones"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        mock.items[500].sell = 400
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui = addon.CraftUI
+        local L = addon.L
+        assert(ui.sellButton:GetText() == L.CRAFT_SELL_BEST)
+        local text = detailText(ui.widgets.detail)
+        assert(text:find(L.CRAFT_SECTION_VENDOR, 1, true) and text:find(L.CRAFT_SECTION_AH, 1, true),
+            "reactivos separados por vendedor y subasta")
+        assert(not text:find(L.CRAFT_REAGENTS, 1, true), "ya no hay una sola sección Reactivos")
+        ui.sellButton.scripts.OnClick(ui.sellButton)
+        assert(GoldPilotCharDB.craftSell == "vendor" and ui.sellButton:GetText() == L.CRAFT_SELL_VENDOR)
+        local cape
+        for _, row in ipairs(ui.widgets.list.data) do if row.key == 10 then cape = row end end
+        assert(cape and cape.right == "-" .. addon.Theme.money(1600 - 400), "ganancia con ingreso de vendedor")
+        local vendorText = detailText(ui.widgets.detail)
+        assert(vendorText:find(L.CRAFT_INCOME_VENDOR, 1, true))
+        assert(vendorText:find(L.CRAFT_SECTION_VENDOR, 1, true) and vendorText:find(L.CRAFT_SECTION_AH, 1, true))
+        ui.sellButton.scripts.OnClick(ui.sellButton)
+        assert(GoldPilotCharDB.craftSell == "best" and ui.sellButton:GetText() == L.CRAFT_SELL_BEST)
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
+
+    ["fabricar: + GP Compras suma a la lista sin pisarla y cicla cantidades"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui = addon.CraftUI
+        local L = addon.L
+        assert(ui.batchButton:GetText() == L.CRAFT_BATCH_1 and ui.shoppingButton:GetText() == L.CRAFT_ADD_SHOPPING)
+        local originalShopping = addon.Shopping
+        local store = { [4234] = { max = 100, qty = 2, bought = 1 } }
+        local calls = {}
+        addon.Shopping = {
+            get = function(id)
+                local entry = store[id]
+                return entry and { max = entry.max, qty = entry.qty, bought = entry.bought } or nil
+            end,
+            set = function(id, max, qty)
+                calls[#calls + 1] = { id, max, qty }
+                local old = store[id]
+                store[id] = { max = max, qty = qty, bought = old and old.bought or 0 }
+                return true
+            end,
+        }
+        ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
+        assert(#calls == 1 and calls[1][1] == 4234 and calls[1][2] == 360 and calls[1][3] == 7,
+            "suma 5 unidades a las 2 que había y conserva el mayor máximo")
+        assert(store[4234].bought == 1, "no toca lo ya comprado")
+        assert(mock.output[#mock.output]:find(string.format(L.CRAFT_SHOPPING_ADDED, 1), 1, true))
+        ui.batchButton.scripts.OnClick(ui.batchButton)
+        assert(GoldPilotCharDB.craftBatch == 5 and ui.batchButton:GetText() == L.CRAFT_BATCH_5)
+        ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
+        assert(#calls == 2 and calls[2][2] == 360 and calls[2][3] == 32, "x5 suma 25 más a las 7")
+        ui.batchButton.scripts.OnClick(ui.batchButton)
+        assert(GoldPilotCharDB.craftBatch == "gray" and ui.batchButton:GetText() == L.CRAFT_BATCH_GRAY)
+        ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
+        assert(#calls == 3 and calls[3][2] == 360 and calls[3][3] == 382, "hasta gris suma 350 más a las 32")
+        local before = #calls
+        GoldPilotDB.chars.Ana.bags = { [4234] = 400 }
+        ui:refresh()
+        ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
+        assert(#calls == before and mock.output[#mock.output]:find(L.CRAFT_SHOPPING_NONE, 1, true),
+            "sin faltas no añade nada y lo dice")
+        mock.combat = true
+        ui.addToShopping(ui)
+        assert(#calls == before, "en combate no añade nada")
+        mock.combat = false
+        addon.Shopping = originalShopping
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
 }

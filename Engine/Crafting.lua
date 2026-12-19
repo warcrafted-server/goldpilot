@@ -13,6 +13,7 @@ Crafting.INFLATED = 2   -- por encima de esto × lo habitual es un precio inflad
 Crafting.THIN = 3       -- menos unidades a la venta que esto: mercado fino
 -- Probabilidad aproximada de subir un punto de habilidad según la dificultad de la receta.
 Crafting.CHANCE = { [0] = 1, [1] = 0.75, [2] = 0.25 }
+Crafting.SHOP_MARGIN = 1.2 -- margen sobre el precio unitario al añadir reactivos a GP Compras
 
 local function number(value)
     value = tonumber(value)
@@ -53,26 +54,28 @@ end
 local function productValue(itemID, ctx)
     local best
     local crashed, inflated, thin = false, false, false
-    local auctionable = not (addon.ItemData and type(addon.ItemData.auctionable) == "function"
-        and addon.ItemData.auctionable(itemID) == false)
-    if auctionable then
-        local ah = ctx.ah and ctx.ah(itemID)
-        local latest = type(ah) == "table" and number(ah.min)
-        if latest then
-            -- Lo habitual: la mediana de los últimos días guardados, o la mediana del último escaneo.
-            local typical = number(ah.typical) or number(ah.p50)
-            local price = latest
-            -- Un mínimo muy por encima de lo habitual suele ser una sola unidad suelta a precio de
-            -- fantasía: nadie la compra, así que el producto se valora a lo habitual.
-            if number(ah.typical) and latest > number(ah.typical) * Crafting.INFLATED then
-                price, inflated = number(ah.typical), true
-            elseif typical and latest < typical * Crafting.CRASHED then
-                crashed = true
+    if ctx.sellMode ~= "vendor" then
+        local auctionable = not (addon.ItemData and type(addon.ItemData.auctionable) == "function"
+            and addon.ItemData.auctionable(itemID) == false)
+        if auctionable then
+            local ah = ctx.ah and ctx.ah(itemID)
+            local latest = type(ah) == "table" and number(ah.min)
+            if latest then
+                -- Lo habitual: la mediana de los últimos días guardados, o la mediana del último escaneo.
+                local typical = number(ah.typical) or number(ah.p50)
+                local price = latest
+                -- Un mínimo muy por encima de lo habitual suele ser una sola unidad suelta a precio de
+                -- fantasía: nadie la compra, así que el producto se valora a lo habitual.
+                if number(ah.typical) and latest > number(ah.typical) * Crafting.INFLATED then
+                    price, inflated = number(ah.typical), true
+                elseif typical and latest < typical * Crafting.CRASHED then
+                    crashed = true
+                end
+                thin = tonumber(ah.qty) ~= nil and tonumber(ah.qty) < Crafting.THIN
+                local cut = tonumber(ctx.cut) or 0
+                best = { net = math.floor(price * (1 - cut)), via = "ah", price = price, latest = latest,
+                    typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true }
             end
-            thin = tonumber(ah.qty) ~= nil and tonumber(ah.qty) < Crafting.THIN
-            local cut = tonumber(ctx.cut) or 0
-            best = { net = math.floor(price * (1 - cut)), via = "ah", price = price, latest = latest,
-                typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true }
         end
     end
     local vendor = ctx.vendorSell and number(ctx.vendorSell(itemID))
@@ -111,7 +114,8 @@ function Crafting.evaluate(id, recipe, ctx)
         if not chosen then
             result.missing[#result.missing + 1] = slot.ids[1]
         else
-            local have = math.min(slot.q, math.max(0, tonumber(ctx.have and ctx.have(chosen.itemID)) or 0))
+            local owned = math.max(0, tonumber(ctx.have and ctx.have(chosen.itemID)) or 0)
+            local have = math.min(slot.q, owned)
             cost = cost + chosen.unit * slot.q
             costOwned = costOwned + chosen.unit * (slot.q - have)
             local short = chosen.source == "ah" and chosen.qty ~= nil and chosen.qty < slot.q - have
@@ -119,8 +123,8 @@ function Crafting.evaluate(id, recipe, ctx)
             local limited = chosen.source == "vendor" and chosen.limited == true
             if limited then result.limited = true end
             result.reagents[#result.reagents + 1] = { itemID = chosen.itemID, quantity = slot.q,
-                unit = chosen.unit, source = chosen.source, have = have, t = chosen.t, short = short or nil,
-                limited = limited or nil }
+                unit = chosen.unit, source = chosen.source, have = have, owned = owned, t = chosen.t,
+                short = short or nil, limited = limited or nil }
             if chosen.t and (not oldest or chosen.t < oldest) then oldest = chosen.t end
         end
     end
@@ -143,6 +147,35 @@ function Crafting.evaluate(id, recipe, ctx)
     result.profitOwned = result.income - costOwned
     if skillUp then result.perPoint = math.floor(result.profit / result.chance) end
     return result
+end
+
+-- Reactivos de subasta que faltan para fabricar `crafts` veces: { itemID, qty, max } con el
+-- precio máximo por unidad ya con margen. Los que ya se tienen de sobra no entran.
+function Crafting.shoppingNeeds(item, crafts)
+    local result = {}
+    crafts = tonumber(crafts) or 1
+    for _, reagent in ipairs(item and item.reagents or {}) do
+        if reagent.source == "ah" then
+            local owned = tonumber(reagent.owned) or tonumber(reagent.have) or 0
+            local qty = (tonumber(reagent.quantity) or 0) * crafts - owned
+            local unit = tonumber(reagent.unit)
+            if qty > 0 and reagent.itemID and unit then
+                result[#result + 1] = { itemID = reagent.itemID, qty = qty,
+                    max = math.ceil(unit * Crafting.SHOP_MARGIN) }
+            end
+        end
+    end
+    return result
+end
+
+-- Fabricaciones hasta que la receta se vuelva gris (1 si no sube habilidad o no quedan puntos).
+function Crafting.craftsToGray(item)
+    local pointsLeft = tonumber(item and item.pointsLeft) or 0
+    local chance = tonumber(item and item.chance)
+    if item and item.skillUp and pointsLeft > 0 and chance and chance > 0 then
+        return math.ceil(pointsLeft / chance)
+    end
+    return 1
 end
 
 -- Todas las recetas de una profesión guardada: primero las que dan oro (de más a menos), luego las
@@ -234,8 +267,9 @@ end
 -- Conecta el cálculo con los datos reales: precios observados de la subasta, precios de los
 -- vendedores, bolsas y comisión de la casa. Devuelve { [clave de profesión] = { name, skill, max,
 -- t, list } } para el personaje.
-function Crafting.build(db, houseKey, characterName, now)
+function Crafting.build(db, houseKey, characterName, now, options)
     db = type(db) == "table" and db or {}
+    local sellMode = type(options) == "table" and options.sellMode == "vendor" and "vendor" or "best"
     local house = type(db.houses) == "table" and db.houses[houseKey]
     local cut = type(house) == "table" and tonumber(house.cut) or addon.Sell and addon.Sell.CUT or 0.05
     local maxAge = 14 * 86400
@@ -278,7 +312,7 @@ function Crafting.build(db, houseKey, characterName, now)
     local output = {}
     for key, profession in pairs(saved) do
         local ctx = {
-            cut = cut, ah = auction, skill = tonumber(profession.skill),
+            cut = cut, ah = auction, skill = tonumber(profession.skill), sellMode = sellMode,
             vendorBuy = addon.MerchantPrices and addon.MerchantPrices.price,
             vendorSell = function(itemID)
                 local vendor = addon.Valuation.vendor(itemID)

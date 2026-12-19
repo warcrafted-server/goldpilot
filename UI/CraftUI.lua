@@ -46,6 +46,28 @@ local function addLine(lines, label, right, rightColor)
     lines[#lines + 1] = { text = label, right = right, color = SOFT, rightColor = rightColor }
 end
 
+local function sellModeOf(saved)
+    return saved == "vendor" and "vendor" or "best"
+end
+
+local function batchOf(saved)
+    if saved == 5 or saved == "5" or saved == "x5" then return 5 end
+    if saved == "gray" or saved == "gris" or saved == "hasta gris" then return "gray" end
+    return 1
+end
+
+local function batchLabel(batch)
+    local L = addon.L
+    if batch == "gray" then return L.CRAFT_BATCH_GRAY end
+    if batch == 5 then return L.CRAFT_BATCH_5 end
+    return L.CRAFT_BATCH_1
+end
+
+local function batchCount(batch, item)
+    if batch == "gray" then return addon.Crafting.craftsToGray(item) end
+    return batch == 5 and 5 or 1
+end
+
 -- Colores de la profesión: naranja, amarillo y verde suben habilidad; gris no.
 local DIFFICULTY_COLORS = { [0] = { 1, 0.5, 0.25 }, [1] = { 1, 1, 0 }, [2] = { 0.25, 0.75, 0.25 } }
 
@@ -67,7 +89,8 @@ end
 
 -- Profesiones guardadas del personaje, por nombre.
 function CraftUI:professions()
-    local built = addon.Crafting.build(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), characterName(), currentTime())
+    local built = addon.Crafting.build(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), characterName(), currentTime(),
+        { sellMode = sellModeOf(self.sell) })
     local keys = {}
     for key in pairs(built) do keys[#keys + 1] = key end
     table.sort(keys, function(a, b) return tostring(built[a].name) < tostring(built[b].name) end)
@@ -150,13 +173,20 @@ function CraftUI:detail(item)
         end
     end
     if item.limited then lines[#lines + 1] = { text = L.CRAFT_LIMITED, color = RED, size = 11, gap = 4 } end
-    section(lines, L.CRAFT_REAGENTS)
-    for _, reagent in ipairs(item.reagents) do
-        local source = reagent.source == "vendor" and L.CRAFT_SRC_VENDOR or L.CRAFT_SRC_AH
-        local text = string.format("%d × %s", reagent.quantity, itemName(reagent.itemID))
-        if reagent.have > 0 then text = text .. string.format(L.CRAFT_HAVE, reagent.have) end
-        addLine(lines, text, addon.Theme.money(reagent.unit * reagent.quantity) .. " · " .. source)
+    local function reagentsOf(source, heading)
+        local shown = false
+        for _, reagent in ipairs(item.reagents) do
+            if reagent.source == source then
+                if not shown then section(lines, heading); shown = true end
+                local sourceLabel = reagent.source == "vendor" and L.CRAFT_SRC_VENDOR or L.CRAFT_SRC_AH
+                local text = string.format("%d × %s", reagent.quantity, itemName(reagent.itemID))
+                if reagent.have > 0 then text = text .. string.format(L.CRAFT_HAVE, reagent.have) end
+                addLine(lines, text, addon.Theme.money(reagent.unit * reagent.quantity) .. " · " .. sourceLabel)
+            end
+        end
     end
+    reagentsOf("vendor", L.CRAFT_SECTION_VENDOR)
+    reagentsOf("ah", L.CRAFT_SECTION_AH)
     return lines
 end
 
@@ -164,9 +194,14 @@ function CraftUI:refresh()
     if combat() or not visible() or not self.page or addon.Main.activeTab ~= "craft" then return false end
     GoldPilotCharDB = GoldPilotCharDB or {}
     self.view = GoldPilotCharDB.craftView == "skill" and "skill" or "gold"
+    self.sell = sellModeOf(GoldPilotCharDB.craftSell)
+    self.batch = batchOf(GoldPilotCharDB.craftBatch)
     self.viewButton:SetText(self.view == "skill" and addon.L.CRAFT_VIEW_SKILL or addon.L.CRAFT_VIEW_GOLD)
+    self.sellButton:SetText(self.sell == "vendor" and addon.L.CRAFT_SELL_VENDOR or addon.L.CRAFT_SELL_BEST)
+    self.batchButton:SetText(batchLabel(self.batch))
     local built, keys = self:professions()
     if #keys == 0 then
+        self.selectedItem = nil
         self.professionButton:SetText(addon.L.CRAFT_NO_PROFESSION)
         self.page.emptyText:SetText(addon.L.CRAFT_EMPTY)
         self.page.emptyText:Show()
@@ -184,9 +219,11 @@ function CraftUI:refresh()
     local selected
     for _, row in ipairs(rows) do if row.key == self.selectedID then selected = row end end
     if not selected then selected = rows[1]; self.selectedID = selected and selected.key or nil end
+    self.selectedItem = selected and selected.item or nil
     self.widgets.list.selected = self.selectedID
     self.widgets.list:setRows(rows)
     if #rows == 0 then
+        self.selectedItem = nil
         self.page.emptyText:SetText(self.view == "skill" and addon.L.CRAFT_NO_SKILLUPS or addon.L.CRAFT_EMPTY)
         self.page.emptyText:Show()
         self.widgets.detail:setLines({ { text = addon.L.CRAFT_PICK, color = GRAY } })
@@ -195,6 +232,35 @@ function CraftUI:refresh()
         self.widgets.detail:setLines(self:detail(selected.item))
     end
     return true
+end
+
+function CraftUI:addToShopping()
+    if combat() then return end
+    local item = self.selectedItem
+    for _, row in ipairs(self.widgets and self.widgets.list and self.widgets.list.data or {}) do
+        if row.key == self.selectedID then item = row.item; break end
+    end
+    if not item or item.status ~= "ok" then return end
+    local Shopping = addon.Shopping
+    if not Shopping or not Shopping.set then return end
+    local savedBatch = GoldPilotCharDB and GoldPilotCharDB.craftBatch
+    local batch = savedBatch ~= nil and batchOf(savedBatch) or (self.batch or 1)
+    local needs = addon.Crafting.shoppingNeeds(item, batchCount(batch, item))
+    local added = 0
+    for _, need in ipairs(needs) do
+        local current = Shopping.get and Shopping.get(need.itemID)
+        local max, qty = need.max, need.qty
+        if type(current) == "table" then
+            max = math.max(tonumber(current.max) or 0, max)
+            qty = (tonumber(current.qty) or 0) + qty
+        end
+        if Shopping.set(need.itemID, max, qty) ~= false then added = added + 1 end
+    end
+    if added > 0 then
+        addon.Log:info(string.format(addon.L.CRAFT_SHOPPING_ADDED, added))
+    else
+        addon.Log:info(addon.L.CRAFT_SHOPPING_NONE)
+    end
 end
 
 function CraftUI:build(page)
@@ -206,7 +272,7 @@ function CraftUI:build(page)
     self.widgets.list:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 20, 20)
     self.widgets.list:SetWidth(372)
     self.widgets.detail:ClearAllPoints()
-    self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -48)
+    self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -112)
     self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 16)
     self.widgets.detail.contentWidth = 298
     local list = self.widgets.list
@@ -239,6 +305,33 @@ function CraftUI:build(page)
         self.selectedID = nil
         self:refresh()
     end)
+    -- Los controles nuevos no caben en la barra superior con los dos selectores: van encima del detalle.
+    self.sellButton = addon.Widgets.selector(page, 190)
+    self.sellButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -48)
+    self.sellButton:SetScript("OnClick", function()
+        if combat() then return end
+        GoldPilotCharDB = GoldPilotCharDB or {}
+        GoldPilotCharDB.craftSell = sellModeOf(GoldPilotCharDB.craftSell) == "vendor" and "best" or "vendor"
+        self:refresh()
+    end)
+    self.batchButton = addon.Widgets.selector(page, 124)
+    self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 622, -48)
+    self.batchButton:SetScript("OnClick", function()
+        if combat() then return end
+        GoldPilotCharDB = GoldPilotCharDB or {}
+        local current = batchOf(GoldPilotCharDB.craftBatch)
+        if current == 1 then GoldPilotCharDB.craftBatch = 5
+        elseif current == 5 then GoldPilotCharDB.craftBatch = "gray"
+        else GoldPilotCharDB.craftBatch = 1 end
+        self:refresh()
+    end)
+    self.shoppingButton = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
+    self.shoppingButton:SetSize(150, 24)
+    self.shoppingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -78)
+    self.shoppingButton:SetText(addon.L.CRAFT_ADD_SHOPPING)
+    self.shoppingButton:SetScript("OnClick", function() self:addToShopping() end)
+    self.sellSelector, self.batchSelector, self.addShoppingButton = self.sellButton, self.batchButton, self.shoppingButton
+    self.addButton, self.quantityButton = self.shoppingButton, self.batchButton
     self.widgets.list.onSelect = function(row)
         if combat() then return end
         self.selectedID = row.key

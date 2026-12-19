@@ -242,6 +242,70 @@ return {
             "con qm se usa la media de unidades y se redondea el ingreso")
     end,
 
+    ["crafting: sellMode vendedor valora solo al vendedor"] = function(addon)
+        local prices = { ah = { [4234] = { min = 300 }, [2320] = { min = 40 }, [500] = { min = 2000 } },
+            sell = { [500] = 600 } }
+        local ctx = ctxWith(prices, { sellMode = "vendor" })
+        local productCalls = 0
+        local baseAh = ctx.ah
+        ctx.ah = function(itemID)
+            if itemID == 500 then productCalls = productCalls + 1 end
+            return baseAh(itemID)
+        end
+        local result = addon.Crafting.evaluate(10, CAPE, ctx)
+        assert(result.status == "ok" and result.via == "vendor" and result.unitPrice == 600,
+            "con sellMode vendor el producto se valora solo al vendedor")
+        assert(result.income == 600 and productCalls == 0, "ni siquiera se consulta la subasta del producto")
+        prices.sell = {}
+        local none = addon.Crafting.evaluate(10, CAPE, ctxWith(prices, { sellMode = "vendor" }))
+        assert(none.status == "nodata" and none.noProduct == true, "sin precio de vendedor el producto queda sin precio")
+    end,
+
+    ["crafting: owned guarda todas las unidades y shoppingNeeds descuenta y aplica margen"] = function(addon)
+        local prices = { ah = { [4234] = { min = 300 }, [500] = { min = 1700 } }, buy = { [2320] = 50 },
+            have = { [4234] = 7, [2320] = 99 } }
+        local result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(result.reagents[1].have == 5 and result.reagents[1].owned == 7, "have con tope de la ranura; owned sin tope")
+        assert(result.reagents[2].have == 2 and result.reagents[2].owned == 99)
+        local needs = addon.Crafting.shoppingNeeds(result, 2)
+        assert(#needs == 1 and needs[1].itemID == 4234, "solo reactivos de subasta y con faltas")
+        assert(needs[1].qty == 3, "5 × 2 - 7 unidades propias")
+        assert(needs[1].max == math.ceil(300 * 1.2) and addon.Crafting.SHOP_MARGIN == 1.2, "margen del 20 %")
+        assert(#addon.Crafting.shoppingNeeds(result, 1) == 0, "con una fabricación ya sobran unidades")
+        local rounded = addon.Crafting.shoppingNeeds({ reagents = {
+            { itemID = 1, quantity = 1, unit = 101, source = "ah", owned = 0 } } }, 1)
+        assert(rounded[1].max == math.ceil(101 * 1.2) and rounded[1].max == 122, "el máximo se redondea hacia arriba")
+    end,
+
+    ["crafting: craftsToGray con naranja, verde y receta que no sube"] = function(addon)
+        assert(addon.Crafting.craftsToGray({ skillUp = true, pointsLeft = 10, chance = 1 }) == 10, "naranja")
+        assert(addon.Crafting.craftsToGray({ skillUp = true, pointsLeft = 10, chance = 0.75 }) == 14, "amarilla")
+        assert(addon.Crafting.craftsToGray({ skillUp = true, pointsLeft = 52, chance = 0.25 }) == 208, "verde")
+        assert(addon.Crafting.craftsToGray({ skillUp = false, pointsLeft = 52, chance = 0.25 }) == 1,
+            "receta que ya no sube habilidad")
+        assert(addon.Crafting.craftsToGray({ skillUp = true, pointsLeft = 0, chance = 0.25 }) == 1,
+            "sin puntos hasta gris")
+    end,
+
+    ["crafting.build pasa sellMode al contexto"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [500] = { name = "Capa", sell = 400, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0.1 } },
+            vendorBuy = { [2320] = { p = 50, t = 120 } },
+            prices = { h = {
+                [4234] = { last = { t = 100, min = 300, p50 = 300, qty = 10 } },
+                [500] = { last = { t = 100, min = 1700, p50 = 1700, qty = 2 } },
+            } },
+            chars = { Player = { bags = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = { [10] = CAPE } } } } },
+        }
+        local best = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(best.via == "ah" and best.unitPrice == 1700)
+        local vendor = addon.Crafting.build(GoldPilotDB, "h", "Player", 200, { sellMode = "vendor" })["165"].list[1]
+        assert(vendor.via == "vendor" and vendor.unitPrice == 400 and vendor.income == 400,
+            "sellMode vendor ignora la subasta del producto")
+    end,
+
     ["crafting: reactivo de vendedor con stock limitado marca limited"] = function(addon)
         local base = { ah = { [4234] = { min = 300 }, [500] = { min = 1700 } } }
         local function withVendor(vendor)
