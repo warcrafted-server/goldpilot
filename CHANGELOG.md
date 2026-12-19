@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.48.0] - 2026-12-19
+
+Versión menor: base de datos para «Qué fabricar» (aún sin pantalla).
+
+### Añadido
+- Al abrir una profesión, GoldPilot guarda las recetas que ya sabes (producto, cantidad, reactivos con sus alternativas, dificultad, si suben habilidad) y tu habilidad, por personaje y profesión, en `GoldPilotDB.chars[personaje].recipes`. Solo las que dan un objeto y cuyos reactivos son objetos.
+
 ## [0.47.1] - 2026-12-19
 
 Versión de parche: solo cambia el aspecto.

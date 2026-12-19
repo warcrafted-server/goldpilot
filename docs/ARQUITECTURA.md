@@ -122,6 +122,7 @@ GoldPilotDB = {
 | `Mail` | facturas de subasta y correos de caducidad | Al abrir el buzón |
 | `Loot` | objeto, cantidad, origen (nodo, PNJ) y mapa | `LOOT_READY` / `LOOT_CLOSED` |
 | `Professions` | profesiones y nivel; recetas al abrir la ventana (`State/Professions.lua` lee la habilidad sin caché para las rutas) | `SKILL_LINES_CHANGED`, apertura de profesión |
+| `Recipes` | recetas aprendidas de la profesión abierta, con reactivos y producto (`State/Recipes.lua`), por personaje en `GoldPilotDB.chars[…].recipes` | `TRADE_SKILL_SHOW`, `TRADE_SKILL_LIST_UPDATE` |
 
 **Punto único de acceso a la subasta**: solo `State/Scanner.lua` llama a `C_AuctionHouse.ReplicateItems`, `SendSearchQuery`, `SendBrowseQuery` y `RequestMoreBrowseResults`. Los demás módulos piden por él o escuchan lo que lee, y una prueba (`tests/test_acceso_unico.py`) lo comprueba.
 
