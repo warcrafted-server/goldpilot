@@ -9,10 +9,10 @@ local L = addon.L
 local COOLDOWN = 15 * 60
 local COLORS = {
     waiting = { 0.3, 0.6, 1 },
-    processing = { 1, 0.72, 0.1 },
+    processing = { 0.85, 0.62, 0.18 },
     analyzing = { 0.3, 0.85, 0.3 },
-    cooldown = { 0.45, 0.4, 0.3 },
-    idle = { 0.85, 0.65, 0.15 },
+    cooldown = { 0.42, 0.34, 0.22 },
+    idle = { 0.85, 0.68, 0.2 },
 }
 
 local function number(value)
@@ -41,7 +41,7 @@ local function describe()
         local pulse = (GetTime and GetTime() or t) % 2
         local text = string.format(L.BAR_WAITING, clock(waited))
         if addon.Sweep and addon.Sweep:watching() then
-            text = text .. "  ·  " .. string.format(L.BAR_SWEEP, addon.Sweep.round, number(addon.Sweep.checked), addon.Sweep.rate or 0)
+            text = text .. " · " .. string.format(L.BAR_SWEEP, addon.Sweep.round, number(addon.Sweep.checked), addon.Sweep.rate or 0)
         end
         return "waiting", pulse < 1 and pulse or 2 - pulse, text
     end
@@ -65,12 +65,12 @@ local function describe()
         summary = L.BAR_NODATA
     end
     if addon.Sweep and addon.Sweep:watching() then
-        summary = summary .. "  ·  " .. string.format(L.BAR_SWEEP, addon.Sweep.round, number(addon.Sweep.checked), addon.Sweep.rate or 0)
+        summary = summary .. " · " .. string.format(L.BAR_SWEEP, addon.Sweep.round, number(addon.Sweep.checked), addon.Sweep.rate or 0)
     end
     if state == "cooldown" then
-        return "cooldown", 1 - math.min(1, extra / COOLDOWN), summary .. "  ·  " .. string.format(L.BAR_NEXT, clock(extra))
+        return "cooldown", 1 - math.min(1, extra / COOLDOWN), summary .. " · " .. string.format(L.BAR_NEXT, clock(extra))
     end
-    return "idle", 1, summary .. "  ·  " .. L.BAR_READY
+    return "idle", 1, summary .. " · " .. L.BAR_READY
 end
 
 function ScanBar:attach()
@@ -84,15 +84,17 @@ function ScanBar:attach()
     local money = auction.MoneyFrameBorder
     if money then
         frame:SetPoint("LEFT", money, "RIGHT", 8, 0)
+        frame:SetPoint("RIGHT", auction, "BOTTOMRIGHT", -10, 17)
     else
         frame:SetPoint("BOTTOMLEFT", auction, "BOTTOMLEFT", 190, 6)
+        frame:SetPoint("BOTTOMRIGHT", auction, "BOTTOMRIGHT", -10, 6)
     end
-    frame:SetPoint("RIGHT", auction, "RIGHT", -10, 0)
 
     local background = frame:CreateTexture(nil, "BACKGROUND")
     background:SetPoint("TOPLEFT", 3, -3)
     background:SetPoint("BOTTOMRIGHT", -3, 3)
-    background:SetColorTexture(0, 0, 0, 0.6)
+    background:SetColorTexture(0.06, 0.045, 0.03, 0.92)
+    frame.background = background
 
     local bar = CreateFrame("StatusBar", nil, frame)
     bar:SetPoint("TOPLEFT", 3, -3)

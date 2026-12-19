@@ -3,11 +3,11 @@ local addonName, addon = ...
 -- Pestaña «GoldPilot» dentro de la ventana de subasta (como las de Auctionator) con la lista
 -- de gangas y la compra. Si el cliente no permite añadir la pestaña, se muestra como
 -- panel lateral junto a la subasta.
-local Sniper = { owner = "sniper", rows = {}, offset = 0, dirty = true, alerted = {} }
+local Sniper = { owner = "sniper", rows = {}, offset = 0, dirty = true, alerted = {}, sortKey = "profit", sortDir = -1, filter = "" }
 addon.Sniper = Sniper
 
 local L = addon.L
-local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 74, 30
+local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 92, 30
 local BUY_TIMEOUT, CLICK_TIMEOUT = 10, 20
 local LATE_WINDOW = 60 -- segundos en que aún se acepta la confirmación de una compra dada por agotada
 local DISPLAY_MODE = { "GoldPilotSniperContent" } -- modo propio: no se añade a la tabla global de Blizzard
@@ -352,6 +352,8 @@ local COLUMNS = {
     { key = "qty", label = "COL_QTY", width = 40, priority = 1 },
 }
 local BUY_WIDTH, NAME_MIN = 108, 150
+local SORT_FIELDS = { qty = "buyQty", price = "min", profit = "buyProfit" }
+local SORTABLE = { qty = true, price = true, profit = true, margin = true }
 
 -- Margen del clic frente al vendedor: lo que se gana sobre lo que pagaría el vendedor.
 local function marginOf(deal)
@@ -364,6 +366,36 @@ local function marginColor(percent)
     if percent >= 25 then return 0.4, 0.9, 0.4 end
     if percent >= 10 then return 1, 0.82, 0 end
     return 0.9, 0.45, 0.3
+end
+
+local function sortValue(deal, key)
+    if key == "margin" then return marginOf(deal) end
+    local field = SORT_FIELDS[key]
+    return field and (deal[field] or 0) or 0
+end
+
+local function sortedDeals(list)
+    local copy = {}
+    for index = 1, #list do copy[index] = list[index] end
+    local key, direction = Sniper.sortKey, Sniper.sortDir
+    table.sort(copy, function(a, b)
+        local av, bv = sortValue(a, key), sortValue(b, key)
+        if av == bv then return (a.itemID or 0) < (b.itemID or 0) end
+        if direction == -1 then return av > bv end
+        return av < bv
+    end)
+    return copy
+end
+
+local function filterDeals(value)
+    local source = addon.Deals.list()
+    local needle = string.lower(tostring(value or ""):match("^%s*(.-)%s*$"))
+    local list = {}
+    for _, deal in ipairs(source) do
+        local name = string.lower(tostring(deal.name or ""))
+        if needle == "" or string.find(name, needle, 1, true) then list[#list + 1] = deal end
+    end
+    return list
 end
 
 local function fontString(parent, template, justify)
@@ -438,9 +470,13 @@ local function createRow(content, index)
     if index % 2 == 0 then
         local stripe = row:CreateTexture(nil, "BACKGROUND")
         stripe:SetAllPoints()
-        stripe:SetColorTexture(1, 1, 1, 0.03)
+        stripe:SetColorTexture(0.13, 0.10, 0.07, 0.45)
+        row.stripe = stripe
     end
-    row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
+    local hover = row:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 0.82, 0.2, 0.08)
+    row.hover = hover
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
@@ -464,6 +500,40 @@ end
 
 local function visibleRows(content)
     return math.max(1, math.floor((content:GetHeight() - TOP_ROWS - BOTTOM_SPACE) / ROW_HEIGHT))
+end
+
+local function updateHeaderLabels(content)
+    for _, column in ipairs(COLUMNS) do
+        local label = L[column.label] or ""
+        if SORTABLE[column.key] and Sniper.sortKey == column.key then
+            label = label .. (Sniper.sortDir == -1 and " v" or " ^")
+        end
+        content.headers[column.key]:SetText(label)
+    end
+end
+
+local function updateScroll(content, total, count, offset)
+    local track, thumb = content.scrollTrack, content.scrollThumb
+    if not track or not thumb then return end
+    if total <= count then
+        track:Hide()
+        thumb:Hide()
+        return
+    end
+    local trackHeight = math.max(1, (content:GetHeight() or 0) - TOP_ROWS - BOTTOM_SPACE)
+    local thumbHeight = math.max(12, math.floor(trackHeight * count / total + 0.5))
+    if thumbHeight > trackHeight then thumbHeight = trackHeight end
+    local maxOffset = math.max(1, total - count)
+    local travel = math.max(0, trackHeight - thumbHeight)
+    local y = math.floor(travel * (offset / maxOffset) + 0.5)
+    if track.ClearAllPoints then track:ClearAllPoints() end
+    track:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
+    track:SetSize(4, trackHeight)
+    track:Show()
+    if thumb.ClearAllPoints then thumb:ClearAllPoints() end
+    thumb:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -(TOP_ROWS + y))
+    thumb:SetSize(4, thumbHeight)
+    thumb:Show()
 end
 
 local function statusText(list)
@@ -505,7 +575,8 @@ function Sniper:render()
     local content = self.frame
     if not content or not content:IsShown() then return end
     self.dirty = false
-    local list = addon.Deals.list()
+    local filterText = content.filterBox and content.filterBox:GetText() or self.filter
+    local list = sortedDeals(filterDeals(filterText))
     local count = visibleRows(content)
     self.offset = math.max(0, math.min(self.offset, #list - count))
 
@@ -524,6 +595,7 @@ function Sniper:render()
     content.summary:SetText(summary)
 
     local positions, nameRight = layout(content:GetWidth() - 16)
+    updateHeaderLabels(content)
     placeColumns(content.header, content.headers, positions, nameRight, 0, 16)
 
     local ids = {}
@@ -569,6 +641,7 @@ function Sniper:render()
         content.page:SetText("")
     end
     content.hint:SetText(manualConfirm() and L.SNIPER_HINT_MANUAL or L.SNIPER_HINT)
+    updateScroll(content, #list, count, self.offset)
 
     -- Comprueba en vivo, por orden, las gangas a la vista.
     addon.Scanner:watch(ids)
@@ -589,10 +662,15 @@ local function buildContent(auction)
     if ok and inset then
         inset:SetAllPoints()
         inset:SetFrameLevel(content:GetFrameLevel())
+        local fill = inset:CreateTexture(nil, "BACKGROUND")
+        fill:SetAllPoints()
+        fill:SetColorTexture(0.07, 0.055, 0.04, 0.85)
+        content.background = fill
     else
         local fill = content:CreateTexture(nil, "BACKGROUND")
         fill:SetAllPoints()
-        fill:SetColorTexture(0, 0, 0, 0.45)
+        fill:SetColorTexture(0.07, 0.055, 0.04, 0.85)
+        content.background = fill
     end
 
     content.status = fontString(content, "GameFontNormal", "LEFT")
@@ -615,18 +693,92 @@ local function buildContent(auction)
     content.blacklistButton = addon.BlacklistUI.button(content)
     content.blacklistButton:SetPoint("RIGHT", content.settingsButton, "LEFT", -6, 0)
 
+    content.filterBox = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+    content.filterBox:SetSize(170, 18)
+    content.filterBox:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -48)
+    content.filterBox:SetAutoFocus(false)
+    content.filterHint = fontString(content, "GameFontDisableSmall", "LEFT")
+    content.filterHint:SetPoint("LEFT", content.filterBox, "LEFT", 8, 0)
+    content.filterHint:SetText(L.INVENTORY_FILTER)
+    content.filterClear = addon.Widgets.frame("Button", nil, content.filterBox)
+    content.filterClear:SetSize(16, 16)
+    content.filterClear:SetPoint("RIGHT", content.filterBox, "RIGHT", -4, 0)
+    if content.filterClear.SetNormalFontObject then content.filterClear:SetNormalFontObject("GameFontNormalSmall") end
+    content.filterClear:SetText("x")
+    content.filterBox.clearButton = content.filterClear
+    local function updateFilterHint()
+        local box = content.filterBox
+        local empty = (box:GetText() or "") == ""
+        local focused = box.HasFocus and box:HasFocus()
+        content.filterHint:SetShown(empty and not focused)
+        content.filterClear:SetShown(not empty)
+    end
+    content.filterBox:SetScript("OnTextChanged", function(box)
+        Sniper.filter = box:GetText() or ""
+        updateFilterHint()
+        Sniper.offset = 0
+        Sniper.dirty = true
+        Sniper:render()
+    end)
+    content.filterBox:SetScript("OnEditFocusGained", function() content.filterHint:Hide() end)
+    content.filterBox:SetScript("OnEditFocusLost", updateFilterHint)
+    content.filterBox:SetScript("OnEscapePressed", function(box)
+        box:SetText("")
+        if box.ClearFocus then box:ClearFocus() end
+    end)
+    content.filterBox:SetScript("OnEnterPressed", function(box) if box.ClearFocus then box:ClearFocus() end end)
+    content.filterClear:SetScript("OnClick", function()
+        content.filterBox:SetText("")
+        Sniper.filter = ""
+        updateFilterHint()
+        Sniper.offset = 0
+        Sniper.dirty = true
+        Sniper:render()
+    end)
+    updateFilterHint()
+
     -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
     local header = CreateFrame("Frame", nil, content)
     header:SetHeight(16)
-    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -54)
+    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -70)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
+    local headerFill = header:CreateTexture(nil, "BACKGROUND")
+    headerFill:SetAllPoints()
+    headerFill:SetColorTexture(0.15, 0.11, 0.07, 0.95)
+    local headerLine = header:CreateTexture(nil, "ARTWORK")
+    headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+    headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+    headerLine:SetHeight(1)
+    headerLine:SetColorTexture(0.42, 0.33, 0.2, 0.9)
+    header.background = headerFill
+    header.line = headerLine
     content.header = header
     content.headers = { name = fontString(header, "GameFontNormalSmall", "LEFT") }
     content.headers.name:SetText(L.COL_ITEM)
     for _, column in ipairs(COLUMNS) do
-        content.headers[column.key] = fontString(header, "GameFontNormalSmall", "RIGHT")
-        content.headers[column.key]:SetText(L[column.label])
+        if SORTABLE[column.key] then
+            local button = addon.Widgets.frame("Button", nil, header)
+            if button.SetNormalFontObject then button:SetNormalFontObject("GameFontNormalSmall") end
+            local hover = button:CreateTexture(nil, "HIGHLIGHT")
+            hover:SetAllPoints()
+            hover:SetColorTexture(1, 0.82, 0.2, 0.08)
+            button:SetScript("OnClick", function()
+                if Sniper.sortKey == column.key then
+                    Sniper.sortDir = -(Sniper.sortDir or -1)
+                else
+                    Sniper.sortKey = column.key
+                    Sniper.sortDir = -1
+                end
+                Sniper.offset = 0
+                Sniper.dirty = true
+                Sniper:render()
+            end)
+            content.headers[column.key] = button
+        else
+            content.headers[column.key] = fontString(header, "GameFontNormalSmall", "RIGHT")
+        end
     end
+    updateHeaderLabels(content)
 
     content.empty = fontString(content, "GameFontDisable", "CENTER")
     content.empty:SetPoint("TOP", content, "TOP", 0, -(TOP_ROWS + 20))
@@ -637,10 +789,18 @@ local function buildContent(auction)
     content.page = fontString(content, "GameFontHighlightSmall", "RIGHT")
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
+    content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
+    content.scrollTrack:SetColorTexture(0.06, 0.045, 0.03, 0.85)
+    content.scrollTrack:Hide()
+    content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
+    content.scrollThumb:SetColorTexture(0.62, 0.48, 0.24, 0.95)
+    content.scrollThumb:Hide()
+
     content:EnableMouseWheel(true)
     content:SetScript("OnMouseWheel", function(_, delta)
-        Sniper.offset = math.max(0, Sniper.offset - delta * 3)
+        Sniper.offset = math.max(0, Sniper.offset - (tonumber(delta) or 0) * 3)
         Sniper.dirty = true
+        Sniper:render()
     end)
     local elapsed = 0
     content:SetScript("OnUpdate", function(_, delta)
