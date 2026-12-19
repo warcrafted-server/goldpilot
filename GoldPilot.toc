@@ -53,6 +53,7 @@ Engine/Trading.lua
 Engine/Advisor.lua
 Engine/Inventory.lua
 UI/BagMarks.lua
+Data/RecipesCatalog.lua
 Engine/Crafting.lua
 Engine/Advice.lua
 Engine/Routes.lua
