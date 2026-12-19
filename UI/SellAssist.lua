@@ -1,10 +1,19 @@
 local _, addon = ...
 
-local SellAssist = { hooked = false, owner = "sell-assist" }
+local SellAssist = { hooked = false, owner = "sell-assist", strategy = "undercut" }
 addon.SellAssist = SellAssist
 
-local WIDTH = 230
+local WIDTH = 250
 local ROW_HEIGHT = 18
+local BUTTON_GAP = 3
+local STRATEGY_WIDTH = math.floor((WIDTH - 16 - BUTTON_GAP * 2) / 3)
+local STRATEGIES = {
+    { key = "undercut", label = "-1c" },
+    { key = "match", label = "=" },
+    { key = "ref", label = "Ref" },
+}
+
+local update
 
 local function inCombat()
     return InCombatLockdown and InCombatLockdown()
@@ -49,16 +58,15 @@ local function createPanel(parent)
     for index = 1, 6 do
         local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 11, "")
-        label:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -26 - (index - 1) * ROW_HEIGHT)
+        label:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -(frame.contentTop + 26) - (index - 1) * ROW_HEIGHT)
         label:SetWidth(112)
         label:SetJustifyH("LEFT")
         label:SetTextColor(0.92, 0.86, 0.72)
         label:SetWordWrap(false)
         local value = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         value:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), index == 3 and 13 or 11, "")
-        value:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -26 - (index - 1) * ROW_HEIGHT)
-        -- Ancho completo: con oro, plata, cobre y la confianza no cabría en media columna.
-        value:SetWidth(WIDTH - 16)
+        value:SetPoint("LEFT", label, "RIGHT", 4, 0)
+        value:SetPoint("RIGHT", frame, "RIGHT", -8, 0)
         value:SetJustifyH("RIGHT")
         value:SetWordWrap(false)
         frame.rows[index] = { label = label, value = value }
@@ -68,6 +76,35 @@ local function createPanel(parent)
     frame.warning:SetWidth(WIDTH - 16)
     frame.warning:SetWordWrap(true)
     frame.warning:SetTextColor(1, 0.35, 0.2)
+    local pill = addon.Widgets.frame("Frame", nil, frame)
+    pill:SetSize(36, 16)
+    pill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -7)
+    local pillFill = pill:CreateTexture(nil, "BACKGROUND")
+    pillFill:SetAllPoints()
+    pillFill:SetColorTexture(0.32, 0.29, 0.25, 0.85)
+    pill.fill, pill.bg = pillFill, pillFill
+    local pillLabel = pill:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    pillLabel:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, "")
+    pillLabel:SetPoint("CENTER", pill, "CENTER", 0, 0)
+    pillLabel:SetText("—")
+    pillLabel:SetTextColor(0.95, 0.92, 0.82)
+    pill.label, pill.text = pillLabel, pillLabel
+    frame.statusPill = pill
+    frame.strategyButtons = {}
+    for index, spec in ipairs(STRATEGIES) do
+        local button = addon.Widgets.subTab(frame, STRATEGY_WIDTH, spec.label)
+        button:SetSize(STRATEGY_WIDTH, 20)
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 8 + (index - 1) * (STRATEGY_WIDTH + BUTTON_GAP), -frame.contentTop)
+        button.strategy = spec.key
+        button:SetScript("OnClick", function()
+            if inCombat() then return end
+            SellAssist.strategy = spec.key
+            if SellAssist.active then update() end
+        end)
+        frame.strategyButtons[#frame.strategyButtons + 1] = button
+        frame.strategyButtons[spec.key] = button
+    end
     frame.useButton = addon.Widgets.frame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.useButton:SetSize(WIDTH - 16, 24)
     frame.useButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -80)
@@ -156,7 +193,7 @@ local function render(frame, value, minPrice, suggestion, depositValue)
     if depositValue then rows[#rows + 1] = { addon.L.SELL_DEPOSIT, money(depositValue) } end
     -- Sin la cifra del vendedor el aviso no se puede comprobar.
     if suggestion and suggestion.warning == "vendor" and value.vendor then rows[#rows + 1] = { addon.L.SELL_VENDOR, money(value.vendor.price) } end
-    local y = frame.contentTop
+    local y = frame.contentTop + 26
     for index, row in ipairs(frame.rows) do
         local data = rows[index]
         if data then
@@ -165,7 +202,8 @@ local function render(frame, value, minPrice, suggestion, depositValue)
             row.label:ClearAllPoints()
             row.label:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -y)
             row.value:ClearAllPoints()
-            row.value:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -y)
+            row.value:SetPoint("LEFT", row.label, "RIGHT", 4, 0)
+            row.value:SetPoint("RIGHT", frame, "RIGHT", -8, 0)
             row.label:Show(); row.value:Show()
             if data[1] == addon.L.SELL_SUGGESTED then row.value:SetTextColor(1, 0.82, 0.2)
             elseif data[1] == addon.L.SELL_NET then row.value:SetTextColor(0.4, 0.9, 0.4)
@@ -182,10 +220,34 @@ local function render(frame, value, minPrice, suggestion, depositValue)
     if warningText ~= "" then
         frame.warning:ClearAllPoints()
         frame.warning:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -y)
-        y = y + 30
+        local warningHeight = 24
+        if type(frame.warning.GetStringHeight) == "function" then
+            local ok, measured = pcall(frame.warning.GetStringHeight, frame.warning)
+            if ok then warningHeight = math.max(24, math.ceil(tonumber(measured) or 0)) end
+        end
+        y = y + warningHeight
         frame.warning:Show()
     else
         frame.warning:Hide()
+    end
+    local pill = frame.statusPill
+    if pill then
+        local statusText, fillColor, textColor = "OK", { 0.20, 0.46, 0.24, 0.95 }, { 0.88, 0.97, 0.82 }
+        if not minPrice then
+            statusText, fillColor, textColor = "—", { 0.32, 0.29, 0.25, 0.85 }, { 0.85, 0.82, 0.74 }
+        elseif warning == "vendor" then
+            statusText, fillColor, textColor = "!", { 0.62, 0.44, 0.14, 0.95 }, { 1, 0.92, 0.72 }
+        elseif warning == "crashed" then
+            statusText, fillColor, textColor = "!", { 0.62, 0.22, 0.18, 0.95 }, { 1, 0.85, 0.78 }
+        end
+        if pill.fill and pill.fill.SetColorTexture then pill.fill:SetColorTexture(unpack(fillColor)) end
+        if pill.label then
+            pill.label:SetText(statusText)
+            pill.label:SetTextColor(unpack(textColor))
+        end
+    end
+    for _, button in ipairs(frame.strategyButtons or {}) do
+        if button.setActive then button:setActive(button.strategy == (SellAssist.strategy or "undercut")) end
     end
     local buttonTop = y + 6
     frame.useButton:ClearAllPoints()
@@ -204,7 +266,7 @@ function SellAssist:hide()
     return true
 end
 
-local function update()
+function update()
     if inCombat() then return false end
     if addon.Settings.get("sellAssist") == false then SellAssist:hide(); return false end
     local auction = _G and _G.AuctionHouseFrame
@@ -228,10 +290,33 @@ local function update()
     local minPrice = readOtherMin(item, id, key, commodity)
     -- Sin el precio actual de la subasta no se sugiere nada: una referencia guardada puede ser de
     -- otra variante o estar desfasada, y aplicarla a ciegas hace perder oro.
-    local suggestion = minPrice and addon.Sell.suggest({ min = minPrice, ref = value.ref and value.ref.price,
-        refClass = value.ref and value.ref.class, vendor = value.vendor and value.vendor.price,
-        quantity = quantity, deposit = depositValue,
-        cut = db.houses and db.houses[addon.AuctionHouse:houseKey()] and db.houses[addon.AuctionHouse:houseKey()].cut }) or nil
+    local houseKey = addon.AuctionHouse:houseKey()
+    local cut = db.houses and db.houses[houseKey] and db.houses[houseKey].cut
+    local refPrice = value.ref and value.ref.price
+    local info = { ref = refPrice, refClass = value.ref and value.ref.class,
+        vendor = value.vendor and value.vendor.price, quantity = quantity, deposit = depositValue, cut = cut }
+    local strategy = SellAssist.strategy or "undercut"
+    local suggestion
+    if strategy == "match" and minPrice then
+        info.min = minPrice + 1
+        suggestion = addon.Sell.suggest(info)
+        if suggestion then
+            local realCut = tonumber(cut)
+            if not realCut or realCut < 0 or realCut > 0.99 then realCut = addon.Sell.CUT end
+            suggestion.price = math.max(1, minPrice)
+            suggestion.basis = "match"
+            suggestion.net = math.floor(suggestion.price * quantity * (1 - realCut)) - (tonumber(depositValue) or 0)
+            suggestion.floor = info.vendor and math.ceil(info.vendor / (1 - realCut)) or nil
+            if suggestion.floor and suggestion.price < suggestion.floor then suggestion.warning = "vendor"
+            elseif refPrice and minPrice < 0.7 * refPrice then suggestion.warning = "crashed"
+            else suggestion.warning = nil end
+        end
+    elseif strategy == "ref" and refPrice then
+        suggestion = addon.Sell.suggest(info)
+    else
+        info.min = minPrice
+        suggestion = minPrice and addon.Sell.suggest(info) or nil
+    end
     GoldPilotDB = GoldPilotDB or {}
     GoldPilotDB.diag = GoldPilotDB.diag or {}
     local okLink, link = addon.Compat.call("C_Item.GetItemLink", item)

@@ -12,6 +12,10 @@ local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 126, 32
 local NAME_MIN = 120
 local GROUPS = { "items", "weeks", "months" }
 local MONTHS = 13
+local DASH = "—"
+local DIM_COLOR = { 0.42, 0.37, 0.30 }
+local STOCK_COLOR = { 0.9, 0.72, 0.29 }
+local LOST_COLOR = { 1, 0.3, 0.3 }
 
 -- Columnas numéricas, de derecha a izquierda; las de prioridad 2 se ocultan si no caben.
 local COLUMNS = {
@@ -136,6 +140,30 @@ local function visibleRows(content)
     return math.max(1, math.floor((content:GetHeight() - TOP_ROWS - BOTTOM_SPACE) / ROW_HEIGHT))
 end
 
+local function updateScroll(content, total, count, offset)
+    local track, thumb = content.scrollTrack, content.scrollThumb
+    if not track or not thumb then return end
+    if total <= count then
+        track:Hide()
+        thumb:Hide()
+        return
+    end
+    local trackHeight = math.max(1, count * ROW_HEIGHT)
+    local thumbHeight = math.max(12, math.floor(trackHeight * count / total + 0.5))
+    if thumbHeight > trackHeight then thumbHeight = trackHeight end
+    local maxOffset = math.max(1, total - count)
+    local travel = math.max(0, trackHeight - thumbHeight)
+    local y = math.floor(travel * (offset / maxOffset) + 0.5)
+    if track.ClearAllPoints then track:ClearAllPoints() end
+    track:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
+    track:SetSize(4, trackHeight)
+    track:Show()
+    if thumb.ClearAllPoints then thumb:ClearAllPoints() end
+    thumb:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -(TOP_ROWS + y))
+    thumb:SetSize(4, thumbHeight)
+    thumb:Show()
+end
+
 -- Verde si se gana, rojo si se pierde.
 local function paintProfit(text, value)
     text:SetText(money(value))
@@ -244,16 +272,24 @@ local function buildContent(parent, name)
     content.hint = fontString(content, "GameFontDisableSmall", "LEFT")
     content.hint:SetWordWrap(true)
     content.hint:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 12, 6)
-    content.hint:SetPoint("RIGHT", content, "RIGHT", -90, 0)
+    content.hint:SetPoint("RIGHT", content, "RIGHT", -150, 0)
     content.hint:SetHeight(24)
     content.page = fontString(content, "GameFontHighlightSmall", "RIGHT")
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
+    content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
+    content.scrollTrack:SetColorTexture(0.06, 0.045, 0.03, 0.85)
+    content.scrollTrack:Hide()
+    content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
+    content.scrollThumb:SetColorTexture(0.62, 0.48, 0.24, 0.95)
+    content.scrollThumb:Hide()
+
     content:EnableMouseWheel(true)
     content:SetScript("OnMouseWheel", function(_, delta)
         if combat() then return end
-        content.offset = math.max(0, content.offset - delta * 3)
+        content.offset = math.max(0, content.offset - (tonumber(delta) or 0) * 3)
         content.dirty = true
+        ProfitUI:render(content)
     end)
     local elapsed = 0
     content:SetScript("OnUpdate", function(_, delta)
@@ -334,8 +370,22 @@ function ProfitUI:render(content)
             row.texts.sold:SetText(tostring(entry.sold or 0))
             row.texts.revenue:SetText(money(entry.revenue))
             paintProfit(row.texts.profit, entry.profit or 0)
-            row.texts.lost:SetText(money(entry.lost))
-            row.texts.stock:SetText(entry.stock and tostring(entry.stock) or "")
+            local lost = tonumber(entry.lost) or 0
+            if lost > 0 then
+                row.texts.lost:SetText(money(lost))
+                row.texts.lost:SetTextColor(unpack(LOST_COLOR))
+            else
+                row.texts.lost:SetText(DASH)
+                row.texts.lost:SetTextColor(unpack(DIM_COLOR))
+            end
+            local stock = tonumber(entry.stock) or 0
+            if stock > 0 then
+                row.texts.stock:SetText(tostring(stock))
+                row.texts.stock:SetTextColor(unpack(STOCK_COLOR))
+            else
+                row.texts.stock:SetText(DASH)
+                row.texts.stock:SetTextColor(unpack(DIM_COLOR))
+            end
             row:Show()
         elseif row then
             row.entry = nil
@@ -345,12 +395,14 @@ function ProfitUI:render(content)
 
     content.empty:SetShown(#list == 0)
     if #list > count then
-        content.page:SetText(string.format(L.PROFIT_PAGE, content.offset + 1,
-            math.min(#list, content.offset + count), #list))
+        local page = string.format(L.PROFIT_PAGE, content.offset + 1,
+            math.min(#list, content.offset + count), #list)
+        content.page:SetText((string.gsub(page, "%s*%([^()]*%)%s*$", "")))
     else
         content.page:SetText("")
     end
     content.hint:SetText(L.PROFIT_HINT)
+    updateScroll(content, #list, count, content.offset)
     return true
 end
 

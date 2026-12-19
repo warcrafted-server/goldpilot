@@ -1,6 +1,6 @@
 local _, addon = ...
 
-local TradingUI = { filter = "all", account = true, period = 30 }
+local TradingUI = { filter = "all", account = true, period = 30, search = "" }
 addon.TradingUI = TradingUI
 
 local GREEN, RED, GRAY = { 0.35, 0.9, 0.4 }, { 0.9, 0.45, 0.35 }, { 0.65, 0.65, 0.65 }
@@ -24,6 +24,11 @@ local function signed(value)
     value = tonumber(value) or 0
     if value == 0 then return addon.Theme.money(0), GRAY end
     return (value < 0 and "-" or "+") .. addon.Theme.money(math.abs(value)), value > 0 and GREEN or RED
+end
+local function shortSigned(value)
+    value = tonumber(value) or 0
+    if value == 0 then return addon.Theme.shortMoney(0), GRAY end
+    return (value < 0 and "-" or "+") .. addon.Theme.shortMoney(math.abs(value)), value > 0 and GREEN or RED
 end
 local function allEntries(db)
     local entries, years = {}, {}
@@ -157,8 +162,9 @@ function TradingUI:refresh()
         return a.name < b.name
     end)
     local rows, selected = {}, nil
+    local query = string.lower(self.search or "")
     for _, item in ipairs(items) do
-        if include(item, self.filter) then
+        if include(item, self.filter) and (query == "" or string.find(string.lower(item.name or ""), query, 1, true)) then
             local right, color
             if self.filter == "stock" then right, color = string.format(addon.L.TRADING_STOCK_ROW, item.stock), GRAY
             elseif self.filter == "resale" and item.resold > 0 then right, color = signed(item.resaleProfit)
@@ -178,15 +184,20 @@ function TradingUI:refresh()
     end
     self.widgets.list.selected = self.selectedName
     self.widgets.list:setRows(rows)
-    local resale, resaleColor = signed(totals.resaleProfit)
-    local balance, balanceColor = signed(totals.ledgerBalance)
+    local resale, resaleColor = shortSigned(totals.resaleProfit)
+    local balance, balanceColor = shortSigned(totals.ledgerBalance)
     self.widgets.metrics:setItems({
-        { label = addon.L.LEDGER_GROSS, value = addon.Theme.money(totals.net) },
-        { label = addon.L.LEDGER_SPENT, value = addon.Theme.money(totals.spent) },
+        { label = addon.L.LEDGER_GROSS, value = addon.Theme.shortMoney(totals.net) },
+        { label = addon.L.LEDGER_SPENT, value = addon.Theme.shortMoney(totals.spent) },
         { label = addon.L.TRADING_RESALE, value = resale, color = resaleColor },
-        { label = addon.L.TRADING_STOCK, value = addon.Theme.money(totals.stockCost) },
+        { label = addon.L.TRADING_STOCK, value = addon.Theme.shortMoney(totals.stockCost) },
         { label = addon.L.LEDGER_BALANCE, value = balance, color = balanceColor },
     })
+    for _, item in ipairs(self.widgets.metrics.items) do
+        if item.value and item.value.SetFont then
+            item.value:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 13, "")
+        end
+    end
     local hasRecords = false
     for _, year in pairs(GoldPilotDB.ledger or {}) do
         if #year > 0 then hasRecords = true; break end
@@ -218,11 +229,10 @@ function TradingUI:build(page)
         metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.list:ClearAllPoints()
     self.widgets.list:SetPoint("TOPLEFT", page, "TOPLEFT", 20, -108)
-    self.widgets.list:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 20, 38)
-    self.widgets.list:SetWidth(372)
+    self.widgets.list:SetSize(372, 336)
     self.widgets.detail:ClearAllPoints()
     self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -104)
-    self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 34)
+    self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 62)
     self.widgets.detail.contentWidth = 298
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
@@ -263,9 +273,51 @@ function TradingUI:build(page)
         GoldPilotCharDB.ledgerAccount = GoldPilotCharDB.ledgerAccount ~= true
         self:refresh()
     end)
+    self.filterBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+    self.filterBox:SetSize(190, 24)
+    self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
+    if self.filterBox.SetAutoFocus then self.filterBox:SetAutoFocus(false) end
+    local hint = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hint:SetPoint("LEFT", self.filterBox, "LEFT", 8, 0)
+    if hint.SetTextColor then hint:SetTextColor(0.5, 0.5, 0.5) end
+    hint:SetText(addon.L.INVENTORY_FILTER)
+    self.filterHint = hint
+    local function updateFilterHint(box)
+        local empty = ((box and box:GetText()) or "") == ""
+        if empty and not (box and box.HasFocus and box:HasFocus()) then hint:Show() else hint:Hide() end
+        if self.filterClear and self.filterClear.SetShown then self.filterClear:SetShown(not empty) end
+    end
+    self.filterBox:SetScript("OnTextChanged", function(box)
+        updateFilterHint(box)
+        if combat() then return end
+        self.search = box:GetText() or ""
+        self:refresh()
+    end)
+    self.filterBox:SetScript("OnEditFocusGained", function() hint:Hide() end)
+    self.filterBox:SetScript("OnEditFocusLost", updateFilterHint)
+    self.filterBox:SetScript("OnEscapePressed", function(box)
+        box:SetText("")
+        if box.ClearFocus then box:ClearFocus() end
+    end)
+    self.filterBox:SetScript("OnEnterPressed", function(box) if box.ClearFocus then box:ClearFocus() end end)
+    self.filterClear = addon.Widgets.frame("Button", nil, self.filterBox)
+    self.filterClear:SetSize(18, 18)
+    self.filterClear:SetPoint("RIGHT", self.filterBox, "RIGHT", -4, 0)
+    if self.filterClear.SetNormalFontObject then self.filterClear:SetNormalFontObject("GameFontNormalSmall") end
+    self.filterClear:SetText("x")
+    self.filterClear:Hide()
+    self.filterBox.clearButton = self.filterClear
+    self.filterClear:SetScript("OnClick", function()
+        if combat() then return end
+        self.filterBox:SetText("")
+        self.search = ""
+        updateFilterHint(self.filterBox)
+        self:refresh()
+    end)
+    updateFilterHint(self.filterBox)
     self.personalButton = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
-    self.personalButton:SetSize(230, 24)
-    self.personalButton:SetPoint("TOPLEFT", page, "TOPLEFT", 496, -72)
+    self.personalButton:SetSize(322, 24)
+    self.personalButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 424, 34)
     self.personalButton:SetScript("OnClick", function()
         if combat() or not self.selectedName then return end
         GoldPilotDB = GoldPilotDB or {}
