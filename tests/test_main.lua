@@ -123,4 +123,124 @@ return {
         SlashCmdList.GOLDPILOT("window")
         assert(addon.Main.frame and not addon.Main.frame.hidden)
     end,
+    ["widgets metrics, list y cards aplican degradados, bordes y marcos"] = function(addon, mock)
+        mock.combat = false
+        local parent = CreateFrame("Frame")
+        local metrics = addon.Widgets.metrics(parent, { { value = "10g", label = "Total" } })
+        local item = metrics.items[1]
+        assert(item.fill.color[1] == 0.16 and item.fill.color[4] == 0.96)
+        assert(item.edge == item.border and item.border.top.color[1] == 0.36 and item.border.top.color[4] == 1)
+        assert(item.topLine.color[1] == 0.83 and item.topLine.height == 2)
+        assert(item.gold == item.topLine and item.goldLine == item.topLine)
+
+        local selected
+        local list = addon.Widgets.list(parent, function(data) selected = data end, 320)
+        list:setRows({ { text = "Uno" }, { text = "Dos", icon = "Interface/Icons/x" } })
+        local first, second = list.rows[1], list.rows[2]
+        assert(first.divider.color[1] == 0.24 and first.divider.height == 1)
+        assert(first.iconBorder.hidden == true)
+        assert(second.iconBorder.hidden == false and second.icon.hidden == false)
+        assert(second.iconBorder.width == 22 and second.icon.width == 20)
+        assert(second.iconBorder.color[1] == 0.46)
+        first.scripts.OnClick(first)
+        assert(selected and selected.text == "Uno")
+        assert(first.background.color[1] == 0.34 and first.band.color[1] == 0.9)
+
+        local picked
+        local cards = addon.Widgets.cards(parent, function(data) picked = data end, 420)
+        cards:setCards({
+            { key = "a", title = "A", reason = "RA", right = "1g", confidence = "80%", icon = "Interface/Icons/a" },
+            { key = "b", title = "B", reason = "RB", right = "2g", confidence = "", icon = "Interface/Icons/b" },
+        })
+        local card = cards.items[1]
+        assert(card.fill.color[1] == 0.09 and card.border.top.color[1] == 0.36)
+        assert(card.iconBorder.color[1] == 0.46 and card.iconBorder.width == 34 and card.icon.width == 32)
+        assert(card.confBg.hidden == false and cards.items[2].confBg.hidden == true)
+        card.scripts.OnClick(card)
+        assert(cards.items[1].fill.color[1] == 0.22 and cards.items[1].border.top.color[1] == 0.62)
+        assert(picked and picked.key == "a")
+    end,
+    ["detail tiene scroll vertical, rueda y cajas destacadas"] = function(addon, mock)
+        mock.combat = false
+        local parent = CreateFrame("Frame")
+        local panel = addon.Widgets.detail(parent)
+        assert(panel.scroll and panel.scroll.kind == "ScrollFrame"
+            and panel.scroll.template == "UIPanelScrollFrameTemplate")
+        assert(panel.content and panel.scroll.scrollChild == panel.content)
+        assert(panel.scroll.scripts.OnMouseWheel ~= nil)
+        panel.contentWidth = 300
+        panel:setLines({
+            { text = "Titulo", box = "gold" },
+            { text = "Dato", right = "10g", box = "green" },
+            { text = "Normal" },
+        })
+        assert(#panel.lines == 3 and panel.lines[1] == panel.labels[1])
+        assert(panel.labels[1].value == "Titulo" and panel.values[2].value == "10g")
+        assert(panel.boxes[1] and not panel.boxes[1].hidden)
+        assert(panel.boxes[1].fill.color[1] == 0.26 and panel.boxes[1].border.top.color[1] == 0.62)
+        assert(panel.boxes[2].fill.color[1] == 0.10 and panel.boxes[2].border.top.color[1] == 0.24)
+        assert(panel.boxes[3] == nil or panel.boxes[3].hidden)
+        local many = {}
+        for i = 1, 60 do many[i] = { text = "Linea " .. i } end
+        panel:setLines(many)
+        assert(panel.content.height > 360 and panel.scroll.contentHeight == panel.content.height)
+        panel.scroll.scripts.OnMouseWheel(panel.scroll, -1)
+        assert((panel.scroll.verticalScroll or 0) > 0)
+        panel.scroll.scripts.OnMouseWheel(panel.scroll, 1)
+        assert(panel.scroll.verticalScroll == 0)
+        panel.scroll.scripts.OnMouseWheel(panel.scroll, -1)
+        assert(panel.scroll.verticalScroll > 0)
+        panel:setLines({ { text = "Otra" } })
+        assert(panel.scroll.verticalScroll == 0)
+        assert(panel.boxes[1].hidden == true)
+        panel:setLines({ { text = "Oscura", box = "dark" } })
+        assert(panel.boxes[1].fill.color[1] == 0.11 and panel.boxes[1].border.top.color[1] == 0.35)
+    end,
+    ["searchBox avisa cambios, alterna placeholder y limpia con boton o Escape"] = function(addon, mock)
+        mock.combat = false
+        local parent = CreateFrame("Frame")
+        local changes = {}
+        local search = addon.Widgets.searchBox(parent, 220, "Buscar", function(value)
+            changes[#changes + 1] = value
+        end)
+        assert(search.kind == "EditBox" and search.template == nil and search.width == 220)
+        assert(search.fill.color[1] == 0.055)
+        assert(search.placeholder.value == "Buscar" and not search.placeholder.hidden)
+        assert(search.clear.hidden == true)
+        search.scripts.OnEditFocusGained(search)
+        assert(search.border.top.color[1] == 0.83 and search.placeholder.hidden == true)
+        search:SetText("oro")
+        search.scripts.OnTextChanged(search)
+        assert(#changes == 1 and changes[1] == "oro")
+        assert(search.clear.hidden == false and search.placeholder.hidden == true)
+        search.scripts.OnEditFocusLost(search)
+        assert(search.border.top.color[1] == 0.42 and search.placeholder.hidden == true)
+        search.clear.scripts.OnClick(search.clear)
+        assert(search:GetText() == "" and #changes == 2 and changes[2] == "")
+        assert(search.clear.hidden == true and search.placeholder.hidden == false)
+        search:SetFocus()
+        search.scripts.OnEditFocusGained(search)
+        assert(search.placeholder.hidden == true)
+        search.scripts.OnEscapePressed(search)
+        assert(search:HasFocus() == false and search.border.top.color[1] == 0.42
+            and search.placeholder.hidden == false)
+    end,
+    ["goldButton usa degradado, borde dorado y alterna habilitado"] = function(addon)
+        local parent = CreateFrame("Frame")
+        local button = addon.Widgets.goldButton(parent, 140, 26, "Aplicar")
+        assert(button.width == 140 and button.height == 26)
+        assert(button.fill.color[1] == 0.23 and button.border.top.color[1] == 0.56)
+        assert(button:GetText() == "Aplicar" and button.label.value == "Aplicar")
+        assert(button.label.color[1] == 0.96)
+        assert(button:IsEnabled() == true and button:GetAlpha() == 1)
+        button:Disable()
+        assert(button:IsEnabled() == false and button:GetAlpha() == 0.55)
+        assert(button.enabled == false and button.border.top.color[1] < 0.56)
+        button:Enable()
+        assert(button:IsEnabled() == true and button:GetAlpha() == 1)
+        button:SetEnabled(false)
+        assert(button:IsEnabled() == false)
+        button:SetText("Guardar")
+        assert(button:GetText() == "Guardar" and button.label.value == "Guardar")
+    end,
 }
