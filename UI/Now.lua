@@ -127,7 +127,9 @@ local function detail(card, current)
     local L, lines = addon.L, {}
     lines[#lines + 1] = { text = title(card), size = 14, color = { 1, 0.82, 0.2 } }
     if card.id ~= "refresh" then
-        lines[#lines + 1] = { text = amount(card), right = confidence(card.confidence or 0), size = 12, gap = 6 }
+        lines[#lines + 1] = { text = amount(card), right = confidence(card.confidence or 0), size = 12, gap = 6,
+            box = (card.id == "auction" or card.id == "craft" or card.id == "sell_now" or card.id == "trend_up")
+                and "green" or "gold" }
     end
     lines[#lines + 1] = { text = L.NOW_WHY, size = 11, color = { 0.55, 0.5, 0.42 }, gap = 10 }
     local why
@@ -293,10 +295,8 @@ function NowUI:build(page)
     if page.emptyText.SetWidth then page.emptyText:SetWidth(400) end
     page.emptyText:SetText(addon.L.NOW_EMPTY)
     page.emptyText:Hide()
-    self.inventoryButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-    self.inventoryButton:SetSize(272, 24)
+    self.inventoryButton = addon.Widgets.goldButton(page, 272, 24, addon.L.NOW_VIEW_INVENTORY)
     self.inventoryButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 450, 20)
-    self.inventoryButton:SetText(addon.L.NOW_VIEW_INVENTORY)
     self.inventoryButton:SetScript("OnClick", function()
         if combat() then return end
         local card = self.selected and self.selected.card
@@ -306,10 +306,8 @@ function NowUI:build(page)
         if addon.InventoryUI.filterBox then addon.InventoryUI.filterBox:SetText("") end
         addon.Main.tabsBar:select("inventory")
     end)
-    self.craftButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-    self.craftButton:SetSize(272, 24)
+    self.craftButton = addon.Widgets.goldButton(page, 272, 24, addon.L.NOW_OPEN_CRAFT)
     self.craftButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 450, 20)
-    self.craftButton:SetText(addon.L.NOW_OPEN_CRAFT)
     self.craftButton:Hide()
     self.craftButton:SetScript("OnClick", function()
         if combat() then return end

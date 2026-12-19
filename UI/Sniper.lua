@@ -477,14 +477,19 @@ local function createRow(content, index)
     hover:SetAllPoints()
     hover:SetColorTexture(1, 0.82, 0.2, 0.08)
     row.hover = hover
+    local indicator = row:CreateTexture(nil, "ARTWORK")
+    indicator:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
+    indicator:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
+    if indicator.SetWidth then indicator:SetWidth(3) end
+    indicator:SetColorTexture(0.83, 0.65, 0.29, 0.75)
+    row.indicator = indicator
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.texts = { name = fontString(row, "GameFontHighlight", "LEFT") }
     for _, column in ipairs(COLUMNS) do row.texts[column.key] = fontString(row, "GameFontHighlightSmall", "RIGHT") end
-    row.buy = addon.Widgets.frame("Button", nil, row, "UIPanelButtonTemplate")
-    row.buy:SetSize(BUY_WIDTH - 6, 20)
+    row.buy = addon.Widgets.goldButton(row, BUY_WIDTH - 6, 20, "")
     row.buy:SetPoint("RIGHT", row, "RIGHT", -2, 0)
     row.buy:SetScript("OnClick", function(self) Sniper:buy(self:GetParent().deal, IsShiftKeyDown()) end)
     row:RegisterForClicks("RightButtonUp")
@@ -608,6 +613,10 @@ function Sniper:render()
             placeColumns(row, row.texts, positions, nameRight, 0, ROW_HEIGHT)
             row.icon:SetTexture(deal.icon)
             row.icon:SetShown(deal.icon ~= nil)
+            if row.indicator then
+                if deal.untested then row.indicator:SetColorTexture(0.83, 0.65, 0.29, 0.75)
+                else row.indicator:SetColorTexture(0.35, 0.78, 0.42, 0.55) end
+            end
             row.texts.name:SetText(deal.untested and (deal.name .. " (" .. L.SNIPER_UNTESTED .. ")") or deal.name)
             local fresh = addon.Scanner.fresh[deal.itemID] ~= nil
             local color = fresh and deal.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[deal.quality]
@@ -680,62 +689,24 @@ local function buildContent(auction)
     content.summary:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -30)
     content.summary:SetPoint("RIGHT", content, "RIGHT", -12, 0)
 
-    content.scanButton = addon.Widgets.frame("Button", nil, content, "UIPanelButtonTemplate")
-    content.scanButton:SetSize(120, 22)
+    content.scanButton = addon.Widgets.goldButton(content, 120, 22, L.SCAN_BUTTON)
     content.scanButton:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -6)
-    content.scanButton:SetText(L.SCAN_BUTTON)
     content.scanButton:SetScript("OnClick", function() addon.Scanner:command(); Sniper.dirty = true end)
-    content.settingsButton = addon.Widgets.frame("Button", nil, content, "UIPanelButtonTemplate")
-    content.settingsButton:SetSize(110, 22)
+    content.settingsButton = addon.Widgets.goldButton(content, 110, 22, L.SETTINGS_BUTTON)
     content.settingsButton:SetPoint("RIGHT", content.scanButton, "LEFT", -6, 0)
-    content.settingsButton:SetText(L.SETTINGS_BUTTON)
     content.settingsButton:SetScript("OnClick", openSettings)
     content.blacklistButton = addon.BlacklistUI.button(content)
     content.blacklistButton:SetPoint("RIGHT", content.settingsButton, "LEFT", -6, 0)
 
-    content.filterBox = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-    content.filterBox:SetSize(170, 18)
-    content.filterBox:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -48)
-    content.filterBox:SetAutoFocus(false)
-    content.filterHint = fontString(content, "GameFontDisableSmall", "LEFT")
-    content.filterHint:SetPoint("LEFT", content.filterBox, "LEFT", 8, 0)
-    content.filterHint:SetText(L.INVENTORY_FILTER)
-    content.filterClear = addon.Widgets.frame("Button", nil, content.filterBox)
-    content.filterClear:SetSize(16, 16)
-    content.filterClear:SetPoint("RIGHT", content.filterBox, "RIGHT", -4, 0)
-    if content.filterClear.SetNormalFontObject then content.filterClear:SetNormalFontObject("GameFontNormalSmall") end
-    content.filterClear:SetText("x")
-    content.filterBox.clearButton = content.filterClear
-    local function updateFilterHint()
-        local box = content.filterBox
-        local empty = (box:GetText() or "") == ""
-        local focused = box.HasFocus and box:HasFocus()
-        content.filterHint:SetShown(empty and not focused)
-        content.filterClear:SetShown(not empty)
-    end
-    content.filterBox:SetScript("OnTextChanged", function(box)
-        Sniper.filter = box:GetText() or ""
-        updateFilterHint()
+    content.filterBox = addon.Widgets.searchBox(content, 170, L.INVENTORY_FILTER, function(value)
+        Sniper.filter = value or ""
         Sniper.offset = 0
         Sniper.dirty = true
         Sniper:render()
     end)
-    content.filterBox:SetScript("OnEditFocusGained", function() content.filterHint:Hide() end)
-    content.filterBox:SetScript("OnEditFocusLost", updateFilterHint)
-    content.filterBox:SetScript("OnEscapePressed", function(box)
-        box:SetText("")
-        if box.ClearFocus then box:ClearFocus() end
-    end)
-    content.filterBox:SetScript("OnEnterPressed", function(box) if box.ClearFocus then box:ClearFocus() end end)
-    content.filterClear:SetScript("OnClick", function()
-        content.filterBox:SetText("")
-        Sniper.filter = ""
-        updateFilterHint()
-        Sniper.offset = 0
-        Sniper.dirty = true
-        Sniper:render()
-    end)
-    updateFilterHint()
+    content.filterBox:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -46)
+    content.filterHint = content.filterBox.hint
+    content.filterClear = content.filterBox.clearButton
 
     -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
     local header = CreateFrame("Frame", nil, content)

@@ -37,14 +37,27 @@ end
 local function hideMark(button)
     local mark = marks[button]
     if mark and mark.Hide then mark:Hide() end
+    local background = button and button.goldPilotMarkBg
+    if background and background.Hide then background:Hide() end
 end
 
 local function showMark(button)
     local mark = marks[button]
     if not mark then
         if type(button.CreateTexture) ~= "function" then return end
+        local okBg, background = pcall(button.CreateTexture, button, nil, "ARTWORK")
+        if not okBg or not background then return end
+        if background.SetSize then background:SetSize(16, 16)
+        else
+            if background.SetWidth then background:SetWidth(16) end
+            if background.SetHeight then background:SetHeight(16) end
+        end
+        if background.SetColorTexture then background:SetColorTexture(0.06, 0.04, 0.02, 0.78) end
         local ok, texture = pcall(button.CreateTexture, button, nil, "OVERLAY")
-        if not ok or not texture then return end
+        if not ok or not texture then
+            if background.Hide then background:Hide() end
+            return
+        end
         mark = texture
         if mark.SetTexture then mark:SetTexture(BagMarks.MARK_TEXTURE) end
         if mark.SetSize then mark:SetSize(MARK_SIZE, MARK_SIZE)
@@ -53,9 +66,13 @@ local function showMark(button)
             if mark.SetHeight then mark:SetHeight(MARK_SIZE) end
         end
         if mark.SetPoint then mark:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0) end
+        if background.SetPoint then background:SetPoint("CENTER", mark, "CENTER", 0, 0) end
         marks[button] = mark
         button.goldPilotMark = mark
+        button.goldPilotMarkBg = background
     end
+    local background = button.goldPilotMarkBg
+    if background and background.Show then background:Show() elseif background then background.hidden = false end
     if mark.Show then mark:Show() else mark.hidden = false end
 end
 
@@ -72,8 +89,10 @@ function BagMarks.worth(rows)
 end
 
 function BagMarks.clear()
-    for _, mark in pairs(marks) do
+    for button, mark in pairs(marks) do
         if mark.Hide then mark:Hide() end
+        local background = button.goldPilotMarkBg
+        if background and background.Hide then background:Hide() end
     end
 end
 

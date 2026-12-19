@@ -81,6 +81,7 @@ local function detailLines(item, entries, account)
     lines[#lines + 1] = { text = item.name, color = GOLD, size = 14 }
     local balance, balanceColor = signed(item.balance)
     add(L.LEDGER_BALANCE, balance, balanceColor)
+    lines[#lines].box = (tonumber(item.balance) or 0) > 0 and "green" or "dark"
     if item.sold > 0 then
         section(L.LEDGER_SALES)
         add(L.LEDGER_UNITS, tostring(item.sold))
@@ -273,50 +274,15 @@ function TradingUI:build(page)
         GoldPilotCharDB.ledgerAccount = GoldPilotCharDB.ledgerAccount ~= true
         self:refresh()
     end)
-    self.filterBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-    self.filterBox:SetSize(190, 24)
+    self.filterBox = addon.Widgets.searchBox(page, 190, addon.L.INVENTORY_FILTER, function(value)
+        if combat() then return end
+        self.search = value or ""
+        self:refresh()
+    end)
     self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
-    if self.filterBox.SetAutoFocus then self.filterBox:SetAutoFocus(false) end
-    local hint = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    hint:SetPoint("LEFT", self.filterBox, "LEFT", 8, 0)
-    if hint.SetTextColor then hint:SetTextColor(0.5, 0.5, 0.5) end
-    hint:SetText(addon.L.INVENTORY_FILTER)
-    self.filterHint = hint
-    local function updateFilterHint(box)
-        local empty = ((box and box:GetText()) or "") == ""
-        if empty and not (box and box.HasFocus and box:HasFocus()) then hint:Show() else hint:Hide() end
-        if self.filterClear and self.filterClear.SetShown then self.filterClear:SetShown(not empty) end
-    end
-    self.filterBox:SetScript("OnTextChanged", function(box)
-        updateFilterHint(box)
-        if combat() then return end
-        self.search = box:GetText() or ""
-        self:refresh()
-    end)
-    self.filterBox:SetScript("OnEditFocusGained", function() hint:Hide() end)
-    self.filterBox:SetScript("OnEditFocusLost", updateFilterHint)
-    self.filterBox:SetScript("OnEscapePressed", function(box)
-        box:SetText("")
-        if box.ClearFocus then box:ClearFocus() end
-    end)
-    self.filterBox:SetScript("OnEnterPressed", function(box) if box.ClearFocus then box:ClearFocus() end end)
-    self.filterClear = addon.Widgets.frame("Button", nil, self.filterBox)
-    self.filterClear:SetSize(18, 18)
-    self.filterClear:SetPoint("RIGHT", self.filterBox, "RIGHT", -4, 0)
-    if self.filterClear.SetNormalFontObject then self.filterClear:SetNormalFontObject("GameFontNormalSmall") end
-    self.filterClear:SetText("x")
-    self.filterClear:Hide()
-    self.filterBox.clearButton = self.filterClear
-    self.filterClear:SetScript("OnClick", function()
-        if combat() then return end
-        self.filterBox:SetText("")
-        self.search = ""
-        updateFilterHint(self.filterBox)
-        self:refresh()
-    end)
-    updateFilterHint(self.filterBox)
-    self.personalButton = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
-    self.personalButton:SetSize(322, 24)
+    self.filterHint = self.filterBox.hint
+    self.filterClear = self.filterBox.clearButton
+    self.personalButton = addon.Widgets.goldButton(page, 322, 24, "")
     self.personalButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 424, 34)
     self.personalButton:SetScript("OnClick", function()
         if combat() or not self.selectedName then return end

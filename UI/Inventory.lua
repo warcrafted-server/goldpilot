@@ -87,7 +87,8 @@ local function detailLines(row, name)
 
     lines[1] = { text = name .. " ×" .. row.qty, color = GOLD, size = 14 }
     lines[2] = { text = L.INVENTORY_BEST_OPTION, right = L["INVENTORY_ACTION_" .. string.upper(row.action)], size = 13, gap = 8,
-        color = { 0.92, 0.86, 0.72 }, rightColor = ACTION_COLORS[row.action] }
+        color = { 0.92, 0.86, 0.72 }, rightColor = ACTION_COLORS[row.action],
+        box = row.action == "auction" and "green" or row.action == "vendor" and "gold" or "dark" }
     if row.action ~= "none" then
         lines[3] = { text = string.format(L.INVENTORY_YOU_GET, row.qtySellable), right = money(row.valueBest), size = 13,
             color = { 0.92, 0.86, 0.72 } }
@@ -141,10 +142,8 @@ local function buttonHelp(button, text)
 end
 
 local function makeButton(parent, label, x, callback)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(120, 24)
+    local button = addon.Widgets.goldButton(parent, 120, 24, label)
     button:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, 20)
-    button:SetText(label)
     button:SetScript("OnClick", function() if not inCombat() then callback() end end)
     return button
 end
@@ -249,46 +248,13 @@ function InventoryUI:build(page)
         self.watchedCheckbox.label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 12, "")
     end
     self.watchedCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)
-    self.filterBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-    self.filterBox:SetSize(190, 24)
+    self.filterBox = addon.Widgets.searchBox(page, 200, addon.L.INVENTORY_FILTER, function(value)
+        if inCombat() then return end
+        self.filter = value or ""
+        self:refresh()
+    end)
     self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
-    if self.filterBox.SetAutoFocus then self.filterBox:SetAutoFocus(false) end
-    local hint = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    hint:SetPoint("LEFT", self.filterBox, "LEFT", 8, 0)
-    if hint.SetTextColor then hint:SetTextColor(0.5, 0.5, 0.5) end
-    hint:SetText(addon.L.INVENTORY_FILTER)
-    local function updateHint(box)
-        local empty = (box:GetText() or "") == ""
-        if empty and not (box.HasFocus and box:HasFocus()) then hint:Show() else hint:Hide() end
-        if self.filterClear and self.filterClear.SetShown then self.filterClear:SetShown(not empty) end
-    end
-    self.filterBox:SetScript("OnTextChanged", function(box)
-        updateHint(box)
-        if inCombat() then return end
-        self.filter = box:GetText() or ""
-        self:refresh()
-    end)
-    self.filterBox:SetScript("OnEditFocusGained", function() hint:Hide() end)
-    self.filterBox:SetScript("OnEditFocusLost", updateHint)
-    self.filterBox:SetScript("OnEscapePressed", function(box)
-        box:SetText("")
-        if box.ClearFocus then box:ClearFocus() end
-    end)
-    self.filterBox:SetScript("OnEnterPressed", function(box) if box.ClearFocus then box:ClearFocus() end end)
-    self.filterClear = CreateFrame("Button", nil, self.filterBox)
-    self.filterClear:SetSize(18, 18)
-    self.filterClear:SetPoint("RIGHT", self.filterBox, "RIGHT", -4, 0)
-    if self.filterClear.SetNormalFontObject then self.filterClear:SetNormalFontObject("GameFontNormalSmall") end
-    self.filterClear:SetText("x")
-    self.filterClear:Hide()
-    self.filterBox.clearButton = self.filterClear
-    self.filterClear:SetScript("OnClick", function()
-        if inCombat() then return end
-        self.filterBox:SetText("")
-        self.filter = ""
-        updateHint(self.filterBox)
-        self:refresh()
-    end)
+    self.filterClear = self.filterBox.clearButton
     self.widgets.list.onSelect = function(formatted)
         if inCombat() then return end
         self.selected = formatted.row

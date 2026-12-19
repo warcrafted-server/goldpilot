@@ -125,6 +125,31 @@ return {
         end)
     end,
 
+    ["la moneda muestra un halo oscuro de contraste y lo oculta con ella"] = function(addon, mock)
+        mock.combat = false
+        local opened, closed = { count = 0 }, { count = 0 }
+        local env = setupBags(mock, opened, closed)
+        GoldPilotDB = database()
+        withGlobals(env.globals, function()
+            enableBagMarks(addon)
+            mock.fire("AUCTION_HOUSE_SHOW")
+            local button = env.b10
+            local bg = button.goldPilotMarkBg
+            assert(bg and not bg.hidden, "el halo oscuro aparece con la moneda")
+            assert(bg.width == 16 and bg.height == 16)
+            assert(bg.color[1] == 0.06 and bg.color[2] == 0.04 and bg.color[3] == 0.02 and bg.color[4] == 0.78)
+            assert(bg.point[1] == "CENTER" and bg.point[2] == button.goldPilotMark and bg.point[3] == "CENTER")
+            assert(button.goldPilotMark.width == 14 and button.goldPilotMark.height == 14)
+            assert(button.goldPilotMark.texture == "Interface\\MoneyFrame\\UI-GoldIcon")
+            assert(env.b11.goldPilotMarkBg == nil or env.b11.goldPilotMarkBg.hidden)
+            mock.fire("AUCTION_HOUSE_CLOSED")
+            assert(bg.hidden and button.goldPilotMark.hidden, "el halo se oculta con la moneda")
+            mock.fire("AUCTION_HOUSE_SHOW")
+            assert(button.goldPilotMarkBg == bg and not bg.hidden, "reutiliza el halo al reabrir")
+            mock.fire("AUCTION_HOUSE_CLOSED")
+        end)
+    end,
+
     ["al cambiar las bolsas, actualizar su marco o registrar precios vuelve a marcar con una pasada cada 0.3 s"] = function(addon, mock)
         mock.combat = false
         local opened, closed = { count = 0 }, { count = 0 }

@@ -315,4 +315,28 @@ return {
         addon.NowUI.craftButton.scripts.OnClick(addon.NowUI.craftButton)
         assert(addon.Main.activeTab == "craft")
     end,
+    ["Now marca la caja de importe y usa botones y buscador del Boceto 1"] = function(addon)
+        addon.Main:show()
+        local L = addon.L
+        local cases = {
+            { id = "auction", green = true },
+            { id = "craft", green = true },
+            { id = "sell_now", green = true },
+            { id = "trend_up", green = true },
+            { id = "vendor", green = false },
+            { id = "trend_down", green = false },
+        }
+        for _, case in ipairs(cases) do
+            setCards(addon, { card(case.id, { kind = "info" }) })
+            local box = addon.NowUI.widgets.detail.boxes[2]
+            assert(box and box.visible, "caja en el importe para " .. case.id)
+            local fill = case.green and { 0.10, 0.22, 0.12, 0.92 } or { 0.26, 0.19, 0.08, 0.92 }
+            assert(box.color[1] == fill[1] and box.color[2] == fill[2] and box.color[3] == fill[3]
+                and box.color[4] == fill[4], "color de caja para " .. case.id)
+        end
+        local inventoryButton, craftButton = addon.NowUI.inventoryButton, addon.NowUI.craftButton
+        assert(inventoryButton.fill and inventoryButton.border and inventoryButton.label, "inventoryButton usa goldButton")
+        assert(craftButton.fill and craftButton.border and craftButton.label, "craftButton usa goldButton")
+        assert(inventoryButton:GetText() == L.NOW_VIEW_INVENTORY and craftButton:GetText() == L.NOW_OPEN_CRAFT)
+    end,
 }

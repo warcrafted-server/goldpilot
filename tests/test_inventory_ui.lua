@@ -53,4 +53,39 @@ return {
         ui:refresh()
         assert(ui.selected == nil)
     end,
+    ["inventory usa cajas de color, buscador y botones del Boceto 1"] = function(addon, mock)
+        mock.items = { [10] = { sell = 100, stack = 1, class = 0, bind = 0 },
+            [11] = { sell = 50, stack = 1, class = 0, bind = 0 } }
+        GoldPilotDB = {
+            chars = { Player = { bags = { [10] = 2, [11] = 1 } } },
+            prices = { Alliance = { [10] = { last = { t = 199000, p50 = 1000, min = 900, qty = 5 } } } },
+        }
+        addon.Main:show()
+        addon.Main.tabsBar:select("inventory")
+        local ui = addon.InventoryUI
+        assert(ui.filterBox.fill and ui.filterBox.border and ui.filterBox.hint, "filterBox usa searchBox")
+        assert(ui.filterBox.clearButton ~= nil)
+        ui.filterBox:SetText("10")
+        ui.filterBox.scripts.OnTextChanged(ui.filterBox)
+        assert(#ui.widgets.list.data == 1)
+        ui.filterBox:SetText("")
+        ui.filterBox.scripts.OnTextChanged(ui.filterBox)
+        assert(#ui.widgets.list.data == 2)
+        assert(ui.reserveButton.fill and ui.reserveButton.border and ui.reserveButton.label, "reserveButton usa goldButton")
+        assert(ui.watchButton.fill and ui.watchButton.border and ui.watchButton.label, "watchButton usa goldButton")
+        local list = ui.widgets.list
+        local auctionRow, vendorRow
+        for _, row in ipairs(list.data) do
+            if row.itemID == 10 then auctionRow = row elseif row.itemID == 11 then vendorRow = row end
+        end
+        assert(auctionRow and vendorRow, "filas de subasta y vendedor")
+        list.onSelect(auctionRow)
+        local box = ui.widgets.detail.boxes[2]
+        assert(box and box.visible and box.color[1] == 0.10 and box.color[2] == 0.22 and box.color[3] == 0.12,
+            "caja verde para subasta")
+        list.onSelect(vendorRow)
+        box = ui.widgets.detail.boxes[2]
+        assert(box and box.visible and box.color[1] == 0.26 and box.color[2] == 0.19 and box.color[3] == 0.08,
+            "caja dorada para vendedor")
+    end,
 }
