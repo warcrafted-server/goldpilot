@@ -36,7 +36,8 @@ local function fieldSettings()
 end
 
 local function isBound(data)
-    local labels = { "ITEM_SOULBOUND", "ITEM_BIND_ON_PICKUP", "ITEM_BIND_QUEST", "ITEM_ACCOUNTBOUND" }
+    local labels = { "ITEM_SOULBOUND", "ITEM_BIND_ON_PICKUP", "ITEM_BIND_QUEST", "ITEM_ACCOUNTBOUND",
+        "ITEM_BNETACCOUNTBOUND", "ITEM_ACCOUNTBOUND_UNTIL_EQUIP" }
     for _, line in ipairs(data and data.lines or {}) do
         for _, name in ipairs(labels) do
             local label = _G[name]
@@ -46,7 +47,27 @@ local function isBound(data)
     return false
 end
 
+local function statusBadges(db, itemID, key)
+    if type(db) ~= "table" then return nil end
+    local badges = {}
+    if type(db.unsellable) == "table" and db.unsellable[itemID] then
+        badges[#badges + 1] = "|cffff6655[Blacklist]|r"
+    end
+    local shopping = type(db.shopping) == "table" and db.shopping[itemID] or nil
+    if type(shopping) == "table" and (tonumber(shopping.qty) or 0) > 0 then
+        badges[#badges + 1] = "|cff66ccff[<= " .. addon.Theme.money(tonumber(shopping.max) or 0) .. "]|r"
+    end
+    local reserved = type(db.reserved) == "table" and db.reserved or {}
+    local count = tonumber(reserved[key]) or 0
+    if count <= 0 then count = tonumber(reserved[itemID]) or 0 end
+    if count > 0 then
+        badges[#badges + 1] = "|cffffd266[R:" .. count .. "]|r"
+    end
+    if #badges > 0 then return table.concat(badges, " ") end
+end
+
 function Tooltip:add(tooltip, data)
+    if not tooltip or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
     if inCombat() then return end
     local settings = GoldPilotDB and GoldPilotDB.settings
     if settings and settings.tooltip == false then return end
@@ -61,6 +82,7 @@ function Tooltip:add(tooltip, data)
     local houseKey = addon.AuctionHouse.houseKey()
     local db = GoldPilotDB or {}
     local observation = addon.Prices.get(db, houseKey, key)
+    local badges = statusBadges(db, itemID, key)
     local bound = isBound(data)
     if not bound and addon.AuctionHouse:isOpen() and (not observation or tonumber(now) - (tonumber(observation.t) or 0) >= 600) then
         addon.AuctionHouse:enqueue(itemID, true)
@@ -87,6 +109,7 @@ function Tooltip:add(tooltip, data)
             tooltip:AddLine(addon.L.TOOLTIP_HEADER)
             for _, entry in ipairs(lines) do tooltip:AddLine(entry[1] .. ": " .. entry[2]) end
         end
+        if badges then tooltip:AddLine(badges, 1, 1, 1) end
         return
     end
     local cut = db.houses and db.houses[houseKey] and db.houses[houseKey].cut
@@ -103,6 +126,10 @@ function Tooltip:add(tooltip, data)
         if not (fields.advice and ref and recommendation.action) then return end
         local action = recommendation.action == "auction" and L.TOOLTIP_AUCTION or L.TOOLTIP_SELLER
         local color = recommendation.action == "auction" and "|cff59e666" or "|cffffcc40"
+        if recommendation.action == "auction" and recommendation.vendor
+            and recommendation.net and recommendation.net > recommendation.vendor then
+            action = action .. " (+" .. addon.Theme.money(recommendation.net - recommendation.vendor) .. ")"
+        end
         row(L.TOOLTIP_ROW_ADVICE, color .. action .. "|r")
     end
 
@@ -123,7 +150,15 @@ function Tooltip:add(tooltip, data)
 
     local expanded = IsShiftKeyDown and IsShiftKeyDown()
     if expanded and observation then
-        row(L.TOOLTIP_ROW_FORSALE, string.format(L.TOOLTIP_UNITS, observation.qty))
+        local saleText = string.format(L.TOOLTIP_UNITS, observation.qty)
+        local appPrices = not addon.Settings or type(addon.Settings.get) ~= "function"
+            or addon.Settings.get("appPrices") ~= false
+        local market = appPrices and addon.Market and type(addon.Market.get) == "function"
+            and addon.Market.get(houseKey, key) or nil
+        if market and tonumber(market.rate) and tonumber(market.rate) > 0 then
+            saleText = saleText .. " ~" .. math.floor(tonumber(market.rate) + 0.5) .. "/d"
+        end
+        row(L.TOOLTIP_ROW_FORSALE, saleText)
         local trend = addon.Prices.trend(db, houseKey, key, tonumber(now))
         if trend then
             local text
@@ -156,6 +191,7 @@ function Tooltip:add(tooltip, data)
         tooltip:AddLine(L.TOOLTIP_HEADER .. (info ~= "" and (" " .. info) or ""))
         for _, entry in ipairs(rows) do tooltip:AddLine(entry[1] .. ": " .. entry[2]) end
     end
+    if badges then tooltip:AddLine(badges, 1, 1, 1) end
 end
 
 addon.Modules:register("tooltip", {

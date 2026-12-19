@@ -88,10 +88,16 @@ local function build()
     frame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     addon.Widgets.stylePanel(frame, { 0.08, 0.06, 0.04, 0.9 })
+    local goldLine = frame:CreateTexture(nil, "ARTWORK")
+    goldLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    goldLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    if goldLine.SetHeight then goldLine:SetHeight(2) end
+    goldLine:SetColorTexture(0.54, 0.42, 0.23, 1)
+    frame.topLine, frame.goldLine, frame.gold = goldLine, goldLine, goldLine
 
     frame.rateText = text(frame, 15, { 1, 0.82, 0.2 })
     frame.rateText:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -9)
-    if frame.rateText.SetWidth then frame.rateText:SetWidth(160) end
+    if frame.rateText.SetWidth then frame.rateText:SetWidth(152) end
     frame.totalText = text(frame, 11, { 0.92, 0.86, 0.72 })
     frame.totalText:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -32)
     if frame.totalText.SetWidth then frame.totalText:SetWidth(164) end
@@ -171,9 +177,23 @@ function HUD:refresh()
 end
 
 function HUD:setEnabled(value)
+    local wanted = value == true
+    local settingsApi = addon.Settings
+    local hasSetting = false
+    if settingsApi and type(settingsApi.set) == "function" then
+        if type(settingsApi.byKey) == "table" then hasSetting = settingsApi.byKey.hud ~= nil
+        elseif type(settingsApi.get) == "function" then hasSetting = settingsApi.get("hud") ~= nil
+        else hasSetting = true end
+    end
+    local current = hasSetting and type(settingsApi.get) == "function" and settingsApi.get("hud") or nil
     local dbSettings = settings()
-    dbSettings.hud = value ~= false
-    if dbSettings.hud then
+    dbSettings.hud = wanted
+    if hasSetting and not self.settingHud and current ~= wanted then
+        self.settingHud = true
+        pcall(settingsApi.set, "hud", wanted)
+        self.settingHud = nil
+    end
+    if wanted then
         self:refresh()
     elseif inCombat() then
         self.pending = true
@@ -181,7 +201,7 @@ function HUD:setEnabled(value)
         hideTooltip(self.frame)
         self.frame:Hide()
     end
-    return dbSettings.hud
+    return wanted
 end
 
 function HUD:toggle()

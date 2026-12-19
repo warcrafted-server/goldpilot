@@ -63,6 +63,11 @@ function RouteMap:ensure()
     local strata = call(canvas, "GetFrameStrata")
     if strata and frame.SetFrameStrata then pcall(frame.SetFrameStrata, frame, strata) end
     self.frame, self.canvas = frame, canvas
+    if canvas.HookScript and not self.sizeHooked then
+        self.sizeHooked = true
+        local okHook = pcall(canvas.HookScript, canvas, "OnSizeChanged", function() RouteMap:refresh() end)
+        if not okHook then self.sizeHooked = false end
+    end
     return frame
 end
 
@@ -161,9 +166,58 @@ local function labelAt(self, index)
     return created
 end
 
+local function layerAt(self, dot, field, layer, sublevel)
+    local texture = dot[field]
+    if texture then return texture end
+    local ok, created = pcall(self.frame.CreateTexture, self.frame, nil, layer, nil, sublevel)
+    if not ok then self.lastError = tostring(created) end
+    if not ok or not created then return nil end
+    dot[field] = created
+    return created
+end
+
+local function paintPin(self, dot, marker, x, y, width, height, multiplier, ringSize)
+    local circular = "Interface/CHARACTERFRAME/TempPortraitAlphaMask"
+    local ring = layerAt(self, dot, "ring", "ARTWORK", 2)
+    if ring then
+        if ring.SetTexture then pcall(ring.SetTexture, ring, circular) end
+        if ring.SetVertexColor then
+            if marker then pcall(ring.SetVertexColor, ring, 0.3, 0.95, 0.4, 1)
+            else pcall(ring.SetVertexColor, ring, 0.82, 0.68, 0.32, 1) end
+        elseif ring.SetColorTexture then
+            if marker then pcall(ring.SetColorTexture, ring, 0.3, 0.95, 0.4, 1)
+            else pcall(ring.SetColorTexture, ring, 0.82, 0.68, 0.32, 1) end
+        end
+        local ringPixels = ringSize / multiplier
+        if ring.SetSize then pcall(ring.SetSize, ring, ringPixels, ringPixels) end
+        if ring.SetPoint then pcall(ring.SetPoint, ring, "CENTER", self.frame, "TOPLEFT", x * width, -y * height) end
+        if ring.Show then ring:Show() end
+    end
+    local body = layerAt(self, dot, "body", "ARTWORK", 3)
+    if body then
+        if body.SetTexture then pcall(body.SetTexture, body, circular) end
+        if body.SetVertexColor then
+            pcall(body.SetVertexColor, body, 0.08, 0.06, 0.04, 1)
+        elseif body.SetColorTexture then
+            pcall(body.SetColorTexture, body, 0.08, 0.06, 0.04, 1)
+        end
+        local bodyPixels = math.max(2, ringSize - (ringSize >= 16 and 4 or 2)) / multiplier
+        if body.SetSize then pcall(body.SetSize, body, bodyPixels, bodyPixels) end
+        if body.SetPoint then pcall(body.SetPoint, body, "CENTER", self.frame, "TOPLEFT", x * width, -y * height) end
+        if body.Show then body:Show() end
+    end
+    if ring and body and dot.SetAlpha then pcall(dot.SetAlpha, dot, 0) end
+end
+
+local function hideDot(dot)
+    if dot.Hide then dot:Hide() end
+    if dot.ring and dot.ring.Hide then dot.ring:Hide() end
+    if dot.body and dot.body.Hide then dot.body:Hide() end
+end
+
 function RouteMap:hideAll()
     for _, line in ipairs(self.lines) do if line.Hide then line:Hide() end end
-    for _, dot in ipairs(self.dots) do if dot.Hide then dot:Hide() end end
+    for _, dot in ipairs(self.dots) do hideDot(dot) end
     for _, label in ipairs(self.labels) do if label.Hide then label:Hide() end end
     if self.frame and self.frame.Hide then self.frame:Hide() end
 end
@@ -176,7 +230,8 @@ function RouteMap:draw(plan, rect, width, height)
     -- Con mapas unidos, el anfitrión puede dejar la ruta en una franja estrecha:
     -- sin números y con puntos más pequeños sigue siendo legible.
     local labels = spanX >= 0.25
-    local size, nextSize = labels and 14 or 8, labels and 20 or 12
+    local size, nextSize = labels and 18 or 8, labels and 22 or 12
+    local dotSize, dotNextSize = labels and 14 or 8, labels and 20 or 12
     local stops = plan.route.stops or {}
     local count = #stops
     local follow = addon.RouteFollow
@@ -222,17 +277,21 @@ function RouteMap:draw(plan, rect, width, height)
         local dot = dotAt(self, index)
         if dot then
             local marker = index == nextIndex
+            local ringSize = marker and nextSize or size
+            paintPin(self, dot, marker, fromX, fromY, width, height, multiplier, ringSize)
             paintDot(dot, marker)
-            local sizeValue = marker and nextSize or size
+            local sizeValue = marker and dotNextSize or dotSize
             if dot.SetSize then pcall(dot.SetSize, dot, sizeValue / multiplier, sizeValue / multiplier) end
             if dot.SetPoint then pcall(dot.SetPoint, dot, "CENTER", frame, "TOPLEFT", fromX * width, -fromY * height) end
             if dot.Show then dot:Show() end
             if labels then
                 local label = labelAt(self, index)
                 if label then
-                    if label.SetFont then pcall(label.SetFont, label, (STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 11 / multiplier, "") end
+                    local fontSize = math.max(6, math.min(20, 11 / multiplier))
+                    if label.SetFont then pcall(label.SetFont, label, (STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), fontSize, "OUTLINE") end
+                    if label.SetTextColor then pcall(label.SetTextColor, label, 1, 0.92, 0.72) end
                     if label.ClearAllPoints then pcall(label.ClearAllPoints, label) end
-                    if label.SetPoint then pcall(label.SetPoint, label, "BOTTOM", dot, "TOP", 0, 1) end
+                    if label.SetPoint then pcall(label.SetPoint, label, "CENTER", dot, "CENTER", 0, 0) end
                     if label.SetText then label:SetText(tostring(index)) end
                     if label.Show then label:Show() end
                 end
@@ -243,7 +302,7 @@ function RouteMap:draw(plan, rect, width, height)
     end
     for index = lineCount + 1, #self.lines do if self.lines[index].Hide then self.lines[index]:Hide() end end
     self.drawnLineCount = lineCount
-    for index = count + 1, #self.dots do if self.dots[index].Hide then self.dots[index]:Hide() end end
+    for index = count + 1, #self.dots do hideDot(self.dots[index]) end
     for index = count + 1, #self.labels do if self.labels[index].Hide then self.labels[index]:Hide() end end
     return true
 end
