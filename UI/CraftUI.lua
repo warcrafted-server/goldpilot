@@ -233,7 +233,7 @@ addon.Modules:register("craft-ui", { onEnable = function()
         if visible() and addon.Main.activeTab == "craft" then CraftUI:refresh() end
     end
     for _, event in ipairs({ "GOLDPILOT_RECIPES_CHANGED", "GOLDPILOT_VENDOR_PRICES", "GOLDPILOT_PRICES_RECORDED",
-        "GET_ITEM_INFO_RECEIVED" }) do
+        "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED" }) do
         addon.Events:subscribe("craft-ui", event, refresh, 0.5)
     end
 end })

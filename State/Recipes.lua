@@ -9,7 +9,7 @@ addon.Recipes = Recipes
 
 local OWNER = "recipes"
 local BATCH = 40         -- recetas por trozo, para no bloquear el fotograma
-local MIN_GAP = 30       -- segundos entre dos capturas por actualizaciones de la lista
+local MIN_GAP = 5        -- segundos entre dos capturas por actualizaciones de la lista
 local token, lastCapture = 0, 0
 
 local function inCombat()

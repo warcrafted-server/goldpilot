@@ -4,6 +4,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.51.6] - 2026-12-19
+
+Versión de parche: correcciones de base de «Fabricar».
+
+### Corregido
+- Las recetas guardadas ya no se pierden al escanear las bolsas: se conservan al actualizar el dinero o el inventario.
+- El historial largo de precios guarda también el producto y los reactivos de las recetas guardadas.
+- «Fabricar» cuenta lo que tienes en bolsas y en el banco, también los objetos guardados por variante («id:bonus»).
+- La valoración de productos de equipo deja de mezclar los precios de variantes distintas.
+- Los productos ligados al recoger solo se valoran por su precio de vendedor, nunca por la subasta.
+- Las recetas se vuelven a leer antes al cambiar la lista de la profesión (cada 5 segundos en vez de cada 30).
+- La pestaña «Fabricar» se actualiza al cambiar las bolsas o las habilidades.
+- El diagnóstico de «Fabricar» ya no mezcla las unidades que faltan en la subasta con los reactivos sin precio.
+
 ## [0.51.5] - 2026-12-19
 
 Versión de parche: tooltip de equipo en las profesiones.

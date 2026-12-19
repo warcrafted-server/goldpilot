@@ -109,6 +109,16 @@ return {
         assert(addon.Prices.depth(30, set) == 7 and addon.Prices.depth("30:99", set) == 2)
         assert(addon.Prices.depth("28:9", set) == 90 and addon.Prices.depth(29, set) == 90)
     end,
+    ["prices interested incluye producto y reactivos de las recetas guardadas"] = function(addon)
+        local db = { chars = { Ana = { bags = {}, recipes = { ["165"] = { name = "Peletería", list = {
+            [10] = { o = 500, r = { { q = 5, ids = { 4234, 4235 } }, { q = 2, ids = { 8170 } } } },
+            [11] = { o = 501, r = { { q = 1, ids = { 1 } } } },
+        } } } } } }
+        local set = addon.Prices.interested(db)
+        assert(set[500] and set[501], "productos de las recetas")
+        assert(set[4234] and set[4235] and set[8170] and set[1], "reactivos de las recetas")
+        assert(not set[999])
+    end,
     ["prices poda las variantes sin interés y no acumula semanas"] = function(addon)
         local now = 300 * 86400
         local db = { prices = { h = { ["100:2"] = { last = { t = now, min = 1, p50 = 2, qty = 3 }, d = "290:1:2:3;298:4:5:6", w = "20:1:2:3" } } } }

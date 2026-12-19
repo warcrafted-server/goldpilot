@@ -114,6 +114,17 @@ function Prices.interested(db)
                 if (tonumber(quantity) or (quantity and 1) or 0) > 0 then mark(key) end
             end
         end
+        for _, profession in pairs(type(char.recipes) == "table" and char.recipes or {}) do
+            local list = type(profession) == "table" and type(profession.list) == "table" and profession.list or {}
+            for _, recipe in pairs(list) do
+                if type(recipe) == "table" then
+                    if recipe.o then mark(recipe.o) end
+                    for _, slot in ipairs(type(recipe.r) == "table" and recipe.r or {}) do
+                        for _, itemID in ipairs(type(slot) == "table" and slot.ids or {}) do mark(itemID) end
+                    end
+                end
+            end
+        end
     end
     for key, value in pairs(db.watch or {}) do if value then mark(key) end end
     for key, value in pairs(db.reserved or {}) do if (tonumber(value) or 0) > 0 then mark(key) end end

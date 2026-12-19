@@ -71,16 +71,14 @@ local function save()
     local key = characterKey()
     local previous = GoldPilotDB.chars[key] or {}
     local bags, bound = addon.Bags:scan()
-    GoldPilotDB.chars[key] = {
-        money = tonumber(money) or 0,
-        bags = bags,
-        bound = bound,
-        equipped = addon.Bags:scanEquipped(),
-        bank = previous.bank,
-        bankBound = previous.bankBound,
-        bankSeen = previous.bankSeen,
-        seen = ok and tonumber(seen) or 0,
-    }
+    local char = {}
+    for field, value in pairs(previous) do char[field] = value end
+    char.money = tonumber(money) or 0
+    char.bags = bags
+    char.bound = bound
+    char.equipped = addon.Bags:scanEquipped()
+    char.seen = ok and tonumber(seen) or 0
+    GoldPilotDB.chars[key] = char
 end
 
 local function scanBank()

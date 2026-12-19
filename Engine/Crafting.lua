@@ -47,24 +47,28 @@ end
 -- Ingreso neto por unidad del producto: { net, via, crashed }.
 local function productValue(itemID, ctx)
     local best
-    local ah = ctx.ah and ctx.ah(itemID)
-    local latest = type(ah) == "table" and number(ah.min)
     local crashed, inflated, thin = false, false, false
-    if latest then
-        -- Lo habitual: la mediana de los últimos días guardados, o la mediana del último escaneo.
-        local typical = number(ah.typical) or number(ah.p50)
-        local price = latest
-        -- Un mínimo muy por encima de lo habitual suele ser una sola unidad suelta a precio de
-        -- fantasía: nadie la compra, así que el producto se valora a lo habitual.
-        if number(ah.typical) and latest > number(ah.typical) * Crafting.INFLATED then
-            price, inflated = number(ah.typical), true
-        elseif typical and latest < typical * Crafting.CRASHED then
-            crashed = true
+    local auctionable = not (addon.ItemData and type(addon.ItemData.auctionable) == "function"
+        and addon.ItemData.auctionable(itemID) == false)
+    if auctionable then
+        local ah = ctx.ah and ctx.ah(itemID)
+        local latest = type(ah) == "table" and number(ah.min)
+        if latest then
+            -- Lo habitual: la mediana de los últimos días guardados, o la mediana del último escaneo.
+            local typical = number(ah.typical) or number(ah.p50)
+            local price = latest
+            -- Un mínimo muy por encima de lo habitual suele ser una sola unidad suelta a precio de
+            -- fantasía: nadie la compra, así que el producto se valora a lo habitual.
+            if number(ah.typical) and latest > number(ah.typical) * Crafting.INFLATED then
+                price, inflated = number(ah.typical), true
+            elseif typical and latest < typical * Crafting.CRASHED then
+                crashed = true
+            end
+            thin = tonumber(ah.qty) ~= nil and tonumber(ah.qty) < Crafting.THIN
+            local cut = tonumber(ctx.cut) or 0
+            best = { net = math.floor(price * (1 - cut)), via = "ah", price = price, latest = latest,
+                typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true }
         end
-        thin = tonumber(ah.qty) ~= nil and tonumber(ah.qty) < Crafting.THIN
-        local cut = tonumber(ctx.cut) or 0
-        best = { net = math.floor(price * (1 - cut)), via = "ah", price = price, latest = latest,
-            typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true }
     end
     local vendor = ctx.vendorSell and number(ctx.vendorSell(itemID))
     if vendor and (not best or vendor > best.net) then best = { net = vendor, via = "vendor", price = vendor } end
@@ -159,8 +163,12 @@ local function variantPrices(db, houseKey, wanted)
     local house = type(db.prices) == "table" and db.prices[houseKey]
     if type(house) ~= "table" then return {} end
     local stamp = type(db.scan) == "table" and db.scan.t or 0
-    local signature = 0
-    for _ in pairs(wanted) do signature = signature + 1 end
+    local ids = {}
+    for itemID in pairs(wanted) do ids[#ids + 1] = itemID end
+    local parts = {}
+    for index, itemID in ipairs(ids) do parts[index] = tostring(itemID) end
+    table.sort(parts)
+    local signature = table.concat(parts, ",")
     local version = addon.Prices.version or 0
     if variantCache and variantCache.house == house and variantCache.stamp == stamp
         and variantCache.signature == signature and variantCache.version == version then
@@ -187,8 +195,20 @@ end
 
 local function bagCount(db, characterName, itemID)
     local char = type(db.chars) == "table" and db.chars[characterName]
-    local bags = type(char) == "table" and type(char.bags) == "table" and char.bags
-    return bags and tonumber(bags[itemID]) or 0
+    if type(char) ~= "table" then return 0 end
+    local total = 0
+    local prefix = tostring(itemID) .. ":"
+    for _, inventory in ipairs({ char.bags, char.bank }) do
+        if type(inventory) == "table" then
+            total = total + (tonumber(inventory[itemID]) or 0)
+            for key, quantity in pairs(inventory) do
+                if type(key) == "string" and string.sub(key, 1, #prefix) == prefix then
+                    total = total + (tonumber(quantity) or 0)
+                end
+            end
+        end
+    end
+    return total
 end
 
 -- Conecta el cálculo con los datos reales: precios observados de la subasta, precios de los

@@ -122,4 +122,72 @@ return {
         local stale = addon.Crafting.build(GoldPilotDB, "h", "Player", 100 + 15 * 86400)
         assert(stale["165"].list[1].status == "nodata", "precios de más de 14 días no valen")
     end,
+
+    ["crafting.build cuenta bolsas y banco, tambien por variante"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [500] = { name = "Capa", sell = 0, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
+        local recipe = { n = "Capa", o = 500, q = 1, r = { { q = 5, ids = { 4234 } } } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0.1 } },
+            prices = { h = {
+                [4234] = { last = { t = 100, min = 300, p50 = 300, qty = 10 } },
+                [500] = { last = { t = 100, min = 1700, p50 = 1700, qty = 2 } },
+            } },
+            chars = { Player = {
+                bags = { [4234] = 1, ["4234:222"] = 2 },
+                bank = { [4234] = 1, ["4234:333"] = 1, ["4234:999"] = 0 },
+                recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = { [10] = recipe } } },
+            } },
+        }
+        local built = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)
+        local item = built["165"].list[1]
+        assert(item.status == "ok" and item.reagents[1].have == 5, "1+2 en bolsas y 1+1 en el banco")
+        assert(item.costOwned == 0, "con 5 unidades guardadas no hay que comprar ninguna")
+    end,
+
+    ["crafting: un producto ligado al recoger se valora solo al vendedor"] = function(addon)
+        local prices = { ah = { [4234] = { min = 100 }, [500] = { min = 9999 } },
+            buy = { [2320] = 50 }, sell = { [500] = 400 } }
+        local ahCalls = 0
+        local ctx = ctxWith(prices)
+        local baseAh = ctx.ah
+        ctx.ah = function(itemID)
+            if itemID == 500 then ahCalls = ahCalls + 1 end
+            return baseAh(itemID)
+        end
+        local original = addon.ItemData.auctionable
+        addon.ItemData.auctionable = function(itemID) if itemID == 500 then return false end return true end
+        local result = addon.Crafting.evaluate(10, CAPE, ctx)
+        addon.ItemData.auctionable = original
+        assert(result.status == "ok" and result.via == "vendor" and result.unitPrice == 400 and result.income == 400,
+            "solo cuenta el precio de vendedor")
+        assert(ahCalls == 0, "ni siquiera se consulta la subasta del producto")
+        local saved = addon.ItemData
+        addon.ItemData = nil
+        local normal = addon.Crafting.evaluate(10, CAPE, ctxWith({ ah = { [4234] = { min = 100 }, [500] = { min = 1000 } }, buy = { [2320] = 50 } }))
+        addon.ItemData = saved
+        assert(normal.status == "ok" and normal.via == "ah" and normal.unitPrice == 1000, "sin ItemData no falla")
+    end,
+
+    ["crafting.build no reutiliza variantes de otra lista con el mismo numero de productos"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [500] = { name = "Capa", sell = 0, stack = 1, class = 4 },
+            [501] = { name = "Guantes", sell = 0, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0 } },
+            prices = { h = {
+                [4234] = { last = { t = 100, min = 10, p50 = 10, qty = 10 } },
+                ["500:1"] = { last = { t = 100, min = 1000, p50 = 1000, qty = 1 } },
+                ["501:2"] = { last = { t = 100, min = 2000, p50 = 2000, qty = 1 } },
+            } },
+            chars = { Player = { bags = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1,
+                list = { [10] = { n = "Capa", o = 500, q = 1, r = { { q = 1, ids = { 4234 } } } } } } } } },
+        }
+        local first = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(first.status == "ok" and first.variant == true and first.unitPrice == 1000)
+        GoldPilotDB.chars.Player.recipes["165"].list = { [11] = { n = "Guantes", o = 501, q = 1, r = { { q = 1, ids = { 4234 } } } } }
+        local second = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(second.status == "ok" and second.variant == true and second.unitPrice == 2000,
+            "la caché no confunde listas con el mismo número de productos")
+    end,
 }
