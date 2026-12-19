@@ -287,6 +287,10 @@ function update()
     local depositValue = deposit(item, id, commodity, duration, quantity) or tonumber(call(sellFrame.Deposit, "GetAmount"))
     local db = GoldPilotDB or {}
     local value = addon.Valuation.value(db, addon.AuctionHouse:houseKey(), key, time())
+    local vendorUnit = value.vendor and tonumber(value.vendor.price)
+    if depositValue and vendorUnit and vendorUnit > 0 and addon.DepositRates then
+        addon.DepositRates.learn(duration, depositValue, vendorUnit, quantity, addon.DepositRates.MIN_DEPOSIT)
+    end
     local minPrice = readOtherMin(item, id, key, commodity)
     -- Sin el precio actual de la subasta no se sugiere nada: una referencia guardada puede ser de
     -- otra variante o estar desfasada, y aplicarla a ciegas hace perder oro.

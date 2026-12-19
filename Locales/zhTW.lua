@@ -589,4 +589,10 @@ addon.LocaleRegister("zhTW", {
     ALERT_SHOPPING = "購物清單：%s 只要 %s（你的上限 %s，還需要 %d）。",
     IMPORT_AHBOT_DONE = "已匯入 AHBot 資料：%d 項購物清單物品、%d 天盈利和 %d 件黑名單物品。現在可以停用 AHBot。",
     IMPORT_AHBOT_CONFLICT = "AHBot 和 GoldPilot 同時啟用：它們都會查詢拍賣場並互相覆寫。請在插件清單中停用 AHBot。",
+    SETTING_AUCTION_DURATION = "你的拍賣時長",
+    SETTING_DEPOSIT_RATE = "押金：賣家價格的 %s %%",
+    SETTING_DEPOSIT_RATE_NONE = "未測量：請開啟拍賣場",
+    DEPOSIT_DURATION_ONE = "短",
+    DEPOSIT_DURATION_TWO = "中",
+    DEPOSIT_DURATION_THREE = "長",
 })

@@ -589,4 +589,10 @@ addon.LocaleRegister("frFR", {
     ALERT_SHOPPING = "Liste d'achats : %s à %s (votre max %s, voulu %d).",
     IMPORT_AHBOT_DONE = "Données AHBot importées : %d objets pour la liste d'achats, %d jours de bénéfices et %d objets sur la liste noire. Vous pouvez maintenant désactiver AHBot.",
     IMPORT_AHBOT_CONFLICT = "AHBot et GoldPilot sont tous deux actifs : ils interrogent tous les deux l'hôtel des ventes et s'écrasent mutuellement. Désactivez AHBot dans la liste d'addons.",
+    SETTING_AUCTION_DURATION = "Durée de tes enchères",
+    SETTING_DEPOSIT_RATE = "Caution : %s %% du prix du vendeur",
+    SETTING_DEPOSIT_RATE_NONE = "Non mesuré : ouvre l'hôtel des ventes",
+    DEPOSIT_DURATION_ONE = "Courte",
+    DEPOSIT_DURATION_TWO = "Moyenne",
+    DEPOSIT_DURATION_THREE = "Longue",
 })

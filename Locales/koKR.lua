@@ -589,4 +589,10 @@ addon.LocaleRegister("koKR", {
     ALERT_SHOPPING = "구매 목록: %s, %s (내 최대 %s, 원하는 수량 %d).",
     IMPORT_AHBOT_DONE = "AHBot 데이터를 가져왔습니다: 구매 목록 아이템 %d개, 이익 일수 %d일, 차단 목록 아이템 %d개. 이제 AHBot을 비활성화할 수 있습니다.",
     IMPORT_AHBOT_CONFLICT = "AHBot과 GoldPilot이 모두 활성화되어 있습니다: 둘 다 경매장을 조회하며 서로 덮어씁니다. 애드온 목록에서 AHBot을 비활성화하세요.",
+    SETTING_AUCTION_DURATION = "내 경매 기간",
+    SETTING_DEPOSIT_RATE = "보증금: 판매자 가격의 %s %%",
+    SETTING_DEPOSIT_RATE_NONE = "측정되지 않음: 경매장을 여세요",
+    DEPOSIT_DURATION_ONE = "짧게",
+    DEPOSIT_DURATION_TWO = "중간",
+    DEPOSIT_DURATION_THREE = "길게",
 })

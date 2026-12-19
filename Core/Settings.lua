@@ -50,6 +50,7 @@ function Settings.define(definition)
         min = tonumber(definition.min),
         max = tonumber(definition.max),
         steps = definition.steps,
+        choices = definition.choices,
         format = definition.format, -- "money" (cobres) o "percent"
         section = section,
         label = definition.label or definition.key,
@@ -240,4 +241,9 @@ Settings.define{
 
 Settings.define{
     key = "ahMove", type = "toggle", default = true, section = "auction", label = "SETTING_AHMOVE", order = 9,
+}
+
+Settings.define{
+    key = "auctionDuration", type = "number", default = 1, min = 1, max = 3, choices = { 1, 2, 3 },
+    format = "duration", section = "auction", label = "SETTING_AUCTION_DURATION", order = 10,
 }

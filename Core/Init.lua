@@ -22,6 +22,10 @@ addon.parseMoney = parseMoney
 
 local function describe(definition, value)
     if definition.format == "percent" then return tostring(value) .. " %" end
+    if definition.format == "duration" then
+        if addon.DepositRates then return addon.DepositRates.label(value) end
+        return tostring(value)
+    end
     if definition.type == "number" then return addon.Theme.money(value) end
     return value == true and addon.L.SETTINGS_ON or addon.L.SETTINGS_OFF
 end
@@ -80,6 +84,8 @@ local function command(input)
         if definition.type == "number" then
             if definition.format == "percent" then
                 value = tonumber((string.gsub(argument or "", "[%%%s]", "")))
+            elseif definition.format == "duration" then
+                value = tonumber(argument)
             else
                 value = parseMoney(argument)
             end

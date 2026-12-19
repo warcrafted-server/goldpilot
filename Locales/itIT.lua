@@ -589,4 +589,10 @@ addon.LocaleRegister("itIT", {
     ALERT_SHOPPING = "Lista della spesa: %s a %s (il tuo massimo %s, ne vuoi %d).",
     IMPORT_AHBOT_DONE = "Dati di AHBot importati: %d oggetto/i della lista della spesa, %d giorno/i di profitti e %d oggetto/i della lista nera. Ora puoi disattivare AHBot.",
     IMPORT_AHBOT_CONFLICT = "AHBot e GoldPilot sono attivi contemporaneamente: interrogano entrambi la casa d'aste e si sovrascrivono. Disattiva AHBot nella lista degli addon.",
+    SETTING_AUCTION_DURATION = "Durata delle tue aste",
+    SETTING_DEPOSIT_RATE = "Deposito: %s %% del prezzo del venditore",
+    SETTING_DEPOSIT_RATE_NONE = "Non misurato: apri la casa d'aste",
+    DEPOSIT_DURATION_ONE = "Corta",
+    DEPOSIT_DURATION_TWO = "Media",
+    DEPOSIT_DURATION_THREE = "Lunga",
 })

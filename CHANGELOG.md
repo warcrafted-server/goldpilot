@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.57.0] - 2026-12-19
+
+Versión menor: tarifa real del depósito de subasta medida con el juego.
+
+### Añadido
+- En Ajustes (pestaña Subasta), el selector «Duración de tus subastas» elige corta, media o larga (por defecto, la más corta) y muestra junto a él la tarifa real del depósito de esa duración en porcentaje, o «sin medir: abre la subasta» si aún no se ha medido.
+- GoldPilot mide sola la tarifa real del depósito de cada duración al abrir la subasta, con un objeto apilable no ligado de tus bolsas, y también la aprende de cada depósito real que calcula el asistente de venta. Las tarifas medidas salen en el diagnóstico de la subasta.
+
+### Cambiado
+- En «Fabricar», el aviso de depósito usa la tarifa real medida de la duración elegida en Ajustes en lugar de una estimación inventada; si esa duración aún no se ha medido, no avisa. La ganancia no cambia.
+
 ## [0.56.0] - 2026-12-19
 
 Versión menor: nueva vista «Plan de subida» en «Fabricar».

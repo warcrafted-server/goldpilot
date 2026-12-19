@@ -589,4 +589,10 @@ addon.LocaleRegister("ruRU", {
     ALERT_SHOPPING = "Список покупок: %s за %s (ваш максимум %s, нужно %d).",
     IMPORT_AHBOT_DONE = "Данные AHBot импортированы: %d предмет(ов) списка покупок, %d день(дней) прибыли и %d предмет(ов) чёрного списка. Теперь можно отключить AHBot.",
     IMPORT_AHBOT_CONFLICT = "AHBot и GoldPilot активны одновременно: оба запрашивают аукцион и перезаписывают друг друга. Отключите AHBot в списке аддонов.",
+    SETTING_AUCTION_DURATION = "Длительность твоих аукционов",
+    SETTING_DEPOSIT_RATE = "Залог: %s %% от цены продавца",
+    SETTING_DEPOSIT_RATE_NONE = "Не измерено: откройте аукционный дом",
+    DEPOSIT_DURATION_ONE = "Короткая",
+    DEPOSIT_DURATION_TWO = "Средняя",
+    DEPOSIT_DURATION_THREE = "Длинная",
 })

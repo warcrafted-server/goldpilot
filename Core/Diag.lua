@@ -545,11 +545,23 @@ function addon.Diag:craft()
     saveSection("fabricar", report, string.format(addon.L.DIAG_CRAFT_SAVED, count))
 end
 
+local function depositRatesReport()
+    local rates = {}
+    if type(GoldPilotDB) == "table" and type(GoldPilotDB.depositRates) == "table" then
+        for duration, entry in pairs(GoldPilotDB.depositRates) do
+            if type(entry) == "table" and tonumber(entry.r) then
+                rates[duration] = { r = tonumber(entry.r), t = tonumber(entry.t) }
+            end
+        end
+    end
+    return rates
+end
+
 local function observeAuction()
     if inCombat() then return end
     addon.Diag.auctionOpen = true
     local cutOK, cut = addon.Compat.call("C_AuctionHouse.GetAuctionHouseCut")
-    saveSection("auction", { abierta = true, cut = cutOK and cut or nil, eventos = {} }, addon.L.DIAG_AUCTION)
+    saveSection("auction", { abierta = true, cut = cutOK and cut or nil, eventos = {}, tarifas = depositRatesReport() }, addon.L.DIAG_AUCTION)
 end
 
 local function observeMail(quiet)

@@ -353,17 +353,22 @@ return {
         assert(item.crowded == true and item.thin == false, "6 + 6 unidades de equipo suman 12 y superan el umbral")
     end,
 
-    ["crafting: deposito en riesgo si la ganancia es pequeña y no si es grande"] = function(addon)
+    ["crafting: deposito en riesgo con la tarifa medida y sin aviso sin tarifa"] = function(addon)
         local prices = { ah = { [4234] = { min = 300 }, [500] = { min = 1700 } }, buy = { [2320] = 50 },
             sell = { [500] = 400 } }
-        local small = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
-        local expected = math.floor(400 * addon.Crafting.DEPOSIT * addon.Crafting.RELISTS * 1)
-        assert(addon.Crafting.DEPOSIT == 0.3 and addon.Crafting.RELISTS == 2)
+        local ctx = ctxWith(prices)
+        assert(addon.Crafting.DEPOSIT == nil and addon.Crafting.RELISTS == 2)
+        local noRate = addon.Crafting.evaluate(10, CAPE, ctx)
+        assert(noRate.status == "ok" and noRate.profit == 15)
+        assert(noRate.depositRisk == nil and noRate.deposit == nil, "sin tarifa medida no se avisa")
+        ctx.depositRate = 0.05
+        local small = addon.Crafting.evaluate(10, CAPE, ctx)
+        local expected = math.floor(400 * 0.05 * addon.Crafting.RELISTS * 1)
         assert(small.status == "ok" and small.via == "ah" and small.profit == 15)
-        assert(small.depositRisk == true and small.deposit == expected, "240 de depósito frente a 15 de ganancia")
+        assert(small.depositRisk == true and small.deposit == expected, "40 de depósito frente a 15 de ganancia")
         assert(small.profit == 15, "la ganancia no cambia por el depósito")
         prices.ah[500] = { min = 4000 }
-        local large = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        local large = addon.Crafting.evaluate(10, CAPE, ctx)
         assert(large.status == "ok" and large.profit == math.floor(4000 * 0.95) - 1600)
         assert(large.depositRisk == nil and large.deposit == nil, "con ganancia grande no hay riesgo")
     end,

@@ -182,6 +182,7 @@ return {
         GoldPilotDB.prices[house][4234] = { last = { t = 199000, min = 10, p50 = 100, qty = 20 } }
         GoldPilotDB.prices[house][500] = { last = { t = 199000, min = 170, p50 = 170, qty = 150 } }
         GoldPilotDB.prices[house][501] = { last = { t = 199000, min = 1, p50 = 1, qty = 20 } }
+        GoldPilotDB.depositRates = { [1] = { r = 0.3, t = 199000 } }
         addon.Main:show()
         addon.Main.tabsBar:select("craft")
         local ui = addon.CraftUI

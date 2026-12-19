@@ -124,6 +124,7 @@ GoldPilotDB = {
 | `Professions` | profesiones y nivel; recetas al abrir la ventana (`State/Professions.lua` lee la habilidad sin caché para las rutas) | `SKILL_LINES_CHANGED`, apertura de profesión |
 | `Recipes` | recetas aprendidas de la profesión abierta, con reactivos y producto (`State/Recipes.lua`), por personaje en `GoldPilotDB.chars[…].recipes` | `TRADE_SKILL_SHOW`, `TRADE_SKILL_LIST_UPDATE` |
 | `MerchantPrices` | lo que cobra cada vendedor por sus objetos (`State/MerchantPrices.lua`), en `GoldPilotDB.vendorBuy` | `MERCHANT_SHOW`, `MERCHANT_UPDATE` |
+| `DepositRates` | tarifa real del depósito de subasta por duración (`State/DepositRates.lua`), en `GoldPilotDB.depositRates[duración] = { r, t }`; la usa «Fabricar» para el aviso de depósito | `AUCTION_HOUSE_SHOW` (con retardo) y los depósitos reales de `SellAssist` |
 | `Crafting` | coste, ingreso neto y ganancia de cada receta guardada, y coste de fabricar los reactivos que el personaje sabe hacer; lógica pura en `Engine/Crafting.lua` | al pedirlo la pantalla |
 
 **Punto único de acceso a la subasta**: solo `State/Scanner.lua` llama a `C_AuctionHouse.ReplicateItems`, `SendSearchQuery`, `SendBrowseQuery` y `RequestMoreBrowseResults`. Los demás módulos piden por él o escuchan lo que lee, y una prueba (`tests/test_acceso_unico.py`) lo comprueba.

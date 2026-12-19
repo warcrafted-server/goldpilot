@@ -184,6 +184,51 @@ local function buildNumberSetting(page, panel, definition, y)
     return y - 48
 end
 
+local function buildDurationSetting(page, panel, definition, y)
+    local row = CreateFrame("Frame", nil, panel)
+    row:SetSize(330, 52)
+    row:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, y)
+
+    local label = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    label:SetText(addon.L[definition.label])
+
+    local selector = addon.Widgets.selector(row, 190)
+    selector:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -22)
+
+    local rate = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    rate:SetPoint("LEFT", selector, "RIGHT", 10, 0)
+    rate:SetWidth(130)
+    rate:SetWordWrap(false)
+    if rate.SetJustifyH then rate:SetJustifyH("LEFT") end
+
+    local function refresh()
+        local value = tonumber(addon.Settings.get(definition.key)) or definition.default
+        value = math.floor(value + 0.5)
+        selector:SetText(addon.DepositRates.label(value))
+        local measured = addon.DepositRates.rate(value)
+        if measured then
+            rate:SetText(string.format(addon.L.SETTING_DEPOSIT_RATE, addon.DepositRates.percent(measured)))
+        else
+            rate:SetText(addon.L.SETTING_DEPOSIT_RATE_NONE)
+        end
+    end
+    selector:SetScript("OnClick", function()
+        if inCombat() then return end
+        local choices = definition.choices
+        local current = tonumber(addon.Settings.get(definition.key)) or definition.default
+        local nextValue = choices[1]
+        for index, choice in ipairs(choices) do
+            if choice == current then nextValue = choices[index % #choices + 1]; break end
+        end
+        addon.Settings.set(definition.key, nextValue)
+        refresh()
+    end)
+    refresh()
+    page.rows[definition.key] = { definition = definition, selector = selector, rate = rate, refresh = refresh }
+    return y - 52
+end
+
 local function buildAuctionSettings(page, root, sync)
     local function column(left, right)
         local panel = addon.Widgets.panel(root, root.GetFrameLevel and root:GetFrameLevel())
@@ -197,7 +242,9 @@ local function buildAuctionSettings(page, root, sync)
     title:SetText(addon.L.SETTING_AUCTION)
     local leftY, rightY = -34, -34
     for _, definition in ipairs(addon.Settings.list("auction")) do
-        if definition.type == "number" then
+        if definition.choices then
+            rightY = buildDurationSetting(page, rightPanel, definition, rightY)
+        elseif definition.type == "number" then
             rightY = buildNumberSetting(page, rightPanel, definition, rightY)
         else
             local box = addon.Widgets.checkbox(leftPanel, addon.L[definition.label],

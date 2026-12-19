@@ -589,4 +589,10 @@ addon.LocaleRegister("ptBR", {
     ALERT_SHOPPING = "Lista de compras: %s a %s (seu máximo %s, quer %d).",
     IMPORT_AHBOT_DONE = "Dados do AHBot importados: %d item(ns) na lista de compras, %d dia(s) de lucros e %d item(ns) na lista negra. Agora você pode desativar o AHBot.",
     IMPORT_AHBOT_CONFLICT = "AHBot e GoldPilot estão ativos ao mesmo tempo: ambos consultam a casa de leilões e se sobrepõem. Desative o AHBot na lista de addons.",
+    SETTING_AUCTION_DURATION = "Duração dos seus leilões",
+    SETTING_DEPOSIT_RATE = "Depósito: %s %% do preço do vendedor",
+    SETTING_DEPOSIT_RATE_NONE = "Não medido: abra a casa de leilões",
+    DEPOSIT_DURATION_ONE = "Curta",
+    DEPOSIT_DURATION_TWO = "Média",
+    DEPOSIT_DURATION_THREE = "Longa",
 })

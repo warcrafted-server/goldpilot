@@ -588,4 +588,10 @@ addon.LocaleRegister("enUS", {
     ALERT_SHOPPING = "Shopping list: %s at %s (your max %s, want %d).",
     IMPORT_AHBOT_DONE = "AHBot data imported: %d shopping list item(s), %d profit day(s) and %d blacklisted item(s). You can now disable AHBot.",
     IMPORT_AHBOT_CONFLICT = "AHBot and GoldPilot are both active: they both query the auction house and overwrite each other. Disable AHBot in the addon list.",
+    SETTING_AUCTION_DURATION = "Duration of your auctions",
+    SETTING_DEPOSIT_RATE = "Deposit: %s %% of the vendor price",
+    SETTING_DEPOSIT_RATE_NONE = "Not measured: open the auction house",
+    DEPOSIT_DURATION_ONE = "Short",
+    DEPOSIT_DURATION_TWO = "Medium",
+    DEPOSIT_DURATION_THREE = "Long",
 })

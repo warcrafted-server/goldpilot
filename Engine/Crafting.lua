@@ -13,7 +13,6 @@ Crafting.INFLATED = 2   -- por encima de esto × lo habitual es un precio inflad
 Crafting.THIN = 3       -- menos unidades a la venta que esto: mercado fino
 Crafting.CROWDED = 100      -- a partir de estas unidades apilables a la venta: producto saturado
 Crafting.CROWDED_GEAR = 10  -- lo mismo para equipo (suma de variantes)
-Crafting.DEPOSIT = 0.3      -- fracción estimada del precio de vendedor por cada publicación
 Crafting.RELISTS = 2        -- publicaciones que se suponen si no se vende a la primera
 Crafting.BAIT = 0.7         -- anuncio suelto muy barato frente a lo habitual
 -- Probabilidad aproximada de subir un punto de habilidad según la dificultad de la receta.
@@ -225,8 +224,9 @@ function Crafting.evaluate(id, recipe, ctx)
     result.profitOwned = result.income - costOwned
     if result.via == "ah" and result.profit > 0 then
         local vendorSell = ctx.vendorSell and number(ctx.vendorSell(recipe.o))
-        if vendorSell then
-            local deposit = math.floor(vendorSell * Crafting.DEPOSIT * Crafting.RELISTS * quantity)
+        local depositRate = number(ctx.depositRate)
+        if vendorSell and depositRate then
+            local deposit = math.floor(vendorSell * depositRate * Crafting.RELISTS * quantity)
             if deposit > result.profit then result.depositRisk, result.deposit = true, deposit end
         end
     end
@@ -503,9 +503,11 @@ function Crafting.build(db, houseKey, characterName, now, options)
         return nil
     end
     local output = {}
+    local duration = addon.Settings and addon.Settings.get("auctionDuration") or 1
+    local depositRate = addon.DepositRates and addon.DepositRates.rate(duration) or nil
     for key, profession in pairs(saved) do
         local ctx = {
-            cut = cut, ah = auction, skill = tonumber(profession.skill), sellMode = sellMode,
+            cut = cut, ah = auction, skill = tonumber(profession.skill), sellMode = sellMode, depositRate = depositRate,
             vendorBuy = addon.MerchantPrices and addon.MerchantPrices.price,
             vendorSell = function(itemID)
                 local vendor = addon.Valuation.vendor(itemID)

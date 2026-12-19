@@ -588,4 +588,10 @@ addon.LocaleRegister("esES", {
     ALERT_SHOPPING = "Lista de la compra: %s a %s (tu máximo %s, quieres %d).",
     IMPORT_AHBOT_DONE = "Datos de AHBot importados: %d objeto(s) de la lista de la compra, %d día(s) de ganancias y %d objeto(s) de la lista negra. Ya puedes desactivar AHBot.",
     IMPORT_AHBOT_CONFLICT = "AHBot y GoldPilot están activos a la vez: los dos consultan la subasta y se pisan. Desactiva AHBot en la lista de addons.",
+    SETTING_AUCTION_DURATION = "Duración de tus subastas",
+    SETTING_DEPOSIT_RATE = "Depósito: %s %% del precio de vendedor",
+    SETTING_DEPOSIT_RATE_NONE = "Sin medir: abre la subasta",
+    DEPOSIT_DURATION_ONE = "Corta",
+    DEPOSIT_DURATION_TWO = "Media",
+    DEPOSIT_DURATION_THREE = "Larga",
 })
