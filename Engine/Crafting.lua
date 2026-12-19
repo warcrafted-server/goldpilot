@@ -21,9 +21,12 @@ local function reagentPrice(itemID, ctx)
     local best
     local ah = ctx.ah and ctx.ah(itemID)
     local auction = type(ah) == "table" and number(ah.min)
-    if auction then best = { unit = auction, source = "ah" } end
-    local vendor = ctx.vendorBuy and number(ctx.vendorBuy(itemID))
-    if vendor and (not best or vendor < best.unit) then best = { unit = vendor, source = "vendor" } end
+    if auction then best = { unit = auction, source = "ah", t = tonumber(ah.t) } end
+    if ctx.vendorBuy then
+        local price, _, stamp = ctx.vendorBuy(itemID)
+        price = number(price)
+        if price and (not best or price < best.unit) then best = { unit = price, source = "vendor", t = tonumber(stamp) } end
+    end
     return best
 end
 
@@ -33,7 +36,7 @@ local function slotCost(slot, ctx)
     for _, itemID in ipairs(slot.ids) do
         local price = reagentPrice(itemID, ctx)
         if price and (not chosen or price.unit < chosen.unit) then
-            chosen = { itemID = itemID, unit = price.unit, source = price.source }
+            chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t }
         end
     end
     return chosen
@@ -47,7 +50,8 @@ local function productValue(itemID, ctx)
     local crashed = false
     if minimum then
         local cut = tonumber(ctx.cut) or 0
-        best = { net = math.floor(minimum * (1 - cut)), via = "ah", price = minimum }
+        best = { net = math.floor(minimum * (1 - cut)), via = "ah", price = minimum, t = tonumber(ah.t),
+            variant = ah.variant == true }
         local typical = number(ah.p50)
         if typical and minimum < typical * Crafting.CRASHED then crashed = true end
     end
@@ -70,7 +74,7 @@ end
 function Crafting.evaluate(id, recipe, ctx)
     local result = { id = id, name = recipe.n, output = recipe.o, quantity = recipe.q or 1,
         difficulty = recipe.d, skillUp = skillsUp(recipe, ctx.skill), reagents = {}, missing = {} }
-    local cost, costOwned = 0, 0
+    local cost, costOwned, oldest = 0, 0, nil
     for _, slot in ipairs(recipe.r) do
         local chosen = slotCost(slot, ctx)
         if not chosen then
@@ -80,7 +84,8 @@ function Crafting.evaluate(id, recipe, ctx)
             cost = cost + chosen.unit * slot.q
             costOwned = costOwned + chosen.unit * (slot.q - have)
             result.reagents[#result.reagents + 1] = { itemID = chosen.itemID, quantity = slot.q,
-                unit = chosen.unit, source = chosen.source, have = have }
+                unit = chosen.unit, source = chosen.source, have = have, t = chosen.t }
+            if chosen.t and (not oldest or chosen.t < oldest) then oldest = chosen.t end
         end
     end
     local product = productValue(recipe.o, ctx)
@@ -93,7 +98,9 @@ function Crafting.evaluate(id, recipe, ctx)
     result.status = "ok"
     result.cost, result.costOwned = cost, costOwned
     result.income, result.via, result.crashed = product.net * quantity, product.via, product.crashed
-    result.unitPrice = product.price
+    result.unitPrice, result.variant = product.price, product.variant
+    if product.t and (not oldest or product.t < oldest) then oldest = product.t end
+    result.oldest, result.productT = oldest, product.t
     result.profit = result.income - cost
     result.profitOwned = result.income - costOwned
     return result
@@ -130,6 +137,39 @@ function Crafting.skillList(list)
     return result
 end
 
+-- Equipo: la subasta lo guarda por variante («id:bonus»), no por el id a secas. Para un producto de
+-- receta se toma la variante más barata (la valoración prudente) y se marca como variante.
+local variantCache
+local function variantPrices(db, houseKey, wanted)
+    local house = type(db.prices) == "table" and db.prices[houseKey]
+    if type(house) ~= "table" then return {} end
+    local stamp = type(db.scan) == "table" and db.scan.t or 0
+    local signature = 0
+    for _ in pairs(wanted) do signature = signature + 1 end
+    local version = addon.Prices.version or 0
+    if variantCache and variantCache.house == house and variantCache.stamp == stamp
+        and variantCache.signature == signature and variantCache.version == version then
+        return variantCache.map
+    end
+    local map = {}
+    for key in pairs(house) do
+        if type(key) == "string" then
+            local itemID = tonumber(string.match(key, "^(%d+):"))
+            if itemID and wanted[itemID] then
+                local observed = addon.Prices.get(db, houseKey, key)
+                if observed and number(observed.min) then
+                    local best = map[itemID]
+                    if not best or observed.min < best.min then
+                        map[itemID] = { min = observed.min, p50 = observed.p50, t = observed.t, variant = true }
+                    end
+                end
+            end
+        end
+    end
+    variantCache = { house = house, stamp = stamp, signature = signature, version = version, map = map }
+    return map
+end
+
 local function bagCount(db, characterName, itemID)
     local char = type(db.chars) == "table" and db.chars[characterName]
     local bags = type(char) == "table" and type(char.bags) == "table" and char.bags
@@ -151,6 +191,21 @@ function Crafting.build(db, houseKey, characterName, now)
         return observed
     end
     local saved = addon.Recipes and addon.Recipes.saved(characterName) or {}
+    local wanted = {}
+    for _, profession in pairs(saved) do
+        for _, recipe in pairs(type(profession.list) == "table" and profession.list or {}) do
+            if type(recipe) == "table" and tonumber(recipe.o) then wanted[tonumber(recipe.o)] = true end
+        end
+    end
+    local variants = variantPrices(db, houseKey, wanted)
+    local plain = auction
+    auction = function(itemID)
+        local direct = plain(itemID)
+        if direct then return direct end
+        local variant = variants[itemID]
+        if variant and (not now or not tonumber(variant.t) or now - tonumber(variant.t) <= maxAge) then return variant end
+        return nil
+    end
     local output = {}
     for key, profession in pairs(saved) do
         local ctx = {

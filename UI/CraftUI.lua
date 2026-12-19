@@ -46,6 +46,16 @@ local function addLine(lines, label, right, rightColor)
     lines[#lines + 1] = { text = label, right = right, color = SOFT, rightColor = rightColor }
 end
 
+-- Colores de la profesión: naranja, amarillo y verde suben habilidad; gris no.
+local DIFFICULTY_COLORS = { [0] = { 1, 0.5, 0.25 }, [1] = { 1, 1, 0 }, [2] = { 0.25, 0.75, 0.25 } }
+
+local function ageText(stamp)
+    local seconds = math.max(0, currentTime() - (tonumber(stamp) or 0))
+    if seconds < 3600 then return string.format(addon.L.CRAFT_AGE_MIN, math.max(1, math.floor(seconds / 60))) end
+    if seconds < 86400 then return string.format(addon.L.CRAFT_AGE_HOUR, math.floor(seconds / 3600)) end
+    return string.format(addon.L.CRAFT_AGE_DAY, math.floor(seconds / 86400))
+end
+
 local function difficultyLabel(value)
     local L = addon.L
     if value == 0 then return L.CRAFT_DIFF_ORANGE end
@@ -70,10 +80,18 @@ function CraftUI:rows(profession)
     local rows = {}
     for _, item in ipairs(list) do
         local text = item.name or ("#" .. tostring(item.id))
-        if item.skillUp and self.view ~= "skill" then text = text .. " " .. addon.L.CRAFT_SKILL_TAG end
         local right, color
         if item.status == "ok" then right, color = signed(item.profit) else right, color = addon.L.CRAFT_NO_PRICE, GRAY end
-        rows[#rows + 1] = { key = item.id, text = text, right = right, rightColor = color, item = item }
+        local row = { key = item.id, text = text, right = right, rightColor = color, item = item }
+        local tint = item.skillUp and DIFFICULTY_COLORS[tonumber(item.difficulty) or 1]
+        if tint then
+            -- Como en la profesión: el color de la dificultad (naranja, amarillo, verde) y una flecha.
+            row.color = tint
+            row.tag, row.tagColor = "^", tint
+            row.tagBg = { tint[1] * 0.3, tint[2] * 0.3, tint[3] * 0.3, 0.95 }
+            row.accent = { tint[1], tint[2], tint[3], 1 }
+        end
+        rows[#rows + 1] = row
     end
     return rows
 end
@@ -96,6 +114,10 @@ function CraftUI:detail(item)
         addLine(lines, L.CRAFT_COST_OWNED, addon.Theme.money(item.costOwned))
         addLine(lines, item.via == "vendor" and L.CRAFT_INCOME_VENDOR or L.CRAFT_INCOME_AH, addon.Theme.money(item.income))
         if item.crashed then lines[#lines + 1] = { text = L.CRAFT_CRASHED, color = RED, size = 11, gap = 4 } end
+        if item.variant then lines[#lines + 1] = { text = L.CRAFT_VARIANT, color = SOFT, size = 11, gap = 4 } end
+        if item.oldest then
+            lines[#lines + 1] = { text = string.format(L.CRAFT_AGE, ageText(item.oldest)), color = MUTED, size = 11, gap = 4 }
+        end
     else
         if item.noProduct then lines[#lines + 1] = { text = L.CRAFT_NO_PRODUCT, color = SOFT, size = 11, gap = 4 } end
         for _, itemID in ipairs(item.missing or {}) do

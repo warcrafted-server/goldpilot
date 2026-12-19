@@ -44,7 +44,9 @@ return {
         local ui = addon.CraftUI
         local rows = ui.widgets.list.data
         assert(#rows == 3 and rows[1].key == 10 and rows[2].key == 11 and rows[3].key == 12)
-        assert(rows[1].text:find(addon.L.CRAFT_SKILL_TAG, 1, true), "la capa sube habilidad")
+        assert(rows[1].tag == "^" and rows[1].color[1] == 1 and rows[1].color[2] == 1, "la capa (amarilla) lleva flecha y color amarillo")
+        assert(rows[2].tag == nil and rows[3].tag == nil or rows[3].tag == "^", "la gris no lleva marca")
+        assert(rows[2].tag == nil)
         assert(rows[1].right == addon.Theme.money(2000 * 0.95 - 1600), "ganancia neta con la comisión descontada")
         assert(rows[3].right == addon.L.CRAFT_NO_PRICE)
         assert(ui.professionButton:GetText():find("Peletería 148/225", 1, true))

@@ -23,7 +23,7 @@ end
 -- nueva (tabla) o la clásica (valores sueltos).
 local function readRow(index)
     local ok, info = addon.Compat.call("C_MerchantFrame.GetItemInfo", index)
-    if ok and type(info) == "table" then
+    if ok and type(info) == "table" and tonumber(info.price) then
         return { price = tonumber(info.price), quantity = tonumber(info.stackCount),
             available = tonumber(info.numAvailable), purchasable = info.isPurchasable ~= false,
             extended = info.hasExtendedCost == true }
@@ -37,7 +37,12 @@ end
 
 local function itemIDOf(index)
     local ok, link = addon.Compat.call("GetMerchantItemLink", index)
-    if ok and type(link) == "string" then return tonumber(string.match(link, "item:(%d+)")) end
+    if ok and type(link) == "string" then
+        local id = tonumber(string.match(link, "item:(%d+)"))
+        if id then return id end
+    end
+    local good, id = addon.Compat.call("GetMerchantItemID", index)
+    if good and tonumber(id) then return tonumber(id) end
 end
 
 local function prune(book)
@@ -80,12 +85,23 @@ function MerchantPrices.price(itemID)
     local entry = type(GoldPilotDB) == "table" and type(GoldPilotDB.vendorBuy) == "table"
         and GoldPilotDB.vendorBuy[tonumber(itemID)]
     if type(entry) ~= "table" or not tonumber(entry.p) then return nil end
-    return tonumber(entry.p), entry.u == true
+    return tonumber(entry.p), entry.u == true, tonumber(entry.t)
+end
+
+-- Al abrir el vendedor se avisa en el chat de lo anotado, para saber que funciona.
+local function captureAndSay()
+    if inCombat() then return end
+    local noted = MerchantPrices.capture()
+    if noted > 0 then
+        addon.Log:info(string.format(addon.L.MERCHANT_PRICES_NOTED, noted))
+    else
+        addon.Log:info(addon.L.MERCHANT_PRICES_NONE)
+    end
 end
 
 addon.Modules:register("merchant-prices", {
     onEnable = function()
-        addon.Events:subscribe("merchant-prices", "MERCHANT_SHOW", function() MerchantPrices.capture() end, 0.5)
+        addon.Events:subscribe("merchant-prices", "MERCHANT_SHOW", captureAndSay, 0.5)
         addon.Events:subscribe("merchant-prices", "MERCHANT_UPDATE", function() MerchantPrices.capture() end, 1)
     end,
 })

@@ -486,6 +486,58 @@ function addon.Diag:deals()
     saveSection("ofertas", report, string.format(addon.L.DIAG_DEALS_SAVED, report.total, table.concat(parts, " ")))
 end
 
+-- Lo que el juego da de la ventana de un vendedor: para ajustar la lectura de precios de compra.
+function addon.Diag:merchant()
+    if inCombat() then return end
+    local paths = { "GetMerchantNumItems", "GetMerchantItemInfo", "GetMerchantItemLink", "GetMerchantItemID",
+        "C_MerchantFrame.GetItemInfo", "C_MerchantFrame.GetNumItems" }
+    local present = {}
+    for _, path in ipairs(paths) do present[path] = addon.Compat.has(path) end
+    local countCall = recipeCall("GetMerchantNumItems")
+    local total = tonumber(countCall and countCall[1]) or 0
+    local rows = {}
+    for index = 1, math.min(total, 6) do
+        local entry = {}
+        for _, path in ipairs({ "C_MerchantFrame.GetItemInfo", "GetMerchantItemInfo", "GetMerchantItemLink", "GetMerchantItemID" }) do
+            if present[path] then entry[path] = recipeCall(path, index) end
+        end
+        rows[index] = entry
+    end
+    local book = type(GoldPilotDB) == "table" and GoldPilotDB.vendorBuy or {}
+    local known = 0
+    for _ in pairs(book) do known = known + 1 end
+    saveSection("vendedor", { presentes = present, total = total, filas = rows, conocidos = known },
+        string.format(addon.L.DIAG_MERCHANT_SAVED, total, known))
+end
+
+-- Desglose de «Fabricar» con los datos reales, para comprobar las cifras a mano.
+function addon.Diag:craft()
+    if inCombat() or not addon.Crafting then return end
+    local ok, time = addon.Compat.call("time")
+    local _, name = addon.Compat.call("UnitName", "player")
+    local built = addon.Crafting.build(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), name, ok and time or 0)
+    local report, count = { casa = addon.AuctionHouse.houseKey(), ahora = ok and time or nil, profesiones = {} }, 0
+    for key, profession in pairs(built) do
+        local list = {}
+        for index, item in ipairs(profession.list) do
+            if index > 25 then break end
+            local reagents = {}
+            for position, reagent in ipairs(item.reagents) do
+                reagents[position] = { id = reagent.itemID, n = reagent.quantity, unidad = reagent.unit,
+                    origen = reagent.source, t = reagent.t, tengo = reagent.have }
+            end
+            list[#list + 1] = { id = item.id, nombre = item.name, producto = item.output, unidades = item.quantity,
+                estado = item.status, coste = item.cost, ingreso = item.income, via = item.via,
+                precioProducto = item.unitPrice, variante = item.variant, hundido = item.crashed,
+                ganancia = item.profit, sube = item.skillUp, dificultad = item.difficulty,
+                faltan = item.missing, reactivos = reagents }
+            count = count + 1
+        end
+        report.profesiones[key] = { nombre = profession.name, habilidad = profession.skill, recetas = list }
+    end
+    saveSection("fabricar", report, string.format(addon.L.DIAG_CRAFT_SAVED, count))
+end
+
 local function observeAuction()
     if inCombat() then return end
     addon.Diag.auctionOpen = true

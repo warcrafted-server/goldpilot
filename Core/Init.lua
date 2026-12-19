@@ -127,6 +127,10 @@ local function command(input)
             addon.Diag:recipes()
         elseif action == "ofertas" or action == "deals" then
             addon.Diag:deals()
+        elseif action == "vendedor" or action == "merchant" then
+            addon.Diag:merchant()
+        elseif action == "fabricar" or action == "craft" then
+            addon.Diag:craft()
         else
             addon.Diag:run()
         end

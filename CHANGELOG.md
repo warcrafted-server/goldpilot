@@ -4,6 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.51.1] - 2026-12-19
+
+Versión de parche: correcciones de «Fabricar».
+
+### Corregido
+- La lectura de los precios del vendedor prueba también la API clásica y otro modo de obtener el objeto de cada fila. Al abrir un vendedor, GoldPilot avisa en el chat de cuántos precios ha anotado, o de que no ha podido.
+- El producto de una receta que solo está en la subasta por variantes (equipo con «id:bonus») se valora con la variante más barata y se marca, en vez de quedarse sin precio o caer al precio de vendedor.
+- Las recetas que suben habilidad llevan, en la lista, el color de su dificultad (naranja, amarillo, verde) y una flecha, como en la profesión.
+- El detalle indica cuánto hace del dato más antiguo usado en el cálculo.
+
+### Añadido
+- `/gpilot diag vendedor` y `/gpilot diag fabricar`: guardan lo que da el juego en la ventana de un vendedor y el desglose de cada receta (reactivos, origen y fecha de cada precio) para comprobar las cifras.
+
 ## [0.51.0] - 2026-12-19
 
 Versión menor: pestaña «Fabricar».

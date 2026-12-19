@@ -72,7 +72,7 @@ return {
         mock.items = { [500] = { name = "Capa", sell = 0, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
         GoldPilotDB = {
             houses = { h = { cut = 0.1 } },
-            vendorBuy = { [2320] = { p = 50, t = 1 } },
+            vendorBuy = { [2320] = { p = 50, t = 120 } },
             prices = { h = { [4234] = { last = { t = 100, min = 300, p50 = 300, qty = 9 } },
                 [500] = { last = { t = 100, min = 1700, p50 = 1700, qty = 2 } } } },
             chars = { Player = { bags = { [4234] = 5 }, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1, list = { [10] = CAPE } } } } },
@@ -82,6 +82,14 @@ return {
         assert(built["165"].name == "Peletería" and item.status == "ok")
         assert(item.cost == 1600 and item.costOwned == 100, "5 cueros ya en bolsas: solo los 2 hilos")
         assert(item.income == math.floor(1700 * 0.9), "comisión real de la casa (10 %)")
+        -- Equipo guardado solo por variante: se toma la variante más barata y se marca.
+        GoldPilotDB.prices.h[500] = nil
+        GoldPilotDB.prices.h["500:12720"] = { last = { t = 100, min = 2500, p50 = 2500, qty = 1 } }
+        GoldPilotDB.prices.h["500:12721"] = { last = { t = 100, min = 1800, p50 = 1800, qty = 1 } }
+        addon.Prices.version = (addon.Prices.version or 0) + 1
+        local variant = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(variant.status == "ok" and variant.variant == true and variant.unitPrice == 1800)
+        assert(variant.oldest == 100, "la antigüedad es la del dato más viejo usado")
         local stale = addon.Crafting.build(GoldPilotDB, "h", "Player", 100 + 15 * 86400)
         assert(stale["165"].list[1].status == "nodata", "precios de más de 14 días no valen")
     end,

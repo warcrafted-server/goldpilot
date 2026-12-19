@@ -128,6 +128,7 @@ function Prices.depth(itemKey, set, dailyDays)
 end
 
 function Prices.record(db, houseKey, itemKey, summary, now)
+    Prices.version = (Prices.version or 0) + 1 -- quien guarda copias derivadas (Crafting) sabe cuándo rehacerlas
     if not summary then return end
     local house = Prices.ensure(db, houseKey)
     local last, dailyText, weeklyText = decode(house[itemKey])
