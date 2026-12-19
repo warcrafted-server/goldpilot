@@ -230,7 +230,7 @@ function RouteMap:draw(plan, rect, width, height)
             if labels then
                 local label = labelAt(self, index)
                 if label then
-                    if label.SetFont then pcall(label.SetFont, label, "Fonts/FRIZQT__.TTF", 11 / multiplier, "") end
+                    if label.SetFont then pcall(label.SetFont, label, (STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 11 / multiplier, "") end
                     if label.ClearAllPoints then pcall(label.ClearAllPoints, label) end
                     if label.SetPoint then pcall(label.SetPoint, label, "BOTTOM", dot, "TOP", 0, 1) end
                     if label.SetText then label:SetText(tostring(index)) end

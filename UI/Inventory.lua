@@ -230,7 +230,7 @@ function InventoryUI:build(page)
     end)
     self.hideCheckbox:SetSize(24, 24)
     if self.hideCheckbox.label and self.hideCheckbox.label.SetFont then
-        self.hideCheckbox.label:SetFont("Fonts/FRIZQT__.TTF", 12, "")
+        self.hideCheckbox.label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 12, "")
     end
     self.hideCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
     self.watchedCheckbox = addon.Widgets.checkbox(page, addon.L.INVENTORY_ONLY_WATCHED, self.onlyWatched, function(value)
@@ -238,7 +238,7 @@ function InventoryUI:build(page)
     end)
     self.watchedCheckbox:SetSize(24, 24)
     if self.watchedCheckbox.label and self.watchedCheckbox.label.SetFont then
-        self.watchedCheckbox.label:SetFont("Fonts/FRIZQT__.TTF", 12, "")
+        self.watchedCheckbox.label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 12, "")
     end
     self.watchedCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)
     self.filterBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")

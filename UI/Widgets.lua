@@ -81,7 +81,7 @@ local TEXT_COLOR = { 0.92, 0.86, 0.72 }
 
 local function text(parent, value, size, color)
     local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if label.SetFont then label:SetFont("Fonts/FRIZQT__.TTF", size or 12, "") end
+    if label.SetFont then label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), size or 12, "") end
     if label.SetTextColor then label:SetTextColor(unpack(color or { 0.92, 0.86, 0.72 })) end
     label:SetText(value or "")
     return label
@@ -413,7 +413,7 @@ function Widgets.detail(parent)
                 if label.SetJustifyH then label:SetJustifyH("LEFT") end
                 self.labels[i] = label
             end
-            if label.SetFont then label:SetFont("Fonts/FRIZQT__.TTF", line.size or 12, "") end
+            if label.SetFont then label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), line.size or 12, "") end
             if label.SetWidth then label:SetWidth(line.right and width * 0.62 or width) end
             if label.ClearAllPoints then label:ClearAllPoints() end
             if i > 1 then label:SetPoint("TOPLEFT", self.labels[i - 1], "BOTTOMLEFT", 0, -(line.gap or 4))
@@ -428,7 +428,7 @@ function Widgets.detail(parent)
                     if right.SetJustifyH then right:SetJustifyH("RIGHT") end
                     self.values[i] = right
                 end
-                if right.SetFont then right:SetFont("Fonts/FRIZQT__.TTF", line.size or 12, "") end
+                if right.SetFont then right:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), line.size or 12, "") end
                 if right.ClearAllPoints then right:ClearAllPoints() end
                 right:SetPoint("TOPRIGHT", label, "TOPLEFT", width, 0)
                 right:SetText(line.right)
@@ -582,7 +582,7 @@ end
 function Widgets.smallCheckbox(parent, label, checked, callback)
     local box = Widgets.checkbox(parent, label, checked, callback)
     box:SetSize(22, 22)
-    if box.label and box.label.SetFont then box.label:SetFont("Fonts/FRIZQT__.TTF", 10, "") end
+    if box.label and box.label.SetFont then box.label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, "") end
     return box
 end
 

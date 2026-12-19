@@ -48,14 +48,14 @@ local function createPanel(parent)
     frame.rows = {}
     for index = 1, 6 do
         local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetFont("Fonts/FRIZQT__.TTF", 11, "")
+        label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 11, "")
         label:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -26 - (index - 1) * ROW_HEIGHT)
         label:SetWidth(112)
         label:SetJustifyH("LEFT")
         label:SetTextColor(0.92, 0.86, 0.72)
         label:SetWordWrap(false)
         local value = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        value:SetFont("Fonts/FRIZQT__.TTF", index == 3 and 13 or 11, "")
+        value:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), index == 3 and 13 or 11, "")
         value:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -26 - (index - 1) * ROW_HEIGHT)
         -- Ancho completo: con oro, plata, cobre y la confianza no cabría en media columna.
         value:SetWidth(WIDTH - 16)
@@ -64,7 +64,7 @@ local function createPanel(parent)
         frame.rows[index] = { label = label, value = value }
     end
     frame.warning = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    frame.warning:SetFont("Fonts/FRIZQT__.TTF", 11, "")
+    frame.warning:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 11, "")
     frame.warning:SetWidth(WIDTH - 16)
     frame.warning:SetWordWrap(true)
     frame.warning:SetTextColor(1, 0.35, 0.2)
@@ -230,7 +230,8 @@ local function update()
     -- otra variante o estar desfasada, y aplicarla a ciegas hace perder oro.
     local suggestion = minPrice and addon.Sell.suggest({ min = minPrice, ref = value.ref and value.ref.price,
         refClass = value.ref and value.ref.class, vendor = value.vendor and value.vendor.price,
-        quantity = quantity, deposit = depositValue }) or nil
+        quantity = quantity, deposit = depositValue,
+        cut = db.houses and db.houses[addon.AuctionHouse:houseKey()] and db.houses[addon.AuctionHouse:houseKey()].cut }) or nil
     GoldPilotDB = GoldPilotDB or {}
     GoldPilotDB.diag = GoldPilotDB.diag or {}
     local okLink, link = addon.Compat.call("C_Item.GetItemLink", item)

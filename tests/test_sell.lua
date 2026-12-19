@@ -7,6 +7,15 @@ return {
         assert(result.price == 200 and result.basis == "reference")
         assert(addon.Sell.suggest({}) == nil)
     end,
+    ["sell usa la comisión real de la casa e ignora un mínimo nulo"] = function(addon)
+        local result = addon.Sell.suggest({ min = 100, quantity = 1, cut = 0.15 })
+        assert(result.net == math.floor(99 * 0.85))
+        result = addon.Sell.suggest({ min = 100, quantity = 1, cut = 5 })
+        assert(result.net == math.floor(99 * 0.95), "una comisión absurda vuelve a la habitual")
+        result = addon.Sell.suggest({ min = 0, ref = 200, quantity = 1 })
+        assert(result.price == 200 and result.basis == "reference", "un mínimo nulo cae a la referencia")
+        assert(addon.Sell.suggest({ min = 0 }) == nil)
+    end,
     ["sell alerta si el vendedor paga más y si cae el mercado"] = function(addon)
         local result = addon.Sell.suggest({ min = 100, vendor = 100 })
         assert(result.warning == "vendor" and result.floor == math.ceil(100 / 0.95))

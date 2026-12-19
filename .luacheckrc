@@ -15,6 +15,7 @@ globals = {
 
 -- API y marcos del cliente de WoW Forever.
 read_globals = {
+    "STANDARD_TEXT_FONT",
     "AddonCompartmentFrame",
     "AuctionHouseFavoriteContextMenu",
     "AuctionHouseFrameDisplayMode",

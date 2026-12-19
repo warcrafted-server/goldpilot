@@ -26,7 +26,7 @@ end
 
 local function text(parent, size, color)
     local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if label.SetFont then label:SetFont("Fonts/FRIZQT__.TTF", size or 12, "") end
+    if label.SetFont then label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), size or 12, "") end
     if label.SetTextColor then label:SetTextColor(unpack(color or { 0.92, 0.86, 0.72 })) end
     if label.SetJustifyH then label:SetJustifyH("LEFT") end
     if label.SetWordWrap then label:SetWordWrap(false) end

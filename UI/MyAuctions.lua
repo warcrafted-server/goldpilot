@@ -52,15 +52,15 @@ local function createPanel(parent)
     local frame = addon.Widgets.sidePanel(parent, addon.L.MYAUCTIONS_TITLE, WIDTH)
     if not frame then return nil end
     frame.summary = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    frame.summary:SetFont("Fonts/FRIZQT__.TTF", 11, "")
+    frame.summary:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 11, "")
     frame.summary:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -frame.contentTop)
     frame.rows = {}
     for i = 1, 8 do
         local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        label:SetFont("Fonts/FRIZQT__.TTF", 10, ""); label:SetWidth(140); label:SetJustifyH("LEFT")
+        label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, ""); label:SetWidth(140); label:SetJustifyH("LEFT")
         label:SetWordWrap(false)
         local value = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        value:SetFont("Fonts/FRIZQT__.TTF", 10, ""); value:SetWidth(76); value:SetJustifyH("RIGHT")
+        value:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, ""); value:SetWidth(76); value:SetJustifyH("RIGHT")
         value:SetWordWrap(false)
         local button = addon.Widgets.frame("Button", nil, frame, "UIPanelButtonTemplate")
         button:SetSize(66, 18)
@@ -89,11 +89,11 @@ local function createPanel(parent)
         frame.rows[i] = widgets
     end
     frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    frame.more:SetFont("Fonts/FRIZQT__.TTF", 10, "")
+    frame.more:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, "")
     frame.more:SetTextColor(unpack(GRAY))
     frame.more:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -1)
     frame.hint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    frame.hint:SetFont("Fonts/FRIZQT__.TTF", 10, ""); frame.hint:SetWidth(WIDTH - 16)
+    frame.hint:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, ""); frame.hint:SetWidth(WIDTH - 16)
     frame.hint:SetWordWrap(true)
     frame.hint:SetTextColor(unpack(GRAY)); frame.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -1)
     frame:Hide(); MyAuctions.frame = frame
@@ -216,7 +216,7 @@ function render()
             widgets.value:SetText(addon.Theme.shortMoney(row.auction.unitPrice))
             widgets.value:SetTextColor(unpack(PALE)); widgets.value:Show()
             widgets.state = widgets.state or panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            if widgets.state.SetFont then widgets.state:SetFont("Fonts/FRIZQT__.TTF", 10, "") end
+            if widgets.state.SetFont then widgets.state:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, "") end
             if widgets.state.SetJustifyH then widgets.state:SetJustifyH("RIGHT") end
             if widgets.state.SetWordWrap then widgets.state:SetWordWrap(false) end
             widgets.state:ClearAllPoints()

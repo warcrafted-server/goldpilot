@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.13] - 2026-12-19
+
+Versión de parche: textos y sugerencia de venta.
+
+### Corregido
+- Los textos de las ventanas usan la fuente del cliente en vez de una fija, para que se vean bien en coreano y chino (ahora que GoldPilot tiene traducciones a esos idiomas).
+- La sugerencia de venta usa la comisión real de la casa de subastas si se conoce, y un mínimo nulo ya no se toma como precio de partida.
+
 ## [0.46.12] - 2026-12-19
 
 Versión de parche: robustez de órdenes y datos.
