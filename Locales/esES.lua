@@ -29,6 +29,7 @@ addon.LocaleRegister("esES", {
     DIAG_AH_CLOSED = "Abre la casa de subastas para usar /gpilot diag ah.",
     DIAG_RECIPES_SAVED = "Diagnóstico de recetas guardado en GoldPilotDB.diag.recetas (%d muestras). Escribe /reload para que se escriba en el disco.",
     DIAG_RECIPES_CLOSED = "Abre la ventana de una profesión y vuelve a escribir /gpilot diag recetas.",
+    DIAG_DEALS_SAVED = "Embudo de ofertas guardado en GoldPilotDB.diag.ofertas (%d objetos: %s). Escribe /reload para que se escriba en el disco.",
     DIAG_AH_START = "Diagnóstico de la subasta iniciado durante 10 min. Publica un objeto barato, ve a Subastas y cancélalo, y compra una unidad barata si puedes; vuelve a escribir /gpilot diag ah al acabar.",
     DIAG_AH_SAVED = "Diagnóstico de la subasta guardado en GoldPilotDB.diag.ah.",
     AH_PROGRESS = "Subasta: %d/%d objetos",

@@ -30,6 +30,7 @@ addon.LocaleRegister("zhTW", {
     DIAG_AH_CLOSED = "開啟拍賣場以執行 /gpilot diag ah。",
     DIAG_RECIPES_SAVED = "配方診斷已儲存到 GoldPilotDB.diag.recetas（%d 個樣本）。輸入 /reload 將其寫入磁碟。",
     DIAG_RECIPES_CLOSED = "開啟專業視窗並再次輸入 /gpilot diag recipes。",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "拍賣場診斷已啟動，持續 10 分鐘。上架一件便宜的物品，前往「拍賣」頁並取消它，如果可以再買一個便宜的單位；完成後再次輸入 /gpilot diag ah。",
     DIAG_AH_SAVED = "拍賣場診斷已儲存到 GoldPilotDB.diag.ah。",
     AH_PROGRESS = "拍賣場：%d/%d 件物品",

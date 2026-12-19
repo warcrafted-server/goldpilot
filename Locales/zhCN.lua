@@ -30,6 +30,7 @@ addon.LocaleRegister("zhCN", {
     DIAG_AH_CLOSED = "打开拍卖行以运行 /gpilot diag ah。",
     DIAG_RECIPES_SAVED = "配方诊断已保存到 GoldPilotDB.diag.recetas（%d 个样本）。输入 /reload 将其写入磁盘。",
     DIAG_RECIPES_CLOSED = "打开专业窗口并再次输入 /gpilot diag recipes。",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "拍卖行诊断已启动，持续 10 分钟。上架一件便宜的物品，前往“拍卖”页并取消它，如果可以再买一个便宜的单位；完成后再次输入 /gpilot diag ah。",
     DIAG_AH_SAVED = "拍卖行诊断已保存到 GoldPilotDB.diag.ah。",
     AH_PROGRESS = "拍卖行：%d/%d 件物品",

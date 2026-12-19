@@ -30,6 +30,7 @@ addon.LocaleRegister("koKR", {
     DIAG_AH_CLOSED = "/gpilot diag ah를 실행하려면 경매장을 여세요.",
     DIAG_RECIPES_SAVED = "제작법 진단이 GoldPilotDB.diag.recetas에 저장되었습니다(샘플 %d개). 디스크에 기록하려면 /reload를 입력하세요.",
     DIAG_RECIPES_CLOSED = "전문 기술 창을 열고 /gpilot diag recipes를 다시 입력하세요.",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "경매장 진단이 10분 동안 시작되었습니다. 저렴한 아이템을 등록하고 경매 탭으로 가서 취소한 뒤, 가능하면 저렴한 물품 하나를 구매하세요. 끝나면 /gpilot diag ah를 다시 입력하세요.",
     DIAG_AH_SAVED = "경매장 진단이 GoldPilotDB.diag.ah에 저장되었습니다.",
     AH_PROGRESS = "경매장: 아이템 %d/%d",

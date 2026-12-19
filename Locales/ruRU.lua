@@ -30,6 +30,7 @@ addon.LocaleRegister("ruRU", {
     DIAG_AH_CLOSED = "Откройте аукцион, чтобы выполнить /gpilot diag ah.",
     DIAG_RECIPES_SAVED = "Диагностика рецептов сохранена в GoldPilotDB.diag.recetas (%d образцов). Введите /reload, чтобы записать её на диск.",
     DIAG_RECIPES_CLOSED = "Откройте окно профессии и снова введите /gpilot diag recipes.",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "Диагностика аукциона запущена на 10 мин. Выставьте дешёвый предмет, перейдите в раздел «Аукционы» и отмените его, а также купите дешёвую единицу, если сможете; по окончании снова введите /gpilot diag ah.",
     DIAG_AH_SAVED = "Диагностика аукциона сохранена в GoldPilotDB.diag.ah.",
     AH_PROGRESS = "Аукцион: %d/%d предметов",

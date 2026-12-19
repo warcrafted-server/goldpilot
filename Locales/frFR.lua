@@ -30,6 +30,7 @@ addon.LocaleRegister("frFR", {
     DIAG_AH_CLOSED = "Ouvrez l'hôtel des ventes pour utiliser /gpilot diag ah.",
     DIAG_RECIPES_SAVED = "Diagnostic des recettes enregistré dans GoldPilotDB.diag.recetas (%d échantillons). Tapez /reload pour l'écrire sur le disque.",
     DIAG_RECIPES_CLOSED = "Ouvrez une fenêtre de métier et tapez de nouveau /gpilot diag recetas.",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "Diagnostic de l'hôtel des ventes lancé pour 10 min. Mettez un objet bon marché en vente, allez dans Enchères et annulez-la, et achetez une unité bon marché si possible ; tapez de nouveau /gpilot diag ah à la fin.",
     DIAG_AH_SAVED = "Diagnostic de l'hôtel des ventes enregistré dans GoldPilotDB.diag.ah.",
     AH_PROGRESS = "Hôtel des ventes : %d/%d objets",

@@ -10,6 +10,8 @@ local Deals = {
     version = 0,      -- sube con cada cambio en items
     vendorVersion = 0, -- sube al probar un objeto con el vendedor
     analyzing = nil,  -- { done, total } durante la evaluación tras un escaneo
+    state = {},       -- [itemID] = por qué está o no en items (ver Deals.funnel)
+    stateMin = {},    -- [itemID] = precio mínimo visto al evaluarlo
 }
 addon.Deals = Deals
 
@@ -124,6 +126,7 @@ function Deals.evaluate(itemID, key)
     local shopping = addon.Shopping
     if shopping and key == addon.Scanner.houseKey() then shopping.evaluate(itemID) end
     if not list then
+        Deals.state[itemID], Deals.stateMin[itemID] = nil, nil
         if previous then
             Deals.items[itemID] = nil
             if store then store.items[itemID] = nil end
@@ -132,9 +135,13 @@ function Deals.evaluate(itemID, key)
         return nil
     end
     local vendor = addon.Vendor.peek(itemID)
-    if vendor == nil then return nil end
+    Deals.stateMin[itemID] = Deals.minPrice(list)
+    if vendor == nil then Deals.state[itemID] = "nodata"; return nil end
     local result = Deals.analyze(list, vendor)
     if not result then
+        if vendor > 0 then Deals.state[itemID] = "notdeal"
+        elseif addon.Vendor.unsellable(itemID) then Deals.state[itemID] = "blacklist"
+        else Deals.state[itemID] = "novendor" end
         -- Lo que sigue la lista de la compra se queda en memoria aunque no sea ganga.
         if not (shopping and shopping.wants(itemID)) then house.byItem[itemID] = nil end
         if previous then
@@ -145,6 +152,7 @@ function Deals.evaluate(itemID, key)
         return nil
     end
     result.itemID = itemID
+    Deals.state[itemID] = "deal"
     Deals.items[itemID] = result
     if store then
         local copy = {}
@@ -164,6 +172,7 @@ function Deals.rebuild(key, only)
     local house = addon.Scanner.house(key)
     if not only then
         Deals.items = {}
+        Deals.state, Deals.stateMin = {}, {}
         local store = saved(key)
         if store then store.items, store.t = {}, house.t end
         changed(nil, false)
@@ -280,6 +289,55 @@ function Deals.list()
     cache = { version = Deals.version, money = money, threshold = threshold, margin = margin,
         untested = untestedCap, vendorVersion = Deals.vendorVersion, list = list }
     return list
+end
+
+
+-- Embudo de ofertas: de los objetos que el escaneo ha traído, cuántos acaban siendo ganga y por
+-- qué se quedan fuera los demás. Para ver dónde se pierde dinero y qué ajuste mover.
+-- Devuelve contadores y hasta SAMPLE ejemplos por motivo (itemID, precio mínimo, vendedor).
+local SAMPLE = 15
+
+local function bump(counts, samples, reason, itemID, min, vendor)
+    counts[reason] = (counts[reason] or 0) + 1
+    local list = samples[reason]
+    if not list then list = {}; samples[reason] = list end
+    if #list < SAMPLE then list[#list + 1] = { itemID = itemID, min = min, vendor = vendor } end
+end
+
+function Deals.funnel()
+    local counts, samples = {}, {}
+    local shown = {}
+    for _, entry in ipairs(Deals.list()) do shown[entry.itemID] = true end
+    local threshold = math.max(1, tonumber(addon.Settings.get("minProfit")) or Deals.MIN_PROFIT)
+    local margin = math.max(0, tonumber(addon.Settings.get("minMargin")) or 0)
+    local untestedCap = math.max(0, tonumber(addon.Settings.get("maxUntested")) or 0)
+    for itemID, why in pairs(Deals.state) do
+        local record = Deals.items[itemID]
+        local reason = why
+        if why == "deal" then
+            if shown[itemID] then reason = "shown"
+            else
+                -- Es ganga pero no sale en la lista: se mira qué filtro la deja fuera.
+                local maxPrice = math.floor(record.vendor * (100 - margin) / 100)
+                local isCommodity = addon.Vendor.isCommodity(itemID)
+                if record.min > maxPrice then reason = "margin"
+                elseif not Deals.tested(itemID) and untestedCap <= (addon.Profit and addon.Profit.stockCost
+                    and addon.Profit.stockCost(itemID) or 0) then reason = "untested"
+                else
+                    local qty, _, profit = Deals.buyable(record, Deals.MAX_BUY, nil, isCommodity, maxPrice)
+                    if qty > 0 and profit < threshold then reason = "smallprofit"
+                    else reason = "limits" end -- tope de sin probar parcial u oro disponible
+                end
+            end
+        end
+        local info = addon.Vendor.info[itemID]
+        bump(counts, samples, reason, itemID, record and record.min or Deals.stateMin[itemID],
+            record and record.vendor or info and info.sell)
+    end
+    local total = 0
+    for _, n in pairs(counts) do total = total + n end
+    return { total = total, counts = counts, samples = samples,
+        settings = { minProfit = threshold, minMargin = margin, maxUntested = untestedCap } }
 end
 
 local function onItemData(itemID)

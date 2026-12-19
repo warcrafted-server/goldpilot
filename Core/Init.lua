@@ -125,6 +125,8 @@ local function command(input)
             addon.Diag:toggleAuction()
         elseif action == "recetas" or action == "recipes" then
             addon.Diag:recipes()
+        elseif action == "ofertas" or action == "deals" then
+            addon.Diag:deals()
         else
             addon.Diag:run()
         end

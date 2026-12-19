@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.47.0] - 2026-12-19
+
+Versión menor: añade un diagnóstico, sin cambiar el comportamiento.
+
+### Añadido
+- `/gpilot diag ofertas`: explica, tras un escaneo, por qué los objetos con anuncios por debajo del vendedor no llegan a la lista (margen mínimo, tope de objetos sin probar, ganancia pequeña, oro o tope parcial, datos del objeto sin cargar, lista negra o precio de vendedor nulo) y guarda ejemplos de cada motivo en `GoldPilotDB.diag.ofertas` para ajustar los umbrales con datos reales.
+
 ## [0.46.13] - 2026-12-19
 
 Versión de parche: textos y sugerencia de venta.

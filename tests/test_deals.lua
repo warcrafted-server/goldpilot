@@ -40,6 +40,25 @@ return {
         assert(qty == 0, "equipo fuera del margen")
     end,
 
+    ["deals explica por qué cada objeto está o no en la lista"] = function(addon, mock)
+        setup(addon, mock)
+        local deals, house = addon.Deals, addon.Scanner.house("Alliance")
+        house.byItem[2589] = { 20, 20 }           -- ganga
+        house.byItem[2592] = { 31, 50 }           -- ganga con poco margen
+        house.byItem[2770] = { 12, 5 }            -- no es ganga (vendedor 10)
+        house.byItem[1001] = { 250, 1 }           -- ganga de equipo
+        addon.Settings.set("minMargin", 10)       -- 2589 (20 de 22) y 2592 (31 de 33) quedan fuera; 1001 (250 de 300) dentro
+        for _, id in ipairs({ 2589, 2592, 2770, 1001 }) do deals.evaluate(id) end
+        addon.Vendor.markUnsellable(2770)
+        house.byItem[2770] = { 5, 5 }
+        deals.evaluate(2770)
+        local report = deals.funnel()
+        assert(report.total == 4)
+        assert(report.counts.margin == 2 and report.counts.shown == 1 and report.counts.blacklist == 1,
+            "margen, lista y lista negra: " .. tostring(report.counts.margin) .. "/" .. tostring(report.counts.shown))
+        assert(report.samples.blacklist[1].itemID == 2770)
+    end,
+
     ["deals lista, respeta ganancia y margen y guarda lo evaluado"] = function(addon, mock)
         setup(addon, mock)
         local deals, scanner, settings = addon.Deals, addon.Scanner, addon.Settings

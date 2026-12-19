@@ -30,6 +30,7 @@ addon.LocaleRegister("itIT", {
     DIAG_AH_CLOSED = "Apri la casa d'aste per usare /gpilot diag ah.",
     DIAG_RECIPES_SAVED = "Diagnostica delle ricette salvata in GoldPilotDB.diag.recetas (%d campioni). Digita /reload per scriverla su disco.",
     DIAG_RECIPES_CLOSED = "Apri la finestra di una professione e digita di nuovo /gpilot diag recetas.",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "Diagnostica dell'asta avviata per 10 min. Metti all'asta un oggetto economico, vai su Aste e annullalo, e compra un'unità economica se puoi; digita di nuovo /gpilot diag ah al termine.",
     DIAG_AH_SAVED = "Diagnostica dell'asta salvata in GoldPilotDB.diag.ah.",
     AH_PROGRESS = "Asta: %d/%d oggetti",

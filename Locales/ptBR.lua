@@ -30,6 +30,7 @@ addon.LocaleRegister("ptBR", {
     DIAG_AH_CLOSED = "Abra a casa de leilões para usar /gpilot diag ah.",
     DIAG_RECIPES_SAVED = "Diagnóstico de receitas salvo em GoldPilotDB.diag.recetas (%d amostras). Digite /reload para gravar no disco.",
     DIAG_RECIPES_CLOSED = "Abra a janela de uma profissão e digite /gpilot diag recetas novamente.",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "Diagnóstico do leilão iniciado por 10 min. Anuncie um item barato, vá em Leilões e cancele-o, e compre uma unidade barata se puder; digite /gpilot diag ah novamente ao terminar.",
     DIAG_AH_SAVED = "Diagnóstico do leilão salvo em GoldPilotDB.diag.ah.",
     AH_PROGRESS = "Leilão: %d/%d itens",

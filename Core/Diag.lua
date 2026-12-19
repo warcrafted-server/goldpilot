@@ -475,6 +475,17 @@ function addon.Diag:recipes()
     saveSection("recetas", report, samples == 0 and addon.L.DIAG_RECIPES_CLOSED or string.format(addon.L.DIAG_RECIPES_SAVED, samples))
 end
 
+-- Embudo de ofertas de vendedor: por qué los anuncios por debajo del vendedor no llegan a la lista.
+function addon.Diag:deals()
+    if inCombat() or not addon.Deals or type(addon.Deals.funnel) ~= "function" then return end
+    local report = addon.Deals.funnel()
+    local parts = {}
+    for _, reason in ipairs({ "shown", "margin", "untested", "smallprofit", "limits", "nodata", "blacklist", "novendor", "notdeal" }) do
+        if report.counts[reason] then parts[#parts + 1] = reason .. "=" .. report.counts[reason] end
+    end
+    saveSection("ofertas", report, string.format(addon.L.DIAG_DEALS_SAVED, report.total, table.concat(parts, " ")))
+end
+
 local function observeAuction()
     if inCombat() then return end
     addon.Diag.auctionOpen = true

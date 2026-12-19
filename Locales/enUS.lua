@@ -29,6 +29,7 @@ addon.LocaleRegister("enUS", {
     DIAG_AH_CLOSED = "Open the auction house to run /gpilot diag ah.",
     DIAG_RECIPES_SAVED = "Recipe diagnostics saved in GoldPilotDB.diag.recetas (%d samples). Type /reload to write it to disk.",
     DIAG_RECIPES_CLOSED = "Open a profession window and type /gpilot diag recipes again.",
+    DIAG_DEALS_SAVED = "Deals funnel saved in GoldPilotDB.diag.ofertas (%d items: %s). Type /reload to write it to disk.",
     DIAG_AH_START = "Auction house diagnostic started for 10 min. Post a cheap item, go to Auctions and cancel it, and buy one cheap unit if you can; type /gpilot diag ah again when you are done.",
     DIAG_AH_SAVED = "Auction house diagnostic saved in GoldPilotDB.diag.ah.",
     AH_PROGRESS = "Auction house: %d/%d items",
