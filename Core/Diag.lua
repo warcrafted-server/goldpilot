@@ -528,7 +528,7 @@ function addon.Diag:craft()
             end
             list[#list + 1] = { id = item.id, nombre = item.name, producto = item.output, unidades = item.quantity,
                 estado = item.status, coste = item.cost, ingreso = item.income, via = item.via,
-                precioProducto = item.unitPrice, variante = item.variant, hundido = item.crashed,
+                precioProducto = item.unitPrice, variante = item.variant, hundido = item.crashed, ultimoMinimo = item.latest, habitual = item.typical, inflado = item.inflated, pocas = item.thin, faltan = item.short,
                 ganancia = item.profit, sube = item.skillUp, dificultad = item.difficulty,
                 faltan = item.missing, reactivos = reagents }
             count = count + 1

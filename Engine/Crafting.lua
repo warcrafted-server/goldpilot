@@ -8,7 +8,9 @@ local _, addon = ...
 local Crafting = {}
 addon.Crafting = Crafting
 
-Crafting.CRASHED = 0.7 -- el mínimo de subasta por debajo de esta fracción de lo habitual es un precio hundido
+Crafting.CRASHED = 0.7  -- el mínimo de subasta por debajo de esta fracción de lo habitual es un precio hundido
+Crafting.INFLATED = 2   -- por encima de esto × lo habitual es un precio inflado (quedan pocas unidades sueltas)
+Crafting.THIN = 3       -- menos unidades a la venta que esto: mercado fino
 
 local function number(value)
     value = tonumber(value)
@@ -21,7 +23,7 @@ local function reagentPrice(itemID, ctx)
     local best
     local ah = ctx.ah and ctx.ah(itemID)
     local auction = type(ah) == "table" and number(ah.min)
-    if auction then best = { unit = auction, source = "ah", t = tonumber(ah.t) } end
+    if auction then best = { unit = auction, source = "ah", t = tonumber(ah.t), qty = tonumber(ah.qty) } end
     if ctx.vendorBuy then
         local price, _, stamp = ctx.vendorBuy(itemID)
         price = number(price)
@@ -36,7 +38,7 @@ local function slotCost(slot, ctx)
     for _, itemID in ipairs(slot.ids) do
         local price = reagentPrice(itemID, ctx)
         if price and (not chosen or price.unit < chosen.unit) then
-            chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t }
+            chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t, qty = price.qty }
         end
     end
     return chosen
@@ -46,18 +48,27 @@ end
 local function productValue(itemID, ctx)
     local best
     local ah = ctx.ah and ctx.ah(itemID)
-    local minimum = type(ah) == "table" and number(ah.min)
-    local crashed = false
-    if minimum then
+    local latest = type(ah) == "table" and number(ah.min)
+    local crashed, inflated, thin = false, false, false
+    if latest then
+        -- Lo habitual: la mediana de los últimos días guardados, o la mediana del último escaneo.
+        local typical = number(ah.typical) or number(ah.p50)
+        local price = latest
+        -- Un mínimo muy por encima de lo habitual suele ser una sola unidad suelta a precio de
+        -- fantasía: nadie la compra, así que el producto se valora a lo habitual.
+        if number(ah.typical) and latest > number(ah.typical) * Crafting.INFLATED then
+            price, inflated = number(ah.typical), true
+        elseif typical and latest < typical * Crafting.CRASHED then
+            crashed = true
+        end
+        thin = tonumber(ah.qty) ~= nil and tonumber(ah.qty) < Crafting.THIN
         local cut = tonumber(ctx.cut) or 0
-        best = { net = math.floor(minimum * (1 - cut)), via = "ah", price = minimum, t = tonumber(ah.t),
-            variant = ah.variant == true }
-        local typical = number(ah.p50)
-        if typical and minimum < typical * Crafting.CRASHED then crashed = true end
+        best = { net = math.floor(price * (1 - cut)), via = "ah", price = price, latest = latest,
+            typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true }
     end
     local vendor = ctx.vendorSell and number(ctx.vendorSell(itemID))
     if vendor and (not best or vendor > best.net) then best = { net = vendor, via = "vendor", price = vendor } end
-    if best then best.crashed = crashed and best.via == "ah" end
+    if best and best.via == "ah" then best.crashed, best.inflated, best.thin = crashed, inflated, thin end
     return best
 end
 
@@ -83,8 +94,10 @@ function Crafting.evaluate(id, recipe, ctx)
             local have = math.min(slot.q, math.max(0, tonumber(ctx.have and ctx.have(chosen.itemID)) or 0))
             cost = cost + chosen.unit * slot.q
             costOwned = costOwned + chosen.unit * (slot.q - have)
+            local short = chosen.source == "ah" and chosen.qty ~= nil and chosen.qty < slot.q - have
+            if short then result.short = true end
             result.reagents[#result.reagents + 1] = { itemID = chosen.itemID, quantity = slot.q,
-                unit = chosen.unit, source = chosen.source, have = have, t = chosen.t }
+                unit = chosen.unit, source = chosen.source, have = have, t = chosen.t, short = short or nil }
             if chosen.t and (not oldest or chosen.t < oldest) then oldest = chosen.t end
         end
     end
@@ -99,6 +112,8 @@ function Crafting.evaluate(id, recipe, ctx)
     result.cost, result.costOwned = cost, costOwned
     result.income, result.via, result.crashed = product.net * quantity, product.via, product.crashed
     result.unitPrice, result.variant = product.price, product.variant
+    result.latest, result.typical = product.latest, product.typical
+    result.inflated, result.thin = product.inflated, product.thin
     if product.t and (not oldest or product.t < oldest) then oldest = product.t end
     result.oldest, result.productT = oldest, product.t
     result.profit = result.income - cost
@@ -188,7 +203,21 @@ function Crafting.build(db, houseKey, characterName, now)
         local observed = addon.Prices and addon.Prices.get(db, houseKey, itemID)
         if not observed or not number(observed.min) then return nil end
         if now and tonumber(observed.t) and now - tonumber(observed.t) > maxAge then return nil end
-        return observed
+        -- Lo habitual: mediana del mínimo de los últimos 7 días guardados (sin el de hoy).
+        local today = now and math.floor(now / 86400)
+        local mins = {}
+        for _, entry in ipairs(addon.Prices.history(db, houseKey, itemID).daily) do
+            if (not today or entry[1] < today) and number(entry[2]) then mins[#mins + 1] = { entry[1], entry[2] } end
+        end
+        table.sort(mins, function(a, b) return a[1] > b[1] end)
+        local values = {}
+        for index = 1, math.min(7, #mins) do values[#values + 1] = mins[index][2] end
+        local typical
+        if #values >= 2 then
+            table.sort(values)
+            typical = values[math.floor((#values + 1) / 2)]
+        end
+        return { min = observed.min, p50 = observed.p50, qty = observed.qty, t = observed.t, typical = typical }
     end
     local saved = addon.Recipes and addon.Recipes.saved(characterName) or {}
     local wanted = {}

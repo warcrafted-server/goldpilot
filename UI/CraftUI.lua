@@ -114,6 +114,11 @@ function CraftUI:detail(item)
         addLine(lines, L.CRAFT_COST_OWNED, addon.Theme.money(item.costOwned))
         addLine(lines, item.via == "vendor" and L.CRAFT_INCOME_VENDOR or L.CRAFT_INCOME_AH, addon.Theme.money(item.income))
         if item.crashed then lines[#lines + 1] = { text = L.CRAFT_CRASHED, color = RED, size = 11, gap = 4 } end
+        if item.inflated then
+            lines[#lines + 1] = { text = string.format(L.CRAFT_INFLATED, addon.Theme.money(item.latest), addon.Theme.money(item.typical)), color = RED, size = 11, gap = 4 }
+        end
+        if item.thin then lines[#lines + 1] = { text = L.CRAFT_THIN, color = SOFT, size = 11, gap = 4 } end
+        if item.short then lines[#lines + 1] = { text = L.CRAFT_SHORT, color = RED, size = 11, gap = 4 } end
         if item.variant then lines[#lines + 1] = { text = L.CRAFT_VARIANT, color = SOFT, size = 11, gap = 4 } end
         if item.oldest then
             lines[#lines + 1] = { text = string.format(L.CRAFT_AGE, ageText(item.oldest)), color = MUTED, size = 11, gap = 4 }

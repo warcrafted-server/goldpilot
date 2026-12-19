@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.51.2] - 2026-12-19
+
+Versión de parche: «Fabricar» deja de fiarse de precios sueltos.
+
+### Corregido
+- Si el último mínimo de subasta del producto supera el doble de lo habitual de los últimos 7 días (una sola unidad a precio de fantasía), se valora a lo habitual y el detalle lo avisa.
+- El detalle avisa también si quedan pocas unidades del producto a la venta o si falta stock de algún reactivo en la subasta.
+- `/gpilot diag fabricar` incluye el último mínimo, lo habitual y los avisos.
+
 ## [0.51.1] - 2026-12-19
 
 Versión de parche: correcciones de «Fabricar».

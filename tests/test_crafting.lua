@@ -51,6 +51,29 @@ return {
         assert(crashed.status == "ok" and crashed.crashed == true, "mínimo muy por debajo de lo habitual")
     end,
 
+    ["crafting: una unidad suelta a precio de fantasía no cuenta; se valora a lo habitual"] = function(addon)
+        -- Caso real: quedan 1 unidad a 4 de oro, pero los últimos días el mínimo era de ~70 cobres.
+        local prices = { ah = { [4234] = { min = 20, qty = 100 }, [500] = { min = 40000, p50 = 40000, typical = 70, qty = 1 } },
+            buy = { [2320] = 50 } }
+        local result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(result.status == "ok" and result.inflated == true and result.thin == true)
+        assert(result.unitPrice == 70 and result.latest == 40000, "se usa lo habitual y se guarda el precio actual")
+        assert(result.income == math.floor(70 * 0.95) and result.profit < 0, "con 70 cobres la receta pierde, no gana 38 000")
+        -- Un precio actual normal no se toca, aunque haya pocas unidades.
+        prices.ah[500] = { min = 100, p50 = 100, typical = 90, qty = 1 }
+        result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(result.inflated == false and result.unitPrice == 100 and result.thin == true)
+    end,
+
+    ["crafting: avisa si en la subasta no hay unidades suficientes del reactivo"] = function(addon)
+        local prices = { ah = { [4234] = { min = 20, qty = 3 }, [500] = { min = 1700 } }, buy = { [2320] = 50 } }
+        local result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(result.short == true and result.reagents[1].short == true and result.reagents[2].short == nil)
+        prices.have = { [4234] = 3 }
+        result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(result.short == nil, "con lo que tienes en bolsas basta")
+    end,
+
     ["crafting: la habilidad extra no cambia el orden por oro y la receta gris no sube"] = function(addon)
         local recipes = {
             [1] = { n = "A", o = 10, q = 1, d = 3, u = true, t = 100, r = { { q = 1, ids = { 1 } } } },  -- gris con 148
@@ -82,6 +105,12 @@ return {
         assert(built["165"].name == "Peletería" and item.status == "ok")
         assert(item.cost == 1600 and item.costOwned == 100, "5 cueros ya en bolsas: solo los 2 hilos")
         assert(item.income == math.floor(1700 * 0.9), "comisión real de la casa (10 %)")
+        -- Lo habitual sale de la mediana de los mínimos de los últimos días guardados.
+        GoldPilotDB.prices.h[500] = { last = { t = 100, min = 9000, p50 = 9000, qty = 1 }, d = "1:60:60:5;2:80:80:5;3:70:70:5" }
+        GoldPilotDB.prices.h[500].last.t = 4 * 86400
+        local thin = addon.Crafting.build(GoldPilotDB, "h", "Player", 4 * 86400 + 100)["165"].list[1]
+        assert(thin.inflated == true and thin.unitPrice == 70 and thin.typical == 70, "mediana de 60, 80 y 70")
+        GoldPilotDB.prices.h[500] = { last = { t = 100, min = 1700, p50 = 1700, qty = 2 } }
         -- Equipo guardado solo por variante: se toma la variante más barata y se marca.
         GoldPilotDB.prices.h[500] = nil
         GoldPilotDB.prices.h["500:12720"] = { last = { t = 100, min = 2500, p50 = 2500, qty = 1 } }
