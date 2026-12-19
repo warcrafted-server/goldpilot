@@ -195,10 +195,19 @@ local function boughtBack(index)
     local ok, name, _, _, qty = addon.Compat.call("GetBuybackItemInfo", index)
     if not ok or type(name) ~= "string" or name == "" then return end
     qty = tonumber(qty) or 1
+    local itemID = buybackItemID(index)
+    -- Recompra antes de que la venta se haya confirmado: no hay venta que deshacer, y el
+    -- pendiente se descarta para que la ranura repuesta no pase por un rechazo del mercader.
+    for i = #pendings, 1, -1 do
+        local pending = pendings[i]
+        if (itemID and pending.itemID == itemID) or (not itemID and pending.name == name) then
+            table.remove(pendings, i)
+            return
+        end
+    end
     GoldPilotDB = GoldPilotDB or {}
     addon.Ledger.vendorUndo(GoldPilotDB, character(), name, qty)
     -- Si esas unidades se habían contado como venta, la recompra también las deshace.
-    local itemID = buybackItemID(index)
     if itemID and addon.Profit and addon.Profit.soldToday(itemID) > 0 then
         addon.Profit.unsold(itemID, qty)
     end

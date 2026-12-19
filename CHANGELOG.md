@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.46.11] - 2026-12-19
+
+Versión de parche: correcciones del vendedor.
+
+### Corregido
+- Un objeto de la lista negra ya no se recomienda vender al vendedor en tooltips, Inventario, Ahora ni asistente de venta, aunque el cliente muestre un precio.
+- Recomprar al vendedor antes de que se confirme la venta (menos de un segundo) ya no deshace otra venta ni lo marca después como rechazado.
+
+### Cambiado
+- Menos trabajo al cargar datos de objetos: la caché de precios de vendedor se invalida por objeto sin recorrerla entera.
+
 ## [0.46.10] - 2026-12-19
 
 Versión de parche: corrige un riesgo en la vigilancia.

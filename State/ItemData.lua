@@ -7,10 +7,22 @@ local function pack(...)
     return { n = select("#", ...), ... }
 end
 
+-- Índice itemID -> claves en caché, para invalidar sin recorrer toda la caché en cada evento.
+ItemData.index = {}
+
+local function remember(key, itemID, price)
+    ItemData.cache[key] = price
+    local keys = ItemData.index[itemID]
+    if not keys then keys = {}; ItemData.index[itemID] = keys end
+    keys[key] = true
+end
+
 local function vendorPrice(key)
-    if ItemData.cache[key] ~= nil then return ItemData.cache[key] end
     local itemID = addon.ItemKey.itemID(key)
     if not itemID then return nil end
+    -- Lo que el mercader no compra no tiene precio de vendedor, aunque el cliente muestre uno.
+    if addon.Vendor and addon.Vendor.unsellable(itemID) then return 0 end
+    if ItemData.cache[key] ~= nil then return ItemData.cache[key] end
     local stored = type(GoldPilotDB) == "table" and type(GoldPilotDB.vendorPrices) == "table"
         and tonumber(GoldPilotDB.vendorPrices[itemID]) or nil
     local lookup = itemID
@@ -22,7 +34,7 @@ local function vendorPrice(key)
     if values[1] and values[2] ~= nil then
         local price = tonumber(values[12])
         if price ~= nil then
-            ItemData.cache[key] = price
+            remember(key, itemID, price)
             -- El precio de vendedor no cambia: se guarda para reutilizarlo y para que el programa lo lea.
             if price > 0 and type(GoldPilotDB) == "table" then
                 if type(GoldPilotDB.vendorPrices) ~= "table" then GoldPilotDB.vendorPrices = {} end
@@ -33,7 +45,7 @@ local function vendorPrice(key)
     end
     -- Sin datos del objeto no se pide nada: el precio guardado hace de caché.
     if stored then
-        ItemData.cache[key] = stored
+        remember(key, itemID, stored)
         return stored
     end
     if not ItemData.requested[itemID] then
@@ -66,9 +78,8 @@ end
 function ItemData:received(itemID)
     itemID = tonumber(itemID)
     if not itemID then return end
-    for key in pairs(self.cache) do
-        if addon.ItemKey.itemID(key) == itemID then self.cache[key] = nil end
-    end
+    for key in pairs(self.index[itemID] or {}) do self.cache[key] = nil end
+    self.index[itemID] = nil
     self.auctionableCache[itemID] = nil
     self.requested[itemID] = nil
 end

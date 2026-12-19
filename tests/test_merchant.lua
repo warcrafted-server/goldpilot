@@ -62,6 +62,28 @@ return {
         assert(#GoldPilotDB.ledger[1970] == before, "la recompra deshace la venta")
     end,
 
+    ["recompra antes de confirmar la venta: ni venta, ni rechazo, ni lista negra"] = function(addon, mock)
+        local state = setup(addon, mock)
+        mock.fire("MERCHANT_SHOW")
+        state.items["0:1"] = { itemID = 77, stack = 3, link = "|cffffffff|Hitem:77|h[Ore]|h|r" }
+        local before = #GoldPilotDB.ledger[1970]
+        state.containerHook(0, 1)
+        state.buybackHook(1) -- recompra a los pocos instantes, con la venta aún sin confirmar
+        mock.flushTimers()
+        assert(#GoldPilotDB.ledger[1970] == before, "la venta no llegó a anotarse y la recompra no deshace otra")
+        assert(not (GoldPilotDB.unsellable and GoldPilotDB.unsellable[77]), "la ranura repuesta no es un rechazo")
+        assert(not (GoldPilotDB.vendorOK and GoldPilotDB.vendorOK[77]))
+    end,
+
+    ["un objeto de la lista negra no tiene precio de vendedor aunque el cliente lo muestre"] = function(addon, mock)
+        setup(addon, mock)
+        assert(addon.Valuation.vendor(77) and addon.Valuation.vendor(77).price == 5)
+        addon.Vendor.markUnsellable(77)
+        assert(addon.Valuation.vendor(77) == nil, "en la lista negra no se recomienda vender al mercader")
+        addon.Vendor.unmarkUnsellable(77)
+        assert(addon.Valuation.vendor(77) and addon.Valuation.vendor(77).price == 5, "al quitarlo vuelve el precio")
+    end,
+
     ["rechazo del mercader: lista negra, ganga retirada y sin venta anotada"] = function(addon, mock)
         ERR_VENDOR_DOESNT_BUY = "The merchant does not buy that item."
         local state = setup(addon, mock)
