@@ -130,7 +130,6 @@ function Recipes.saved(character)
 end
 
 addon.Modules:register("recipes", {
-    requires = { "C_TradeSkillUI.GetAllRecipeIDs", "C_TradeSkillUI.GetRecipeSchematic" },
     onEnable = function()
         addon.Events:subscribe(OWNER, "TRADE_SKILL_SHOW", function() Recipes.capture() end, 0.5)
         addon.Events:subscribe(OWNER, "TRADE_SKILL_LIST_UPDATE", function()

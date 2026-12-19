@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.49.0] - 2026-12-19
+
+Versión menor: segundo dato para «Qué fabricar» (aún sin pantalla).
+
+### Añadido
+- Al abrir un vendedor, GoldPilot anota lo que cobra por cada objeto (precio por unidad y si su stock es ilimitado) en `GoldPilotDB.vendorBuy`, sin contar lo que se paga con monedas especiales. Sirve para valorar los reactivos que solo vende un vendedor, como el hilo.
+
 ## [0.48.0] - 2026-12-19
 
 Versión menor: base de datos para «Qué fabricar» (aún sin pantalla).

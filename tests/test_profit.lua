@@ -169,6 +169,7 @@ return {
         -- 10 compradas con GoldPilot dentro de un montón de 25 (15 de fuera).
         addon.Profit.bought(2589, 10, 190)
         mock.fire("MERCHANT_SHOW")
+        mock.flushTimers() -- la lectura de precios del vendedor, ajena a lo que se prueba
         assert(addon.Merchant.open, "mercader abierto")
         assert(not addon.safeMode, "sin modo seguro")
         state.items["0:2"] = { itemID = 2589, stack = 25, link = "|cffffffff|Hitem:2589|h[Lino]|h|r" }
