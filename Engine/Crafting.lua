@@ -11,6 +11,11 @@ addon.Crafting = Crafting
 Crafting.CRASHED = 0.7  -- el mínimo de subasta por debajo de esta fracción de lo habitual es un precio hundido
 Crafting.INFLATED = 2   -- por encima de esto × lo habitual es un precio inflado (quedan pocas unidades sueltas)
 Crafting.THIN = 3       -- menos unidades a la venta que esto: mercado fino
+Crafting.CROWDED = 100      -- a partir de estas unidades apilables a la venta: producto saturado
+Crafting.CROWDED_GEAR = 10  -- lo mismo para equipo (suma de variantes)
+Crafting.DEPOSIT = 0.3      -- fracción estimada del precio de vendedor por cada publicación
+Crafting.RELISTS = 2        -- publicaciones que se suponen si no se vende a la primera
+Crafting.BAIT = 0.7         -- anuncio suelto muy barato frente a lo habitual
 -- Probabilidad aproximada de subir un punto de habilidad según la dificultad de la receta.
 Crafting.CHANCE = { [0] = 1, [1] = 0.75, [2] = 0.25 }
 Crafting.SHOP_MARGIN = 1.2 -- margen sobre el precio unitario al añadir reactivos a GP Compras
@@ -26,7 +31,7 @@ local function reagentPrice(itemID, ctx)
     local best
     local ah = ctx.ah and ctx.ah(itemID)
     local auction = type(ah) == "table" and number(ah.min)
-    if auction then best = { unit = auction, source = "ah", t = tonumber(ah.t), qty = tonumber(ah.qty) } end
+    if auction then best = { unit = auction, source = "ah", t = tonumber(ah.t), qty = tonumber(ah.qty), p50 = number(ah.p50) } end
     if ctx.vendorBuy then
         local price, unlimited, stamp = ctx.vendorBuy(itemID)
         price = number(price)
@@ -44,7 +49,7 @@ local function slotCost(slot, ctx)
         local price = reagentPrice(itemID, ctx)
         if price and (not chosen or price.unit < chosen.unit) then
             chosen = { itemID = itemID, unit = price.unit, source = price.source, t = price.t, qty = price.qty,
-                limited = price.limited }
+                p50 = price.p50, limited = price.limited }
         end
     end
     return chosen
@@ -53,7 +58,7 @@ end
 -- Ingreso neto por unidad del producto: { net, via, crashed }.
 local function productValue(itemID, ctx)
     local best
-    local crashed, inflated, thin = false, false, false
+    local crashed, inflated, thin, crowded = false, false, false, false
     if ctx.sellMode ~= "vendor" then
         local auctionable = not (addon.ItemData and type(addon.ItemData.auctionable) == "function"
             and addon.ItemData.auctionable(itemID) == false)
@@ -71,7 +76,10 @@ local function productValue(itemID, ctx)
                 elseif typical and latest < typical * Crafting.CRASHED then
                     crashed = true
                 end
-                thin = tonumber(ah.qty) ~= nil and tonumber(ah.qty) < Crafting.THIN
+                local qty = tonumber(ah.qty)
+                thin = qty ~= nil and qty < Crafting.THIN
+                local crowdedAt = ah.variant == true and Crafting.CROWDED_GEAR or Crafting.CROWDED
+                crowded = qty ~= nil and qty >= crowdedAt
                 local cut = tonumber(ctx.cut) or 0
                 best = { net = math.floor(price * (1 - cut)), via = "ah", price = price, latest = latest,
                     typical = number(ah.typical), t = tonumber(ah.t), variant = ah.variant == true }
@@ -80,7 +88,7 @@ local function productValue(itemID, ctx)
     end
     local vendor = ctx.vendorSell and number(ctx.vendorSell(itemID))
     if vendor and (not best or vendor > best.net) then best = { net = vendor, via = "vendor", price = vendor } end
-    if best and best.via == "ah" then best.crashed, best.inflated, best.thin = crashed, inflated, thin end
+    if best and best.via == "ah" then best.crashed, best.inflated, best.thin, best.crowded = crashed, inflated, thin, crowded end
     return best
 end
 
@@ -122,9 +130,11 @@ function Crafting.evaluate(id, recipe, ctx)
             if short then result.short = true end
             local limited = chosen.source == "vendor" and chosen.limited == true
             if limited then result.limited = true end
+            local bait = chosen.source == "ah" and chosen.p50 ~= nil and chosen.unit < chosen.p50 * Crafting.BAIT
+            if bait then result.bait = true end
             result.reagents[#result.reagents + 1] = { itemID = chosen.itemID, quantity = slot.q,
                 unit = chosen.unit, source = chosen.source, have = have, owned = owned, t = chosen.t,
-                short = short or nil, limited = limited or nil }
+                short = short or nil, limited = limited or nil, bait = bait or nil }
             if chosen.t and (not oldest or chosen.t < oldest) then oldest = chosen.t end
         end
     end
@@ -140,11 +150,18 @@ function Crafting.evaluate(id, recipe, ctx)
     result.income, result.via, result.crashed = math.floor(product.net * quantity), product.via, product.crashed
     result.unitPrice, result.variant = product.price, product.variant
     result.latest, result.typical = product.latest, product.typical
-    result.inflated, result.thin = product.inflated, product.thin
+    result.inflated, result.thin, result.crowded = product.inflated, product.thin, product.crowded
     if product.t and (not oldest or product.t < oldest) then oldest = product.t end
     result.oldest, result.productT = oldest, product.t
     result.profit = result.income - cost
     result.profitOwned = result.income - costOwned
+    if result.via == "ah" and result.profit > 0 then
+        local vendorSell = ctx.vendorSell and number(ctx.vendorSell(recipe.o))
+        if vendorSell then
+            local deposit = math.floor(vendorSell * Crafting.DEPOSIT * Crafting.RELISTS * quantity)
+            if deposit > result.profit then result.depositRisk, result.deposit = true, deposit end
+        end
+    end
     if skillUp then result.perPoint = math.floor(result.profit / result.chance) end
     return result
 end
@@ -212,7 +229,7 @@ end
 -- Equipo: la subasta lo guarda por variante («id:bonus»), no por el id a secas. Para un producto de
 -- receta se toma la variante más barata (la valoración prudente) y se marca como variante.
 local variantCache
-local function variantPrices(db, houseKey, wanted)
+local function variantPrices(db, houseKey, wanted, now, maxAge)
     local house = type(db.prices) == "table" and db.prices[houseKey]
     if type(house) ~= "table" then return {} end
     local stamp = type(db.scan) == "table" and db.scan.t or 0
@@ -233,10 +250,16 @@ local function variantPrices(db, houseKey, wanted)
             local itemID = tonumber(string.match(key, "^(%d+):"))
             if itemID and wanted[itemID] then
                 local observed = addon.Prices.get(db, houseKey, key)
-                if observed and number(observed.min) then
+                if observed and (not now or not tonumber(observed.t) or now - tonumber(observed.t) <= maxAge) then
                     local best = map[itemID]
-                    if not best or observed.min < best.min then
-                        map[itemID] = { min = observed.min, p50 = observed.p50, t = observed.t, variant = true }
+                    local qty = tonumber(observed.qty) or 0
+                    if not best then
+                        best = { min = observed.min, p50 = observed.p50, t = observed.t, qty = 0, variant = true }
+                        map[itemID] = best
+                    end
+                    best.qty = best.qty + qty
+                    if number(observed.min) and (not number(best.min) or observed.min < best.min) then
+                        best.min, best.p50, best.t = observed.min, observed.p50, observed.t
                     end
                 end
             end
@@ -300,7 +323,7 @@ function Crafting.build(db, houseKey, characterName, now, options)
             if type(recipe) == "table" and tonumber(recipe.o) then wanted[tonumber(recipe.o)] = true end
         end
     end
-    local variants = variantPrices(db, houseKey, wanted)
+    local variants = variantPrices(db, houseKey, wanted, now, maxAge)
     local plain = auction
     auction = function(itemID)
         local direct = plain(itemID)

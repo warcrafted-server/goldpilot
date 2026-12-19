@@ -172,4 +172,27 @@ return {
         addon.Shopping = originalShopping
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
+
+    ["fabricar: avisa de producto saturado, deposito en riesgo y reactivo cebo"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        mock.items[500].sell = 40
+        local house = addon.AuctionHouse.houseKey()
+        GoldPilotDB.prices[house][4234] = { last = { t = 199000, min = 10, p50 = 100, qty = 20 } }
+        GoldPilotDB.prices[house][500] = { last = { t = 199000, min = 170, p50 = 170, qty = 150 } }
+        GoldPilotDB.prices[house][501] = { last = { t = 199000, min = 1, p50 = 1, qty = 20 } }
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui = addon.CraftUI
+        local L = addon.L
+        local cape
+        for _, row in ipairs(ui.widgets.list.data) do if row.key == 10 then cape = row end end
+        assert(cape and cape.right == addon.Theme.money(11) .. " !", "los avisos nuevos añaden ' !' a la cifra")
+        local text = detailText(ui.widgets.detail)
+        assert(text:find(L.CRAFT_CROWDED, 1, true), "aviso de producto saturado")
+        assert(text:find(string.format(L.CRAFT_DEPOSIT_RISK, addon.Theme.money(24)), 1, true), "aviso de depósito en riesgo")
+        assert(text:find(L.CRAFT_BAIT, 1, true), "aviso de reactivo con anuncio cebo")
+        assert(text:find(L.CRAFT_BAIT_REAGENT, 1, true), "el reactivo cebo se marca en su sección")
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
 }

@@ -324,4 +324,57 @@ return {
             }))
         assert(auction.limited == nil and auction.reagents[2].source == "ah", "si gana la subasta no hay stock limitado")
     end,
+
+    ["crafting: producto apilable saturado con 150 unidades y no con 50"] = function(addon)
+        local prices = { ah = { [4234] = { min = 300, qty = 20 }, [500] = { min = 1700, qty = 150 } },
+            buy = { [2320] = 50 } }
+        local result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(addon.Crafting.CROWDED == 100 and result.crowded == true and result.thin == false)
+        prices.ah[500].qty = 50
+        result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(result.crowded == false, "con 50 unidades no está saturado")
+    end,
+
+    ["crafting.build suma las unidades de las variantes del equipo y lo marca saturado"] = function(addon, mock)
+        UnitName = function() return "Player" end
+        mock.items = { [500] = { name = "Capa", sell = 0, stack = 1, class = 4 }, [4234] = { name = "Cuero", sell = 5, stack = 20, class = 7 } }
+        GoldPilotDB = {
+            houses = { h = { cut = 0 } },
+            prices = { h = {
+                [4234] = { last = { t = 100, min = 300, p50 = 300, qty = 10 } },
+                ["500:1"] = { last = { t = 100, min = 1000, p50 = 1000, qty = 6 } },
+                ["500:2"] = { last = { t = 100, min = 1200, p50 = 1200, qty = 6 } },
+            } },
+            chars = { Player = { bags = {}, recipes = { ["165"] = { name = "Peletería", skill = 148, max = 225, t = 1,
+                list = { [10] = { n = "Capa", o = 500, q = 1, r = { { q = 1, ids = { 4234 } } } } } } } } },
+        }
+        local item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
+        assert(addon.Crafting.CROWDED_GEAR == 10 and item.variant == true and item.unitPrice == 1000)
+        assert(item.crowded == true and item.thin == false, "6 + 6 unidades de equipo suman 12 y superan el umbral")
+    end,
+
+    ["crafting: deposito en riesgo si la ganancia es pequeña y no si es grande"] = function(addon)
+        local prices = { ah = { [4234] = { min = 300 }, [500] = { min = 1700 } }, buy = { [2320] = 50 },
+            sell = { [500] = 400 } }
+        local small = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        local expected = math.floor(400 * addon.Crafting.DEPOSIT * addon.Crafting.RELISTS * 1)
+        assert(addon.Crafting.DEPOSIT == 0.3 and addon.Crafting.RELISTS == 2)
+        assert(small.status == "ok" and small.via == "ah" and small.profit == 15)
+        assert(small.depositRisk == true and small.deposit == expected, "240 de depósito frente a 15 de ganancia")
+        assert(small.profit == 15, "la ganancia no cambia por el depósito")
+        prices.ah[500] = { min = 4000 }
+        local large = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(large.status == "ok" and large.profit == math.floor(4000 * 0.95) - 1600)
+        assert(large.depositRisk == nil and large.deposit == nil, "con ganancia grande no hay riesgo")
+    end,
+
+    ["crafting: reactivo de subasta con anuncio suelto muy barato marca cebo"] = function(addon)
+        local prices = { ah = { [4234] = { min = 10, p50 = 100 }, [500] = { min = 1700 } }, buy = { [2320] = 50 } }
+        local result = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(addon.Crafting.BAIT == 0.7 and result.bait == true)
+        assert(result.reagents[1].bait == true and result.reagents[2].bait == nil, "solo el reactivo de subasta con cebo")
+        prices.ah[4234] = { min = 80, p50 = 100 }
+        local normal = addon.Crafting.evaluate(10, CAPE, ctxWith(prices))
+        assert(normal.bait == nil and normal.reagents[1].bait == nil, "80 no es menos del 70 % de 100")
+    end,
 }

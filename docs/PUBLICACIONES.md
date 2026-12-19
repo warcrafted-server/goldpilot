@@ -81,6 +81,7 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.51.6 | pendiente | Fabricar: correcciones de base (recetas, bolsas y banco, precios e historial) | no | no |
 | 0.52.0 | pendiente | Fabricar: «Sube habilidad» incluye verdes, ordena por coste por punto y avisa del stock limitado | no | no |
 | 0.53.0 | pendiente | Fabricar: selector de venta, cantidades x1/x5/hasta gris, botón + GP Compras y reactivos por procedencia | no | no |
+| 0.54.0 | pendiente | Fabricar: avisos de producto saturado, depósito en riesgo y reactivo con anuncio cebo; el equipo suma las unidades de sus variantes | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 

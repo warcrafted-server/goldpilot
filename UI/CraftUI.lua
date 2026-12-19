@@ -115,7 +115,8 @@ function CraftUI:rows(profession)
         else
             right, color = L.CRAFT_NO_PRICE, GRAY
         end
-        if item.crashed or item.inflated or item.thin or item.short or item.limited then
+        if item.crashed or item.inflated or item.thin or item.short or item.limited
+            or item.crowded or item.depositRisk or item.bait then
             right = right .. " !"
         end
         local row = { key = item.id, text = text, right = right, rightColor = color, item = item }
@@ -161,6 +162,11 @@ function CraftUI:detail(item)
             lines[#lines + 1] = { text = string.format(L.CRAFT_INFLATED, addon.Theme.money(item.latest), addon.Theme.money(item.typical)), color = RED, size = 11, gap = 4 }
         end
         if item.thin then lines[#lines + 1] = { text = L.CRAFT_THIN, color = SOFT, size = 11, gap = 4 } end
+        if item.crowded then lines[#lines + 1] = { text = L.CRAFT_CROWDED, color = SOFT, size = 11, gap = 4 } end
+        if item.depositRisk then
+            lines[#lines + 1] = { text = string.format(L.CRAFT_DEPOSIT_RISK, addon.Theme.money(item.deposit)), color = RED, size = 11, gap = 4 }
+        end
+        if item.bait then lines[#lines + 1] = { text = L.CRAFT_BAIT, color = SOFT, size = 11, gap = 4 } end
         if item.short then lines[#lines + 1] = { text = L.CRAFT_SHORT, color = RED, size = 11, gap = 4 } end
         if item.variant then lines[#lines + 1] = { text = L.CRAFT_VARIANT, color = SOFT, size = 11, gap = 4 } end
         if item.oldest then
@@ -181,6 +187,7 @@ function CraftUI:detail(item)
                 local sourceLabel = reagent.source == "vendor" and L.CRAFT_SRC_VENDOR or L.CRAFT_SRC_AH
                 local text = string.format("%d × %s", reagent.quantity, itemName(reagent.itemID))
                 if reagent.have > 0 then text = text .. string.format(L.CRAFT_HAVE, reagent.have) end
+                if reagent.bait then text = text .. " · " .. L.CRAFT_BAIT_REAGENT end
                 addLine(lines, text, addon.Theme.money(reagent.unit * reagent.quantity) .. " · " .. sourceLabel)
             end
         end

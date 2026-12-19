@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.54.0] - 2026-12-19
+
+Versión menor: avisos de mercado en «Fabricar».
+
+### Añadido
+- En «Fabricar», las recetas avisan si hay muchas unidades del producto a la venta (producto saturado), si los depósitos de volver a publicar se comerían la ganancia cuando no se vende a la primera y si algún reactivo tiene un anuncio suelto muy barato (anuncio cebo). Esos avisos también añaden « !» a la cifra en la lista, y el reactivo con anuncio cebo se marca en su sección.
+- El diagnóstico de «Fabricar» incluye si el producto está saturado, el depósito en riesgo y su importe, y si hay reactivo con anuncio cebo.
+
+### Cambiado
+- En el equipo, la valoración del producto suma las unidades de todas sus variantes a la venta para decidir si hay pocas unidades o está saturado.
+
 ## [0.53.0] - 2026-12-19
 
 Versión menor: «Fabricar» elige la venta, prepara varias fabricaciones y añade los reactivos a GP Compras.
