@@ -3,7 +3,7 @@ local _, addon = ...
 addon.SessionHUD = {}
 local HUD = addon.SessionHUD
 
-local WIDTH, HEIGHT, INTERVAL = 190, 64, 5
+local WIDTH, HEIGHT, INTERVAL = 150, 46, 5
 
 local function inCombat()
     return InCombatLockdown and InCombatLockdown()
@@ -24,10 +24,9 @@ local function enabled()
     return settings().hud ~= false
 end
 
-local function text(parent, size, color)
-    local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if label.SetFont then label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), size or 12, "") end
-    if label.SetTextColor then label:SetTextColor(unpack(color or { 0.92, 0.86, 0.72 })) end
+-- Fuentes de Blizzard tal cual: así el cuadro se lee como un tooltip del juego.
+local function text(parent, fontObject)
+    local label = parent:CreateFontString(nil, "OVERLAY", fontObject or "GameFontHighlight")
     if label.SetJustifyH then label:SetJustifyH("LEFT") end
     if label.SetWordWrap then label:SetWordWrap(false) end
     label:SetText("")
@@ -51,7 +50,11 @@ local function tooltip(frame)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(addon.L.HUD_COIN .. ": " .. addon.Theme.money(HUD.value and HUD.value.coin or 0), 1, 1, 1)
+    if HUD.value and (HUD.value.unpriced or 0) > 0 then
+        GameTooltip:AddLine(string.format(addon.L.HUD_UNPRICED, HUD.value.unpriced), 0.6, 0.6, 0.6)
+    end
     GameTooltip:AddLine(addon.L.HUD_NOTE, 0.78, 0.72, 0.55, true)
+    GameTooltip:AddLine(addon.L.HUD_HIDE_HINT, 0.5, 0.5, 0.5)
     GameTooltip:Show()
 end
 
@@ -87,32 +90,34 @@ local function build()
     frame:SetScript("OnEnter", function(self) tooltip(self) end)
     frame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
-    addon.Widgets.stylePanel(frame, { 0.08, 0.06, 0.04, 0.9 })
-    local goldLine = frame:CreateTexture(nil, "ARTWORK")
-    goldLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    goldLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    if goldLine.SetHeight then goldLine:SetHeight(2) end
-    goldLine:SetColorTexture(0.54, 0.42, 0.23, 1)
-    frame.topLine, frame.goldLine, frame.gold = goldLine, goldLine, goldLine
+    -- El mismo fondo y borde que los tooltips del juego.
+    if frame.SetBackdrop then
+        frame:SetBackdrop({
+            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true, tileSize = 16, edgeSize = 16,
+            insets = { left = 4, right = 4, top = 4, bottom = 4 },
+        })
+        if frame.SetBackdropColor then frame:SetBackdropColor(0.09, 0.09, 0.19, 0.85) end
+        if frame.SetBackdropBorderColor then frame:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
+    end
 
-    frame.rateText = text(frame, 15, { 1, 0.82, 0.2 })
-    frame.rateText:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -9)
-    if frame.rateText.SetWidth then frame.rateText:SetWidth(152) end
-    frame.totalText = text(frame, 11, { 0.92, 0.86, 0.72 })
-    frame.totalText:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -32)
-    if frame.totalText.SetWidth then frame.totalText:SetWidth(164) end
-    frame.noteText = text(frame, 10, { 0.55, 0.5, 0.42 })
-    frame.noteText:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -48)
-    if frame.noteText.SetWidth then frame.noteText:SetWidth(164) end
+    frame.rateText = text(frame, "GameFontNormalLarge")
+    frame.rateText:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -9)
+    if frame.rateText.SetWidth then frame.rateText:SetWidth(WIDTH - 20) end
+    frame.totalText = text(frame, "GameFontHighlightSmall")
+    frame.totalText:SetPoint("TOPLEFT", frame.rateText, "BOTTOMLEFT", 0, -4)
+    if frame.totalText.SetWidth then frame.totalText:SetWidth(WIDTH - 20) end
+    frame.noteText = text(frame, "GameFontDisableSmall")
+    frame.noteText:SetPoint("TOPLEFT", frame.totalText, "BOTTOMLEFT", 0, -2)
+    if frame.noteText.SetWidth then frame.noteText:SetWidth(WIDTH - 20) end
 
-    local close = addon.Widgets.frame("Button", nil, frame, "UIPanelCloseButton")
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-    close:SetScript("OnClick", function()
-        if inCombat() then return end
-        HUD:setEnabled(false)
+    -- Sin aspa: clic derecho lo oculta (vuelve con /gpilot hud o en Ajustes > Iconos).
+    frame:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" and not inCombat() then HUD:setEnabled(false) end
     end)
-    frame.closeButton = close
+    local subBar = _G.Uniframe and _G.Uniframe.SubBar
+    if subBar then subBar:Attach("goldpilot-hud", frame, { order = 10 }) end
     return frame
 end
 
@@ -164,13 +169,10 @@ function HUD:refresh()
         frame.totalText:SetText(string.format(addon.L.HUD_TOTAL, addon.Theme.money(value.total),
             math.floor(active / 60)))
     end
-    if value.unpriced > 0 then
-        frame.noteText:SetText(string.format(addon.L.HUD_UNPRICED, value.unpriced))
-        frame.noteText:Show()
-    else
-        frame.noteText:SetText("")
-        frame.noteText:Hide()
-    end
+    -- Los objetos sin precio solo se cuentan en el tooltip: el cuadro queda de dos líneas.
+    frame.noteText:SetText("")
+    frame.noteText:Hide()
+    frame:SetHeight(HEIGHT)
     frame:Show()
     self:schedule()
     return true
@@ -232,6 +234,12 @@ addon.Modules:register("session-hud", {
             HUD:refresh()
         end
         HUD:refresh()
+        local subBar = _G.Uniframe and _G.Uniframe.SubBar
+        if subBar then
+            subBar:DefineToggle("goldpilot-hud", "Oro por hora de la recolección (sale durante una sesión)",
+                function() return enabled() end,
+                function(value) HUD:setEnabled(value == true); return true end)
+        end
     end,
 })
 

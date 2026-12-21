@@ -201,6 +201,14 @@ end
 
 addon.Modules:register("tooltip", {
     onEnable = function()
+        -- Dentro de Uniframe se usa su repartidor común de tooltips: un solo gancho para todos.
+        local central = _G.Uniframe and _G.Uniframe.Tooltip
+        if type(central) == "table" and type(central.Register) == "function" then
+            central:Register("goldpilot:prices", { kind = "item", priority = 30, handler = function(tooltip, context)
+                Tooltip:add(tooltip, context and context.data)
+            end })
+            return
+        end
         if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data) Tooltip:add(tooltip, data) end)
         elseif GameTooltip and GameTooltip.HookScript then

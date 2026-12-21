@@ -628,7 +628,7 @@ local function addAuctionHooks(auction)
     end)
     if type(AuctionHouseFavoriteContextMenu) == "function" then
         hooksecurefunc("AuctionHouseFavoriteContextMenu", function(_, itemKey)
-            if IsShiftKeyDown() and type(itemKey) == "table" and tonumber(itemKey.itemID) then
+            if IsAltKeyDown() and type(itemKey) == "table" and tonumber(itemKey.itemID) then
                 ShoppingUI:open(itemKey.itemID)
             end
         end)
@@ -655,13 +655,14 @@ function ShoppingUI:attach()
 end
 
 -- ---------------------------------------------------------------------------
--- Mayús+clic derecho sobre un objeto: abre el diálogo para añadirlo a la lista
+-- Alt+clic derecho sobre un objeto: abre el diálogo para añadirlo a la lista. No es Mayús
+-- (comprar varias en el vendedor, separar montones) ni Ctrl (lista negra, UI/Blacklist.lua).
 -- ---------------------------------------------------------------------------
 
 local function onModifiedItemClick(link)
     pcall(function()
         if type(link) ~= "string" then return end
-        if type(IsShiftKeyDown) ~= "function" or not IsShiftKeyDown() then return end
+        if type(IsAltKeyDown) ~= "function" or not IsAltKeyDown() then return end
         if type(GetMouseButtonClicked) ~= "function" or GetMouseButtonClicked() ~= "RightButton" then return end
         local itemID = tonumber(string.match(link, "item:(%d+)"))
         if itemID then ShoppingUI:open(itemID) end

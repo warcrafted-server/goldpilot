@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.59.0] - 2026-12-22
+
+Versión menor: cambia el atajo para añadir a la lista de la compra y el aspecto del cuadro de oro por hora (traído de Uniframe).
+
+### Cambiado
+- Lista de la compra: se añade con Alt+clic derecho sobre un objeto, en vez de Mayús+clic derecho. Mayús es del juego (comprar varias en el vendedor, separar montones) y Ctrl es de la lista negra.
+- Cuadro de oro por hora de la recolección: aspecto de los tooltips del juego (fondo azul oscuro, borde gris, letra de Blizzard), 150×46 y sin botón X; el clic derecho lo oculta (vuelve con `/gpilot hud`). Los objetos sin precio solo se cuentan en su tooltip.
+
+
 ## [0.58.1] - 2026-12-19
 
 Versión parche: diagnóstico de las monedas de las bolsas.

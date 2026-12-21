@@ -25,14 +25,15 @@ return {
         assert(addon.SessionHUD:refresh())
         local frame = addon.SessionHUD.frame
         assert(frame and not frame.hidden)
-        assert(frame.width == 190 and frame.height == 64)
+        assert(frame.width == 150 and frame.height == 46)
         assert(frame.x == 0 and frame.y == -220)
         local total = 100000 + 2 * 950
         assert(frame.rateText.value == string.format(addon.L.HUD_RATE,
             addon.Theme.money(addon.Sessions.rate(total, 1800))))
         assert(frame.totalText.value == string.format(addon.L.HUD_TOTAL, addon.Theme.money(total), 30))
-        assert(frame.noteText.value == string.format(addon.L.HUD_UNPRICED, 1))
-        assert(frame.closeButton and frame.scripts.OnEnter and frame.scripts.OnLeave)
+        -- «Sin precio» ya no ocupa una línea del cuadro: va en el tooltip. Sin botón X: clic derecho oculta.
+        assert(frame.noteText.hidden)
+        assert(frame.scripts.OnEnter and frame.scripts.OnLeave and frame.scripts.OnMouseUp)
         local lines, original = {}, GameTooltip
         GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
             AddLine = function(_, value) lines[#lines + 1] = value end }
@@ -41,6 +42,7 @@ return {
         assert(text:find(addon.L.HUD_TITLE, 1, true))
         assert(text:find("Hierba ×2", 1, true) and text:find("×1", 1, true) == nil)
         assert(text:find(addon.L.HUD_COIN, 1, true) and text:find(addon.L.HUD_NOTE, 1, true))
+        assert(text:find(string.format(addon.L.HUD_UNPRICED, 1), 1, true))
         GameTooltip = original
         assert(GoldPilotDB.settings.hud == nil)
         assert(addon.SessionHUD:setEnabled(false) == false)

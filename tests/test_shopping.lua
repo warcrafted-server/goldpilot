@@ -165,7 +165,7 @@ return {
 
     ["pestaña GP Compras: en combate no abre el diálogo y lo abre al salir"] = function(addon, mock)
         setup(addon, mock)
-        IsShiftKeyDown = function() return true end
+        IsAltKeyDown = function() return true end
         mock.combat = true
         local before = #mock.output
         HandleModifiedItemClick("|cffffffff|Hitem:2592::::|h[Lana]|h|r")
