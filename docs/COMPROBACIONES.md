@@ -189,7 +189,7 @@ Con el paquete publicable (`python tools/empaquetar.py`, descomprimir `dist/Gold
 - [ ] Compra de equipo: compra el anuncio más barato, Mayús compra una sola unidad y, si el servidor lo registra como puja, lo avisa.
 - [ ] Un objeto que aún no se ha vendido al mercader sale marcado «sin probar» y la compra respeta el tope de la página Subasta.
 - [ ] Al intentar vender al mercader algo que no compra, sale el aviso de la lista negra y el objeto deja de salir como ganga.
-- [ ] GP Compras: añadir con Mayús+clic derecho y con «+ Lista», editar máximo y cantidad, y comprar desde la lista.
+- [ ] GP Compras: añadir con Alt+clic derecho y con «+ Lista», editar máximo y cantidad, y comprar desde la lista.
 - [ ] GP Ganancias y la página Ganancias de `/gpilot`: cambian de período (hoy, semana, mes, 7 y 30 días) y agrupan por semanas y meses.
 - [ ] Mis subastas comprueba en vivo el precio actual, también por variante de equipo, y avisa al momento si te han rebajado.
 - [ ] El tooltip muestra precio de vendedor, precio de subasta con su antigüedad y el detalle con Mayús.

@@ -165,7 +165,7 @@ Puntuación: `beneficio esperado × confianza × liquidez × peso del perfil`, c
 
 `UI/Sniper.lua` muestra la pestaña GoldPilot: gangas bajo el precio de vendedor, compra a un clic con seguro de precio (cancela si el servidor pide más, espera la confirmación tardía hasta 60 s y usa `PlaceBid` para equipo) y aviso de las gangas nuevas. `UI/Alert.lua` lleva ese aviso y `UI/ScanBar.lua`, el progreso del escaneo y el próximo disponible.
 
-`UI/Shopping.lua` muestra la pestaña GP Compras con el máximo y la cantidad de cada objeto; se añade con Mayús+clic derecho o «+ Lista» y la compra la hace el mismo botón de Sniper.
+`UI/Shopping.lua` muestra la pestaña GP Compras con el máximo y la cantidad de cada objeto; se añade con Alt+clic derecho o «+ Lista» y la compra la hace el mismo botón de Sniper.
 
 `UI/ProfitUI.lua` muestra la pestaña GP Ganancias en la subasta y la página Ganancias de `/gpilot`: hoy, semana, mes, 7 y 30 días, por objetos, semanas y meses, con rendimiento y pérdidas.
 

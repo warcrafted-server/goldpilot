@@ -48,7 +48,7 @@ La pestaña **GoldPilot** de la subasta lista las gangas por beneficio: objetos 
 
 ### Lista de la compra: pestaña GP Compras
 
-Cada objeto de la lista guarda un precio máximo por unidad y las unidades que quieres. Se añade con **Mayús+clic derecho** sobre un objeto (bolsas o resultados de la pestaña Comprar), con el botón **+ Lista** de la ficha de un objeto en Comprar, o arrastrándolo al botón Añadir. Clic derecho en una fila para editar el máximo y la cantidad.
+Cada objeto de la lista guarda un precio máximo por unidad y las unidades que quieres. Se añade con **Alt+clic derecho** sobre un objeto (bolsas o resultados de la pestaña Comprar), con el botón **+ Lista** de la ficha de un objeto en Comprar, o arrastrándolo al botón Añadir. Clic derecho en una fila para editar el máximo y la cantidad.
 
 La columna «Faltan» descuenta lo comprado y el botón de compra usa el mismo seguro de precio que las gangas. La vigilancia avisa cuando algo baja de tu máximo. Las compras de la lista no cuentan como negocio en Ganancias.
 
