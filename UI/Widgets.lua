@@ -177,7 +177,25 @@ end
 
 -- Pestañas laterales, en columna a la derecha de la ventana, con las mismas piezas que las de la ficha del
 -- personaje (55x60 y los atlas common-sidetab), como las de AllRounder y AllLearn. El nombre va en su tooltip.
-local TAB_WIDTH, TAB_HEIGHT, TAB_STEP, TAB_ICON = 55, 60, 57, 44
+local TAB_WIDTH, TAB_HEIGHT = 55, 60
+do
+    -- Medidas propias del atlas: estirarlo emborrona el filete del borde.
+    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-sidetab")
+    if info and (info.width or 0) > 0 and (info.height or 0) > 0 then TAB_WIDTH, TAB_HEIGHT = info.width, info.height end
+end
+local TAB_STEP = TAB_HEIGHT - 3
+-- Icono dentro del filete, como en las pestañas del juego.
+local TAB_ICON = math.floor(TAB_WIDTH * 0.66 + 0.5)
+
+-- La máscara del juego recorta el icono con el bisel de la pestaña.
+local function sideTabMask(tab, icon)
+    if not (tab.CreateMaskTexture and icon.AddMaskTexture and C_Texture and C_Texture.GetAtlasInfo
+        and C_Texture.GetAtlasInfo("common-sidetab-mask")) then return end
+    local mask = tab:CreateMaskTexture()
+    mask:SetAllPoints(tab)
+    mask:SetAtlas("common-sidetab-mask")
+    icon:AddMaskTexture(mask)
+end
 local TAB_ICONS = {
     now = "Interface\\Icons\\INV_Misc_PocketWatch_01", inventory = "Interface\\Icons\\INV_Misc_Bag_08",
     trading = "Interface\\Icons\\INV_Misc_Coin_01", zones = "Interface\\Icons\\INV_Misc_Map_01",
@@ -206,6 +224,7 @@ function Widgets.tabButton(bar, name, label)
     button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
     button.icon:SetTexture(TAB_ICONS[name] or TAB_FALLBACK)
     if button.icon.SetTexCoord then button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+    sideTabMask(button, button.icon)
     button.selectedTexture = atlasTexture(button, "OVERLAY", "common-sidetab-selected")
     button.selectedTexture:Hide()
     local highlight = atlasTexture(button, "HIGHLIGHT", "common-sidetab-hover")

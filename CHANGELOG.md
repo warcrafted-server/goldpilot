@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.61.1] - 2026-12-22
+
+Versión de parche: solo corrige el dibujo de las pestañas.
+
+### Corregido
+- Pestañas laterales con el filete del borde bien marcado: el icono va dentro del marco y la máscara del juego lo recorta con el bisel, en lugar de taparlo y salirse por las esquinas.
+
 ## [0.61.0] - 2026-12-22
 
 Versión menor: cambia los colores de la ventana, sin tocar datos ni ajustes.
