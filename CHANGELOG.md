@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.62.2] - 2026-12-22
+
+Versión de parche: recorta y ordena el tooltip de 0.62.0 y 0.62.1.
+
+### Cambiado
+- Tooltip más corto: «Tienes», «Cuenta», «Vendedor» y «Subasta» en filas contiguas para comparar los dos precios, con la mejor opción en color (verde la subasta, ámbar el vendedor) en lugar de una fila de consejo.
+- Con Mayús solo se añaden el desglose por personaje y el último precio visto. Se quitan del tooltip la cabecera «GoldPilot», «En venta», la tendencia y la comisión.
+- Un objeto ligado solo muestra las cantidades.
+
 ## [0.62.1] - 2026-12-22
 
 Versión de parche: reordena lo que 0.62.0 añadió al tooltip.

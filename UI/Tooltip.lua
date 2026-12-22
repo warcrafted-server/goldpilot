@@ -139,10 +139,11 @@ function Tooltip:add(tooltip, data)
     -- Cada dato en su fila: etiqueta a la izquierda y valor a la derecha.
     local function emitRows(rows)
         for _, entry in ipairs(rows) do
+            local c = entry[3] or { 1, 1, 1 }
             if tooltip.AddDoubleLine then
-                tooltip:AddDoubleLine(entry[1], entry[2], 0.78, 0.72, 0.55, 1, 1, 1)
+                tooltip:AddDoubleLine(entry[1], entry[2], 0.78, 0.72, 0.55, c[1], c[2], c[3])
             else
-                tooltip:AddLine(entry[1] .. ": " .. entry[2], 1, 1, 1)
+                tooltip:AddLine(entry[1] .. ": " .. entry[2], c[1], c[2], c[3])
             end
         end
     end
@@ -163,23 +164,10 @@ function Tooltip:add(tooltip, data)
     end
 
     if bound then
+        -- Ligado: solo se puede vender al vendedor, y el juego ya pone su precio.
         if not vendor then return end
-        local lines = {}
-        if fields.vendor then lines[#lines + 1] = { L.TOOLTIP_ROW_VENDOR, addon.Theme.money(vendor) } end
-        if fields.advice then lines[#lines + 1] = { L.TOOLTIP_ROW_ADVICE, "|cffffcc40" .. L.TOOLTIP_SELLER .. "|r" } end
-        if #lines == 0 then return end
         emitRows(compactQuantityRows())
-        if expanded then
-            tooltip:AddLine(" ")
-            if tooltip.AddDoubleLine then
-                tooltip:AddDoubleLine(L.TOOLTIP_HEADER, "", 1, 0.82, 0.2, 1, 1, 1)
-                for _, entry in ipairs(lines) do tooltip:AddDoubleLine(entry[1], entry[2], 0.78, 0.72, 0.55, 1, 1, 1) end
-            else
-                tooltip:AddLine(L.TOOLTIP_HEADER)
-                for _, entry in ipairs(lines) do tooltip:AddLine(entry[1] .. ": " .. entry[2]) end
-            end
-            if badges then tooltip:AddLine(badges, 1, 1, 1) end
-        end
+        if badges then tooltip:AddLine(badges, 1, 1, 1) end
         return
     end
 
@@ -191,96 +179,34 @@ function Tooltip:add(tooltip, data)
     local cut = db.houses and db.houses[houseKey] and db.houses[houseKey].cut
     local recommendation = addon.Advisor.recommend(vendor, ref and ref.price, cut)
 
-    local rows = {}
-    local function row(label, text) rows[#rows + 1] = { label, text } end
     local function dimmed(text) return dim .. text .. "|r" end
     local function money(copper, isStale) return isStale and dimmed(addon.Theme.money(copper)) or addon.Theme.money(copper) end
-    local function adviceRow()
-        if not (fields.advice and ref and recommendation.action) then return end
-        local action = recommendation.action == "auction" and L.TOOLTIP_AUCTION or L.TOOLTIP_SELLER
-        local color = recommendation.action == "auction" and "|cff59e666" or "|cffffcc40"
-        if recommendation.action == "auction" and recommendation.vendor
-            and recommendation.net and recommendation.net > recommendation.vendor then
-            action = action .. " (+" .. addon.Theme.money(recommendation.net - recommendation.vendor) .. ")"
-        end
-        row(L.TOOLTIP_ROW_ADVICE, color .. action .. "|r")
-    end
 
-    if fields.vendor then
-        row(L.TOOLTIP_ROW_VENDOR, vendor and addon.Theme.money(vendor) or dimmed(L.TOOLTIP_NO_VENDOR))
-    end
-    if observation then
-        local isStale = not ref or valueKey ~= key
-        if fields.last then row(L.TOOLTIP_ROW_LAST, money(observation.min, isStale or appPrice ~= nil)) end
-        if fields.median then row(L.TOOLTIP_ROW_MEDIAN, money(shown and shown.price or observation.p50, isStale)) end
-        adviceRow()
-    elseif appPrice then
-        if fields.median then row(L.TOOLTIP_ROW_MEDIAN, money(appPrice.price, not ref)) end
-        adviceRow()
-    elseif fields.last or fields.median then
-        row(L.TOOLTIP_ROW_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION))
-    end
-
-    if expanded and observation then
-        local saleText = string.format(L.TOOLTIP_UNITS, observation.qty)
-        local appPrices = not addon.Settings or type(addon.Settings.get) ~= "function"
-            or addon.Settings.get("appPrices") ~= false
-        local market = appPrices and addon.Market and type(addon.Market.get) == "function"
-            and addon.Market.get(houseKey, key) or nil
-        if market and tonumber(market.rate) and tonumber(market.rate) > 0 then
-            saleText = saleText .. " ~" .. math.floor(tonumber(market.rate) + 0.5) .. "/d"
-        end
-        row(L.TOOLTIP_ROW_FORSALE, saleText)
-        local trend = addon.Prices.trend(db, houseKey, key, tonumber(now))
-        if trend then
-            local text
-            if trend.percent > 2 then text = string.format(L.TOOLTIP_TREND_UP, trend.percent, trend.days)
-            elseif trend.percent < -2 then text = string.format(L.TOOLTIP_TREND_DOWN, -trend.percent, trend.days)
-            else text = string.format(L.TOOLTIP_TREND_FLAT, trend.days) end
-            row(L.TOOLTIP_ROW_TREND, text)
-        end
-        if recommendation.cutAssumed then row(L.TOOLTIP_ROW_CUT, dimmed(L.TOOLTIP_CUT_ASSUMED)) end
-    elseif expanded and not observation and not appPrice then
-        row(L.TOOLTIP_ROW_FORSALE, dimmed(L.TOOLTIP_DETAILS_NONE))
-    end
-
-    -- El precio de vendedor ya lo pone el juego («Precio de venta»): aquí solo subasta y consejo.
-    local mainText
+    -- Vendedor y subasta en filas contiguas para compararlos; la mejor opción va en color.
+    local stale = not ref or valueKey ~= key
+    local mainText, lastText
     if fields.median then
         local price = shown and shown.price or (observation and observation.p50)
-        if price then mainText = money(price, not ref or valueKey ~= key) end
-    elseif fields.last and observation then
-        mainText = money(observation.min, not ref or valueKey ~= key or appPrice ~= nil)
+        if price then mainText = money(price, stale) end
     end
+    if observation and fields.last then lastText = money(observation.min, stale or appPrice ~= nil) end
+    if not mainText and lastText then mainText = lastText end
+    local best = fields.advice and ref and recommendation.action or nil
+    local green, amber = { 0.35, 0.9, 0.4 }, { 1, 0.8, 0.25 }
     local compact = compactQuantityRows()
-    if mainText then compact[#compact + 1] = { L.TOOLTIP_AUCTION, mainText } end
-    if fields.advice and ref and recommendation.action then
-        local action = recommendation.action == "auction" and L.TOOLTIP_AUCTION or L.TOOLTIP_SELLER
-        local color = recommendation.action == "auction" and "|cff59e666" or "|cffffcc40"
-        compact[#compact + 1] = { L.TOOLTIP_ROW_ADVICE, color .. action .. "|r" }
+    if fields.vendor and vendor then
+        compact[#compact + 1] = { L.TOOLTIP_ROW_VENDOR, addon.Theme.money(vendor), best == "vendor" and amber or nil }
     end
-    if #compact == 0 and not (expanded and #rows > 0) then return end
+    if mainText then
+        compact[#compact + 1] = { L.TOOLTIP_AUCTION, mainText, best == "auction" and green or nil }
+    elseif fields.last or fields.median then
+        compact[#compact + 1] = { L.TOOLTIP_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION) }
+    end
+    -- Con Mayús solo se añade el último precio visto, además de la mediana ya mostrada.
+    if expanded and lastText and fields.median then
+        compact[#compact + 1] = { L.TOOLTIP_ROW_LAST, lastText }
+    end
     emitRows(compact)
-    if not expanded or #rows == 0 then return end
-
-    local info = ""
-    local dated = appPrice or observation
-    if dated then
-        local age = addon.Theme.age(math.max(0, tonumber(now) - dated.t))
-        local source = appPrice and (addon.Theme.colors.EXT .. L.SELL_CONF_EXT .. "|r")
-            or addon.Theme.badge(observation.src or "OBS")
-        info = dimmed(age .. (stale and (" - " .. L.TOOLTIP_STALE) or "")) .. " " .. source
-    end
-    if tooltip.AddDoubleLine then
-        tooltip:AddLine(" ")
-        tooltip:AddDoubleLine(L.TOOLTIP_HEADER, info, 1, 0.82, 0.2, 1, 1, 1)
-        for _, entry in ipairs(rows) do
-            tooltip:AddDoubleLine(entry[1], entry[2], 0.78, 0.72, 0.55, 1, 1, 1)
-        end
-    else
-        tooltip:AddLine(L.TOOLTIP_HEADER .. (info ~= "" and (" " .. info) or ""))
-        for _, entry in ipairs(rows) do tooltip:AddLine(entry[1] .. ": " .. entry[2]) end
-    end
     if badges then tooltip:AddLine(badges, 1, 1, 1) end
 end
 

@@ -45,22 +45,18 @@ return {
         addon.Tooltip:add(frame, { id = 25 })
         assert(#frame.lines == 3)
         assert(frame.lines[1] == "You have: 5 (bank 2)")
-        assert(string.find(frame.lines[2], "Auction: 0g 1s 0c", 1, true))
-        assert(string.find(frame.lines[3], "Best option: ", 1, true))
-        assert(not find(frame.lines, "Vendor"), "el precio de vendedor ya lo pone el juego")
+        assert(string.find(frame.lines[2], "Vendor: 0g 0s 7c", 1, true), "vendedor y subasta juntos")
+        assert(string.find(frame.lines[3], "Auction: 0g 1s 0c", 1, true))
+        assert(not find(frame.lines, "Best option") and not find(frame.lines, "GoldPilot"))
         assert(not find(frame.lines, "GoldPilot") and not find(frame.lines, "Last seen"))
         local expanded = tooltip()
         IsShiftKeyDown = function() return true end
         addon.Tooltip:add(expanded, { id = 25 })
         assert(expanded.lines[1] == "You have: 5 (bank 2)")
         assert(expanded.lines[2] == "Player: Bags 3 · Bank 2")
-        assert(string.find(expanded.lines[3], "Auction: 0g 1s 0c", 1, true))
-        assert(string.find(expanded.lines[4], "Best option: ", 1, true) and find(expanded.lines, "GoldPilot"))
-        assert(find(expanded.lines, "Vendor: 0g 0s 7c"))
+        assert(find(expanded.lines, "Vendor: 0g 0s 7c") and find(expanded.lines, "Auction: 0g 1s 0c"))
         assert(find(expanded.lines, "Last seen: 0g 0s 80c"))
-        assert(find(expanded.lines, "Median: 0g 1s 0c"))
-        assert(find(expanded.lines, "Best option") and find(expanded.lines, "Auction"))
-        assert(find(expanded.lines, "For sale: 12 units"))
+        assert(not find(expanded.lines, "GoldPilot") and not find(expanded.lines, "For sale"))
     end,
     ["tooltip compacto solo personaje actual sin banco ni cuenta"] = function(addon, mock)
         setup()
@@ -102,8 +98,8 @@ return {
         assert(expanded.lines[1] == "You have: 2 (bank 1)" and expanded.lines[2] == "Account: 7")
         assert(expanded.lines[3] == "Alt: Bags 2 · Bank 3")
         assert(expanded.lines[4] == "Player: Bags 1 · Bank 1")
-        assert(string.find(expanded.lines[5], "Auction: 0g 1s 0c", 1, true))
-        assert(find(expanded.lines, "GoldPilot"))
+        assert(find(expanded.lines, "Vendor: 0g 0s 7c") and find(expanded.lines, "Auction: 0g 1s 0c"))
+        assert(not find(expanded.lines, "GoldPilot"), "sin cabecera")
     end,
     ["tooltip compacto sin ejemplares no muestra linea de cantidades"] = function(addon, mock)
         setup()
@@ -180,10 +176,8 @@ return {
         frame.doubles = {}
         function frame:AddDoubleLine(left, right) self.doubles[#self.doubles + 1] = { left, right } end
         addon.Tooltip:add(frame, { id = 25 })
-        assert(frame.doubles[1][1] == "Auction" and frame.doubles[2][1] == "Best option")
-        assert(frame.doubles[3][1] == "GoldPilot" and string.find(frame.doubles[3][2], "ago", 1, true))
-        assert(frame.doubles[4][1] == "Vendor" and frame.doubles[5][1] == "Last seen")
-        assert(#frame.lines == 1 and frame.lines[1] == " ", "solo la línea en blanco que separa el detalle")
+        assert(frame.doubles[1][1] == "Vendor" and frame.doubles[2][1] == "Auction")
+        assert(frame.doubles[3][1] == "Last seen" and #frame.lines == 0)
     end,
     ["tooltip muestra antiguedad en gris y ausencia de observacion"] = function(addon, mock)
         setup()
@@ -192,11 +186,6 @@ return {
         local old = tooltip()
         addon.Tooltip:add(old, { id = 25 })
         assert(find(old.lines, "|cff8a8a8a0g 0s 6c|r"))
-        IsShiftKeyDown = function() return true end
-        local expanded = tooltip()
-        addon.Tooltip:add(expanded, { id = 25 })
-        assert(find(expanded.lines, "old data"))
-        IsShiftKeyDown = function() return false end
         GoldPilotDB = nil
         local none = tooltip()
         addon.Tooltip:add(none, { id = 25 })
@@ -255,7 +244,7 @@ return {
         addon.Tooltip:add(expanded, { id = 25, hyperlink = "item:25::::::::::::1:111" })
         assert(find(expanded.lines, "Last seen: 0g 0s 80c"))
     end,
-    ["tooltip ligado muestra vendedor y consejo en una linea compacta y detalle con Mayus"] = function(addon, mock)
+    ["tooltip ligado no muestra precios de subasta"] = function(addon, mock)
         setup()
         ITEM_SOULBOUND = "Soulbound"
         mock.items[25] = { sell = 7, stack = 1, class = 0, bind = 0 }
@@ -267,12 +256,6 @@ return {
         addon.Tooltip:add(frame, { id = 25, lines = { { leftText = "Soulbound" } } })
         assert(#frame.lines == 0, "ligado y sin ejemplares: el juego ya pone el precio de vendedor")
         assert(addon.AuctionHouse:status().pending == 0)
-        IsShiftKeyDown = function() return true end
-        local expanded = tooltip()
-        addon.Tooltip:add(expanded, { id = 25, lines = { { leftText = "Soulbound" } } })
-        assert(find(expanded.lines, "GoldPilot") and find(expanded.lines, "Vendor: 0g 0s 7c")
-            and find(expanded.lines, "Best option") and not find(expanded.lines, "Last seen"))
-        IsShiftKeyDown = function() return false end
         mock.items[25] = { class = 0, bind = 0 }
         mock.fire("GET_ITEM_INFO_RECEIVED", 25, true)
         local noVendor = tooltip()
@@ -310,16 +293,6 @@ return {
         assert(#mock.output == 1 and string.find(mock.output[1], "Bags:", 1, true))
         assert(string.find(mock.output[1], "3s 80c", 1, true))
     end,
-    ["tooltip con Mayus añade la tendencia diaria"] = function(addon, mock)
-        setup()
-        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = {
-            last = { t = 99900, min = 80, p50 = 112, qty = 12, src = "OBS" }, d = "0:70:100:10" } } } }
-        addon.Modules:enableAll()
-        IsShiftKeyDown = function() return true end
-        local frame = tooltip()
-        addon.Tooltip:add(frame, { id = 25 })
-        assert(find(frame.lines, "For sale: 12 units") and find(frame.lines, "+12%"))
-    end,
     ["tooltip muestra precio de la aplicación sin observación"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }
@@ -334,8 +307,7 @@ return {
                 IsShiftKeyDown = function() return true end
                 local expanded = tooltip()
                 addon.Tooltip:add(expanded, { id = 25 })
-                assert(find(expanded.lines, "Median: 0g 1s 20c") and find(expanded.lines, addon.L.SELL_CONF_EXT))
-                assert(not find(expanded.lines, "For sale: no data"))
+                assert(find(expanded.lines, "Auction: 0g 1s 20c"))
                 IsShiftKeyDown = function() return false end
             end
         end)
@@ -350,11 +322,11 @@ return {
             GoldPilotDB = { prices = { Horde = { [25] = { last = { t = 1, min = 80, p50 = 100, qty = 1 } } } } }
             local old = tooltip()
             addon.Tooltip:add(old, { id = 25 })
-            assert(find(old.lines, "Median: 0g 1s 20c") and find(old.lines, addon.L.SELL_CONF_EXT) and find(old.lines, "Last seen"))
+            assert(find(old.lines, "Auction: 0g 1s 20c") and find(old.lines, "Last seen"))
             GoldPilotDB.prices.Horde[25].last = { t = 299990, min = 80, p50 = 200, qty = 1 }
             local recent = tooltip()
             addon.Tooltip:add(recent, { id = 25 })
-            assert(find(recent.lines, "Median: 0g 2s 0c") and not find(recent.lines, addon.L.SELL_CONF_EXT))
+            assert(find(recent.lines, "Auction: 0g 2s 0c"))
         end)
     end,
     ["tooltip atenúa precio antiguo de la aplicación y appPrices false conserva ausencia de datos"] = function(addon, mock)
@@ -368,7 +340,6 @@ return {
             local old = tooltip()
             addon.Tooltip:add(old, { id = 25 })
             assert(find(old.lines, "|cff8a8a8a0g 1s 20c|r"))
-            assert(find(old.lines, "old data") and find(old.lines, addon.L.SELL_CONF_EXT))
             GoldPilotDB = { settings = { appPrices = false } }
             local disabled = tooltip()
             addon.Tooltip:add(disabled, { id = 25 })
@@ -386,7 +357,5 @@ return {
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25, hyperlink = "item:25::::::::::::1:9999" })
         assert(find(frame.lines, "0g 17s 0c"), "la linea compacta usa la variante encontrada")
-        assert(find(frame.lines, "Best option"), "muestra recomendación con la variante encontrada")
-        assert(find(frame.lines, "0g 15s 80c"))
     end,
 }
