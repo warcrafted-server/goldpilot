@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.59.1] - 2026-12-22
+
+Versión de parche: corrige un problema de rendimiento sin cambiar el comportamiento.
+
+### Corregido
+- Tirones al pasar el ratón por equipo sin precio de su variante exacta (por ejemplo, el Colgante de Myzrael): el tooltip recorría la tabla de precios entera del reino varias veces por segundo para buscar la variante más barata. Ahora usa un índice de variantes por objeto que se crea una vez y se amplía al grabar precios.
+
 ## [0.59.0] - 2026-12-22
 
 Versión menor: cambia el atajo para añadir a la lista de la compra y el aspecto del cuadro de oro por hora (traído de Uniframe).

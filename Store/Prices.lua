@@ -138,6 +138,36 @@ function Prices.depth(itemKey, set, dailyDays)
     return 2
 end
 
+-- Variantes de equipo ("id:...") por id de cada casa. Sin índice, el tooltip de un equipo sin precio
+-- de su variante recorría la tabla entera de la casa en cada repintado (varias veces por segundo).
+-- Se crea en la primera consulta, `record` lo amplía y las claves que se podan solo sobran: get da nil.
+local variants = setmetatable({}, { __mode = "k" })
+
+local function variantID(key)
+    return type(key) == "string" and tonumber(string.match(key, "^(%d+):")) or nil
+end
+
+local function addVariant(index, key)
+    local id = variantID(key)
+    if not id then return end
+    local keys = index[id]
+    if not keys then
+        keys = {}
+        index[id] = keys
+    end
+    keys[key] = true
+end
+
+local function variantIndex(house)
+    local index = variants[house]
+    if not index then
+        index = {}
+        for key in pairs(house) do addVariant(index, key) end
+        variants[house] = index
+    end
+    return index
+end
+
 function Prices.record(db, houseKey, itemKey, summary, now)
     Prices.version = (Prices.version or 0) + 1 -- quien guarda copias derivadas (Crafting) sabe cuándo rehacerlas
     if not summary then return end
@@ -158,6 +188,7 @@ function Prices.record(db, houseKey, itemKey, summary, now)
         observation = { t = now, min = min, p50 = p50, qty = qty }
     end
     house[itemKey] = encoded(observation, Prices.pack(sortedEntries(daily)), weeklyText)
+    if variants[house] then addVariant(variants[house], itemKey) end
 end
 
 function Prices.get(db, houseKey, itemKey)
@@ -182,12 +213,10 @@ function Prices.cheapestVariant(db, houseKey, itemID)
     local best = Prices.get(db, houseKey, itemID)
     if best and not (best.min and best.min > 0) then best = nil end
     local bestKey = best and itemID or nil
-    for key in pairs(house) do
-        if type(key) == "string" and tonumber(string.match(key, "^(%d+):")) == itemID then
-            local observed = Prices.get(db, houseKey, key)
-            if observed and observed.min and observed.min > 0 and (not best or observed.min < best.min) then
-                best, bestKey = observed, key
-            end
+    for key in pairs(variantIndex(house)[itemID] or {}) do
+        local observed = Prices.get(db, houseKey, key)
+        if observed and observed.min and observed.min > 0 and (not best or observed.min < best.min) then
+            best, bestKey = observed, key
         end
     end
     return best, bestKey

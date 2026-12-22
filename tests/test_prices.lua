@@ -169,5 +169,14 @@ return {
         local missing, missingKey = addon.Prices.cheapestVariant({ prices = { h = {} } }, "h", 25)
         assert(missing == nil and missingKey == nil)
     end,
+    ["la variante más barata ve las variantes grabadas después de la primera consulta"] = function(addon)
+        local db = { prices = { h = { ["25:1"] = { last = { t = 1, min = 50, p50 = 50, qty = 1 } }, [26] = { last = { t = 1, min = 5, p50 = 5, qty = 1 } } } } }
+        local best, key = addon.Prices.cheapestVariant(db, "h", 25)
+        assert(best.min == 50 and key == "25:1")
+        addon.Prices.record(db, "h", "25:2", { min = 10, p50 = 10, qty = 1 }, 86400)
+        best, key = addon.Prices.cheapestVariant(db, "h", 25)
+        assert(best.min == 10 and key == "25:2", "la variante nueva entra en el índice")
+        assert(addon.Prices.cheapestVariant(db, "h", 27) == nil, "sin variantes de otro id")
+    end,
 
 }
