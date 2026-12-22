@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.63.2] - 2026-12-22
+
+Versión de parche: precios por unidad y arreglo del solape en tooltips estrechos.
+
+### Cambiado
+- El tooltip enseña por unidad el «Precio de venta» (el juego suma toda la pila) y la subasta. Con Mayús y una pila, se añaden el total de la pila en venta y en subasta («Vendedor ×20», «Subasta ×20»).
+
+### Corregido
+- En tooltips estrechos (por ejemplo el de comparación de equipo) el precio de venta pisaba el texto «Precio de venta»: se vuelve a medir el cuadro tras recolocar el precio.
+
 ## [0.63.1] - 2026-12-22
 
 Versión de parche: los precios de subasta del tooltip van sobre la misma base que el precio de venta del juego.

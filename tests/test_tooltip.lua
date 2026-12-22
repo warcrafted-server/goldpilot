@@ -100,7 +100,7 @@ return {
         assert(find(expanded.lines, "Auction: 0g 1s 0c"))
         assert(not find(expanded.lines, "GoldPilot"), "sin cabecera")
     end,
-    ["tooltip multiplica la subasta por las unidades de la pila bajo el ratón"] = function(addon, mock)
+    ["tooltip enseña precios por unidad y con Mayus el total de la pila bajo el ratón"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }
         GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } } }
@@ -117,11 +117,40 @@ return {
         end
         local stack = withOwner(1, 3)
         addon.Tooltip:add(stack, { id = 25 })
-        assert(find(stack.lines, "Auction ×20: 0g 20s 0c"), "1s por unidad por 20 unidades")
+        assert(find(stack.lines, "Auction: 0g 1s 0c") and not find(stack.lines, "×"), "por unidad, sin total")
+        IsShiftKeyDown = function() return true end
+        local full = withOwner(1, 3)
+        addon.Tooltip:add(full, { id = 25 })
+        assert(find(full.lines, "Auction: 0g 1s 0c") and find(full.lines, "Auction ×20: 0g 20s 0c"))
+        assert(find(full.lines, "Vendor ×20: 0g 1s 40c"), "7 cobres por 20 unidades")
+        IsShiftKeyDown = function() return false end
         local single = withOwner(1, 4)
         addon.Tooltip:add(single, { id = 25 })
         assert(find(single.lines, "Auction: 0g 1s 0c") and not find(single.lines, "×"))
         C_Container = nil
+    end,
+    ["tooltip pasa el precio de venta del juego de la pila a precio por unidad"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } } }
+        addon.Modules:enableAll()
+        SELL_PRICE = "Sell Price"
+        C_Container = { GetContainerItemInfo = function() return { itemID = 25, stackCount = 20 } end }
+        local frame = tooltip()
+        local owner = { GetID = function() return 1 end, GetParent = function() return { GetID = function() return 0 end } end }
+        function frame:GetOwner() return owner end
+        function frame:GetName() return "StackTip" end
+        function frame:NumLines() return 1 end
+        local leftText = "Sell Price: 1g 40s 0c"
+        StackTipTextLeft1 = { GetText = function() return leftText end, SetText = function(_, text) leftText = text end }
+        local right = { SetText = function(self, text) self.text = text end, SetTextColor = function() end, Show = function() end }
+        StackTipTextRight1 = right
+        frame.shown = 0
+        function frame:Show() self.shown = self.shown + 1 end
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(leftText == "Sell Price:" and string.find(right.text, "0g 0s 7c", 1, true), "7 cobres por unidad, no el total de la pila")
+        assert(frame.shown >= 1, "se vuelve a medir el cuadro para que el precio no pise el texto")
+        StackTipTextLeft1, StackTipTextRight1, C_Container, SELL_PRICE = nil, nil, nil, nil
     end,
     ["tooltip colorea el nombre de cada personaje con el color de su clase"] = function(addon, mock)
         setup()

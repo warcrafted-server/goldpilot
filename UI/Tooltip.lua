@@ -116,7 +116,7 @@ end
 -- El «Precio de venta» del juego se pasa a la columna derecha de su misma línea, igual que los
 -- precios de GoldPilot, para que se lean alineados. Puede venir con un marco de dinero aparte o como
 -- texto con las monedas dentro; si no es ninguno de los dos no se toca nada.
-local function alignSellPrice(tooltip)
+local function alignSellPrice(tooltip, unitCopper)
     local label = _G.SELL_PRICE
     if type(label) ~= "string" or not tooltip.GetName or not tooltip.NumLines then return end
     local name = tooltip:GetName()
@@ -130,19 +130,22 @@ local function alignSellPrice(tooltip)
                 local money = _G[name .. "MoneyFrame" .. number]
                 local copper = money and money.IsShown and money:IsShown() and tonumber(money.staticMoney)
                 if copper then
-                    right:SetText(padRight(addon.Theme.money(copper)))
+                    right:SetText(padRight(addon.Theme.money(unitCopper or copper)))
                     right:SetTextColor(1, 1, 1)
                     right:Show()
                     money:Hide()
+                    if tooltip.Show then tooltip:Show() end
                     return
                 end
             end
             local head, tail = string.match(text, "^(.-:)%s*(.-)%s*$")
             if head and tail and string.find(tail, "%d") and left.SetText then
                 left:SetText(head)
-                right:SetText(padRight(tail))
+                right:SetText(padRight(unitCopper and addon.Theme.money(unitCopper) or tail))
                 right:SetTextColor(1, 1, 1)
                 right:Show()
+                -- Sin volver a medir, el cuadro se queda estrecho y el precio pisa el texto.
+                if tooltip.Show then tooltip:Show() end
             end
             return
         end
@@ -150,7 +153,7 @@ local function alignSellPrice(tooltip)
 end
 
 -- Unidades de la pila sobre la que está el ratón (bolsas): el «Precio de venta» del juego suma toda
--- la pila, así que los precios de subasta se muestran sobre la misma base. Sin pila, 1.
+-- la pila y aquí se enseña por unidad, con el total de la pila al mantener Mayús. Sin pila, 1.
 local function stackCount(tooltip, itemID)
     local owner = tooltip.GetOwner and tooltip:GetOwner()
     local container = rawget(_G, "C_Container")
@@ -173,7 +176,6 @@ function Tooltip:add(tooltip, data)
     if inCombat() then return end
     local settings = GoldPilotDB and GoldPilotDB.settings
     if settings and settings.tooltip == false then return end
-    pcall(alignSellPrice, tooltip)
     local link = linkFromTooltip(tooltip, data)
     local itemID = itemIDFromTooltip(tooltip, data)
     if not itemID and link then itemID = addon.ItemKey.itemID(addon.ItemKey.fromLink(link, false)) end
@@ -197,6 +199,9 @@ function Tooltip:add(tooltip, data)
     end
     local value = addon.Valuation.value(db, houseKey, valueKey, now)
     local vendor = value.vendor and value.vendor.price
+    local count = stackCount(tooltip, itemID)
+    -- El juego suma la pila; el precio de venta se enseña por unidad, como la subasta.
+    pcall(alignSellPrice, tooltip, count > 1 and tonumber(vendor) or nil)
     local ref = value.ref
     local stale = not ref and value.why and value.why.reason == "stale" and value.why.best or nil
     local shown = ref or stale
@@ -252,12 +257,9 @@ function Tooltip:add(tooltip, data)
     local recommendation = addon.Advisor.recommend(vendor, ref and ref.price, cut)
 
     local function dimmed(text) return dim .. text .. "|r" end
-    local count = stackCount(tooltip, itemID)
     local function money(copper, isStale)
-        copper = copper * count
         return isStale and dimmed(addon.Theme.money(copper)) or addon.Theme.money(copper)
     end
-    local auctionLabel = count > 1 and (L.TOOLTIP_AUCTION .. " ×" .. count) or L.TOOLTIP_AUCTION
 
     -- «Subasta» va justo debajo del «Precio de venta» del juego para compararlos; si la subasta es la
     -- mejor opción, en verde.
@@ -273,13 +275,24 @@ function Tooltip:add(tooltip, data)
     local green = { 0.35, 0.9, 0.4 }
     local compact = {}
     if mainText then
-        compact[#compact + 1] = { auctionLabel, mainText, best == "auction" and green or nil, right = true }
+        compact[#compact + 1] = { L.TOOLTIP_AUCTION, mainText, best == "auction" and green or nil, right = true }
     elseif fields.last or fields.median then
         compact[#compact + 1] = { L.TOOLTIP_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION), right = true }
     end
     -- Con Mayús solo se añade el último precio visto, además de la mediana ya mostrada.
     if expanded and lastText and fields.median then
         compact[#compact + 1] = { L.TOOLTIP_ROW_LAST, lastText, right = true }
+    end
+    -- Con Mayús y una pila, el total de la pila (venta y subasta) además del precio por unidad.
+    if expanded and count > 1 then
+        local mainPrice = (fields.median and (shown and shown.price or (observation and observation.p50)))
+            or (fields.last and observation and observation.min) or nil
+        if vendor then
+            compact[#compact + 1] = { L.TOOLTIP_ROW_VENDOR .. " ×" .. count, addon.Theme.money(vendor * count), right = true }
+        end
+        if mainPrice then
+            compact[#compact + 1] = { L.TOOLTIP_AUCTION .. " ×" .. count, money(mainPrice * count, stale), right = true }
+        end
     end
     for _, entry in ipairs(compactQuantityRows()) do compact[#compact + 1] = entry end
     emitRows(compact)
