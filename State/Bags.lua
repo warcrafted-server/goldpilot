@@ -74,6 +74,9 @@ local function save()
     local char = {}
     for field, value in pairs(previous) do char[field] = value end
     char.money = tonumber(money) or 0
+    -- Para colorear su nombre en los tooltips con el color de su clase.
+    local _, _, classToken = addon.Compat.call("UnitClass", "player")
+    if type(classToken) == "string" and classToken ~= "" then char.class = classToken end
     char.bags = bags
     char.bound = bound
     char.equipped = addon.Bags:scanEquipped()

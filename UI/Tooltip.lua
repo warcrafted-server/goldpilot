@@ -81,6 +81,15 @@ local function keyCounts(character, key)
     return bags, bank
 end
 
+-- Nombre con el color de su clase (el de las placas); sin clase conocida, tal cual.
+local function classColored(name, class)
+    local colors = rawget(_G, "RAID_CLASS_COLORS")
+    local color = type(class) == "string" and type(colors) == "table" and colors[class] or nil
+    if type(color) ~= "table" or type(color.r) ~= "number" then return name end
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(color.r * 255 + 0.5), math.floor(color.g * 255 + 0.5),
+        math.floor(color.b * 255 + 0.5), name)
+end
+
 local function inventoryInfo(db, key)
     local chars = type(db) == "table" and type(db.chars) == "table" and db.chars or {}
     local ownBags, ownBank = keyCounts(chars[characterKey()], key)
@@ -90,7 +99,7 @@ local function inventoryInfo(db, key)
         local bags, bank = keyCounts(character, key)
         if bags + bank > 0 then
             total = total + bags + bank
-            breakdown[#breakdown + 1] = { name = charName, bags = bags, bank = bank }
+            breakdown[#breakdown + 1] = { name = charName, bags = bags, bank = bank, class = type(character) == "table" and character.class or nil }
         end
     end
     if total <= 0 then return nil end
@@ -201,7 +210,7 @@ function Tooltip:add(tooltip, data)
         if inventory.total ~= inventory.own then rows[#rows + 1] = { L.TOOLTIP_ROW_ACCOUNT, tostring(inventory.total) } end
         if expanded then
             for _, entry in ipairs(inventory.breakdown) do
-                rows[#rows + 1] = { entry.name, L.INVENTORY_BAGS .. " " .. entry.bags .. " · " .. L.INVENTORY_BANK .. " " .. entry.bank }
+                rows[#rows + 1] = { classColored(entry.name, entry.class), L.INVENTORY_BAGS .. " " .. entry.bags .. " · " .. L.INVENTORY_BANK .. " " .. entry.bank }
             end
         end
         return rows

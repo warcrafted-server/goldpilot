@@ -100,6 +100,25 @@ return {
         assert(find(expanded.lines, "Auction: 0g 1s 0c"))
         assert(not find(expanded.lines, "GoldPilot"), "sin cabecera")
     end,
+    ["tooltip colorea el nombre de cada personaje con el color de su clase"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        RAID_CLASS_COLORS = { PALADIN = { r = 0.96, g = 0.55, b = 0.73 }, PRIEST = { r = 1, g = 1, b = 1 } }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } },
+            chars = {
+                Player = { class = "PALADIN", bags = { [25] = 1 } },
+                Alt = { class = "PRIEST", bags = { [25] = 2 } },
+                Nuevo = { bags = { [25] = 1 } },
+            } }
+        addon.Modules:enableAll()
+        IsShiftKeyDown = function() return true end
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(find(frame.lines, "|cfff58cbaPlayer|r: Bags 1"), "paladín rosa")
+        assert(find(frame.lines, "|cffffffffAlt|r: Bags 2"), "sacerdote blanco")
+        assert(find(frame.lines, "Nuevo: Bags 1") and not find(frame.lines, "|r: Bags 1 · Bank 0|cff"), "sin clase conocida, sin color")
+        RAID_CLASS_COLORS = nil
+    end,
     ["tooltip compacto sin ejemplares no muestra linea de cantidades"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }

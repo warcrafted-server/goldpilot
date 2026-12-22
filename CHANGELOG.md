@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.63.0] - 2026-12-22
+
+Versión menor: añade un dato guardado por personaje (compatible: los que no lo tienen salen sin color).
+
+### Añadido
+- Los nombres de personaje del desglose del tooltip (con Mayús) salen con el color de su clase, el de las placas. La clase se guarda al escanear las bolsas, así que cada personaje se colorea tras entrar con él una vez.
+
 ## [0.62.5] - 2026-12-22
 
 Versión de parche: corrige la alineación de 0.62.4 tras verla en el juego.
