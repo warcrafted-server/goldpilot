@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.62.5] - 2026-12-22
+
+Versión de parche: corrige la alineación de 0.62.4 tras verla en el juego.
+
+### Corregido
+- El icono de moneda de los precios ya no se sale del borde del cuadro del tooltip.
+- El «Precio de venta» del juego, que este cliente dibuja como texto con las monedas dentro, se parte en etiqueta y precio para ponerlo también en la columna derecha.
+
 ## [0.62.4] - 2026-12-22
 
 Versión de parche: alinea los precios del tooltip.

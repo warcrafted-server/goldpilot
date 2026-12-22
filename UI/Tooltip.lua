@@ -98,15 +98,21 @@ local function inventoryInfo(db, key)
     return { own = ownBags + ownBank, ownBank = ownBank, total = total, breakdown = breakdown }
 end
 
--- El «Precio de venta» del juego lleva su dinero en un marco pegado al texto. Se pasa a la columna
--- derecha de su misma línea, igual que los precios de GoldPilot, para que se lean alineados.
--- Si el cliente lo dibuja de otra manera no se toca nada.
+-- El icono de moneda del final de un texto no cuenta en su ancho y se sale del borde del cuadro:
+-- se deja sitio con unos espacios.
+local function padRight(text)
+    return text .. "   "
+end
+
+-- El «Precio de venta» del juego se pasa a la columna derecha de su misma línea, igual que los
+-- precios de GoldPilot, para que se lean alineados. Puede venir con un marco de dinero aparte o como
+-- texto con las monedas dentro; si no es ninguno de los dos no se toca nada.
 local function alignSellPrice(tooltip)
     local label = _G.SELL_PRICE
-    local frames = tonumber(tooltip.shownMoneyFrames)
-    if type(label) ~= "string" or not frames or frames <= 0 or not tooltip.GetName or not tooltip.NumLines then return end
+    if type(label) ~= "string" or not tooltip.GetName or not tooltip.NumLines then return end
     local name = tooltip:GetName()
     if not name then return end
+    local frames = tonumber(tooltip.shownMoneyFrames) or 0
     for index = 1, tooltip:NumLines() do
         local left, right = _G[name .. "TextLeft" .. index], _G[name .. "TextRight" .. index]
         local text = left and left.GetText and left:GetText()
@@ -115,12 +121,19 @@ local function alignSellPrice(tooltip)
                 local money = _G[name .. "MoneyFrame" .. number]
                 local copper = money and money.IsShown and money:IsShown() and tonumber(money.staticMoney)
                 if copper then
-                    right:SetText(addon.Theme.money(copper))
+                    right:SetText(padRight(addon.Theme.money(copper)))
                     right:SetTextColor(1, 1, 1)
                     right:Show()
                     money:Hide()
                     return
                 end
+            end
+            local head, tail = string.match(text, "^(.-:)%s*(.-)%s*$")
+            if head and tail and string.find(tail, "%d") and left.SetText then
+                left:SetText(head)
+                right:SetText(padRight(tail))
+                right:SetTextColor(1, 1, 1)
+                right:Show()
             end
             return
         end
@@ -172,7 +185,7 @@ function Tooltip:add(tooltip, data)
         for _, entry in ipairs(rows) do
             local c = entry[3] or { 1, 1, 1 }
             if entry.right and tooltip.AddDoubleLine then
-                tooltip:AddDoubleLine(entry[1] .. ":", entry[2], c[1], c[2], c[3], c[1], c[2], c[3])
+                tooltip:AddDoubleLine(entry[1] .. ":", padRight(entry[2]), c[1], c[2], c[3], c[1], c[2], c[3])
             else
                 tooltip:AddLine(entry[1] .. ": " .. entry[2], c[1], c[2], c[3])
             end

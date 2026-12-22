@@ -188,8 +188,19 @@ return {
         FakeTipMoneyFrame1 = { staticMoney = 50, IsShown = function() return true end, Hide = function(self) self.hidden = true end }
         addon.Tooltip:add(frame, { id = 25 })
         assert(string.find(right.text, "0g 0s 50c", 1, true) and right.shown and FakeTipMoneyFrame1.hidden)
-        assert(frame.doubles[1][1] == "Auction:" and string.find(frame.doubles[1][2], "0g 1s 0c", 1, true))
+        assert(frame.doubles[1][1] == "Auction:" and string.find(frame.doubles[1][2], "0g 1s 0c   ", 1, true))
         assert(frame.doubles[2][1] == "Last seen:" and #frame.lines == 0)
+        -- Sin marco de dinero: el precio viene como texto con las monedas dentro y se parte en dos.
+        frame.shownMoneyFrames = 0
+        FakeTipMoneyFrame1 = nil
+        local leftText = "Sell Price: 50 |TInterface\\\\Coin:0|t"
+        FakeTipTextLeft2 = { GetText = function() return leftText end, SetText = function(_, text) leftText = text end }
+        right.text, right.shown = "", nil
+        addon.Tooltip:add(tooltip(), { id = 25 })
+        local inline = tooltip()
+        inline.GetName, inline.NumLines, inline.shownMoneyFrames = frame.GetName, frame.NumLines, 0
+        addon.Tooltip:add(inline, { id = 25 })
+        assert(leftText == "Sell Price:" and string.find(right.text, "50 |TInterface", 1, true) and right.shown)
         FakeTipTextLeft1, FakeTipTextLeft2, FakeTipTextRight1, FakeTipTextRight2, FakeTipMoneyFrame1 = nil, nil, nil, nil, nil
         SELL_PRICE = nil
     end,
