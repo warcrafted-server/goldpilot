@@ -3,7 +3,7 @@ English · [Español](README.md)
 
 Economy addon for **World of Warcraft: Forever**. It shows vendor prices and auction prices in the tooltips, values the bag and bank inventory per character or for the whole account, and buys at the auction house whatever is below vendor price to sell it to the merchant. Auction prices come from what the player observes when opening the auction house and, only if they use it, from the [optional app](#optional-app); prices are not read from other addons. All queries go through a single auction house access and let other addons' scans through.
 
-The `/gpilot` window has six tabs: Now, Inventory, Trading, Profits, Zones and Settings. In the auction house it adds the GoldPilot, GP Compras and GP Ganancias tabs.
+The `/gpilot` window has seven side tabs, on the right like the character sheet's: Now, Inventory, Trading, Profits, Zones, Craft and Settings. In the auction house it adds the GoldPilot, GP Compras and GP Ganancias tabs.
 
 Commands: `/gpilot` opens or closes the window, `/gpilot help` shows the help and `/gpilot version`, the version. `/gpilot scan` starts the full scan, `/gpilot lista` opens the shopping list and `/gpilot ganancias`, the business report. The full list of commands is in [docs/USO.md](docs/USO.md).
 

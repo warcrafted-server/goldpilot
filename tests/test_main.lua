@@ -30,6 +30,13 @@ return {
         assert(addon.Main.tabsBar.buttons[6].name == "settings")
         addon.Main.tabsBar.buttons[6].scripts.OnClick(addon.Main.tabsBar.buttons[6])
         assert(addon.Main.activeTab == "settings")
+        -- Pestañas laterales a la derecha, como la ficha del personaje: icono propio, la elegida marcada.
+        for index, button in ipairs(addon.Main.tabsBar.buttons) do
+            assert(button.background.atlasName == "common-sidetab", button.name)
+            assert(button.point and button.point[3] == "TOPRIGHT" and button.point[5] == -40 - (index - 1) * 57, button.name)
+            assert((not button.selectedTexture.hidden) == (button.name == "settings"), button.name)
+        end
+        assert(addon.Main.tabsBar.buttons[1].icon.texture:find("PocketWatch", 1, true))
         frame.x, frame.y = 120, -45
         frame.scripts.OnDragStop(frame)
         assert(GoldPilotCharDB.window.x == 120 and GoldPilotCharDB.window.y == -45)
@@ -77,7 +84,7 @@ return {
         assert(addon.Main:registerTab("Future", function() built = true end))
         addon.Main:show()
         assert(addon.Main.pages.Future and addon.Main.tabsBar.buttons[7])
-        assert(addon.Main.tabsBar.buttons[7].value == "Future Label")
+        assert(addon.Main.tabsBar.buttons[7].label == "Future Label")
         addon.Main.tabsBar.buttons[7].scripts.OnClick(addon.Main.tabsBar.buttons[7])
         assert(built and addon.Main.activeTab == "Future")
     end,

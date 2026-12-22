@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.60.0] - 2026-12-22
+
+Versión menor: cambia el aspecto de las pestañas de la ventana, sin tocar datos ni ajustes.
+
+### Cambiado
+- Pestañas de la ventana `/gpilot` en columna a la derecha, con icono y el nombre en su tooltip, como las de la ficha del personaje y las de AllRounder y AllLearn (antes iban debajo de la ventana).
+
 ## [0.59.1] - 2026-12-22
 
 Versión de parche: corrige un problema de rendimiento sin cambiar el comportamiento.

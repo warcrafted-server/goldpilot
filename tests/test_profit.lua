@@ -280,7 +280,7 @@ return {
         assert(addon.Main.activeTab == "profit" and addon.Main.pages.profit,
             tostring(addon.Main.activeTab) .. "/" .. tostring(addon.Main.pages.profit) .. "/" .. tostring(addon.Main.frame))
         assert(addon.Main.tabsBar.buttons[5].name == "profit")
-        assert(addon.Main.tabsBar.buttons[5].value == addon.L.TAB_PROFIT)
+        assert(addon.Main.tabsBar.buttons[5].label == addon.L.TAB_PROFIT)
         assert(ui.mainFrame and not ui.mainFrame.hidden)
         ui:render(ui.mainFrame)
         assert(ui.mainFrame.rows[1] and ui.mainFrame.rows[1].entry ~= nil)

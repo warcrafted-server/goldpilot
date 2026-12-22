@@ -3,7 +3,7 @@
 
 Addon de economía para **World of Warcraft: Forever**. Muestra precios de vendedor y precios de la subasta en los tooltips, valora el inventario de bolsas y banco por personaje o para toda la cuenta y compra en la subasta lo que está por debajo del precio de vendedor para venderlo al mercader. Los precios de subasta proceden de lo que el jugador observa al abrir la casa de subastas y, solo si lo usa, del [programa opcional](#programa-opcional); no se leen precios de otros addons. Todas las consultas pasan por un único acceso a la subasta y dejan paso a los escaneos de otros addons.
 
-La ventana de `/gpilot` tiene siete pestañas: Ahora, Inventario, Comercio, Ganancias, Zonas, Fabricar y Ajustes. En la subasta añade las pestañas GoldPilot, GP Compras y GP Ganancias.
+La ventana de `/gpilot` tiene siete pestañas laterales, a la derecha como en la ficha del personaje: Ahora, Inventario, Comercio, Ganancias, Zonas, Fabricar y Ajustes. En la subasta añade las pestañas GoldPilot, GP Compras y GP Ganancias.
 
 Comandos: `/gpilot` abre o cierra la ventana, `/gpilot help` muestra la ayuda y `/gpilot version`, la versión. `/gpilot scan` lanza el escaneo completo, `/gpilot lista` abre la lista de la compra y `/gpilot ganancias`, el informe del negocio. La lista completa de órdenes está en [docs/USO.md](docs/USO.md).
 

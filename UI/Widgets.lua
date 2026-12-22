@@ -175,46 +175,60 @@ function Widgets.window(name, title, width, height)
     return root
 end
 
--- Pestaña nativa colgada bajo la ventana; sin la plantilla, botón propio con fuente, fondo y línea.
+-- Pestañas laterales, en columna a la derecha de la ventana, con las mismas piezas que las de la ficha del
+-- personaje (55x60 y los atlas common-sidetab), como las de AllRounder y AllLearn. El nombre va en su tooltip.
+local TAB_WIDTH, TAB_HEIGHT, TAB_STEP, TAB_ICON = 55, 60, 57, 44
+local TAB_ICONS = {
+    now = "Interface\\Icons\\INV_Misc_PocketWatch_01", inventory = "Interface\\Icons\\INV_Misc_Bag_08",
+    trading = "Interface\\Icons\\INV_Misc_Coin_01", zones = "Interface\\Icons\\INV_Misc_Map_01",
+    profit = "Interface\\Icons\\INV_Misc_Note_01", craft = "Interface\\Icons\\Trade_BlackSmithing",
+    settings = "Interface\\Icons\\INV_Misc_Gear_01",
+}
+local TAB_FALLBACK = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+local function atlasTexture(parent, layer, atlas)
+    local texture = parent:CreateTexture(nil, layer)
+    texture:SetSize(TAB_WIDTH, TAB_HEIGHT)
+    texture:SetPoint("CENTER", parent, "CENTER", 0, 0)
+    if texture.SetAtlas then pcall(texture.SetAtlas, texture, atlas) end
+    texture.atlasName = atlas
+    return texture
+end
+
 function Widgets.tabButton(bar, name, label)
-    local button = frame("Button", nil, bar, "PanelTabButtonTemplate")
-    local previous = bar.buttons[#bar.buttons]
+    local button = frame("Button", nil, bar)
     button.name, button.label = name, label
-    button.native = button.Left ~= nil or button.LeftActive ~= nil
-    if button.native then
-        button:SetText(label)
-        if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, button, 24) end
-        if button.GetWidth and (button:GetWidth() or 0) <= 0 then button:SetWidth(100) end
-        if previous then button:SetPoint("TOPLEFT", previous, "TOPRIGHT", 3, 0)
-        else button:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0) end
-    else
-        button:SetSize(120, 28)
-        if previous then button:SetPoint("TOPLEFT", previous, "TOPRIGHT", 4, 0)
-        else button:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0) end
-        local fill = button:CreateTexture(nil, "BACKGROUND")
-        fill:SetAllPoints()
-        button.fill = fill
-        if button.SetNormalFontObject then button:SetNormalFontObject("GameFontNormal") end
-        button:SetText(label)
-    end
+    button:SetSize(TAB_WIDTH, TAB_HEIGHT)
+    button:SetPoint("TOPLEFT", bar.owner, "TOPRIGHT", -4, -40 - #bar.buttons * TAB_STEP)
+    button.background = atlasTexture(button, "BACKGROUND", "common-sidetab")
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetSize(TAB_ICON, TAB_ICON)
+    button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
+    button.icon:SetTexture(TAB_ICONS[name] or TAB_FALLBACK)
+    if button.icon.SetTexCoord then button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+    button.selectedTexture = atlasTexture(button, "OVERLAY", "common-sidetab-selected")
+    button.selectedTexture:Hide()
+    local highlight = atlasTexture(button, "HIGHLIGHT", "common-sidetab-hover")
+    if highlight.SetBlendMode then highlight:SetBlendMode("ADD") end
+    button:SetScript("OnEnter", function(self)
+        if not GameTooltip or inCombat() then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.label or "", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     return button
 end
 
 function Widgets.tabs(parent, onChange)
     local bar = frame("Frame", nil, parent)
-    bar:SetSize(720, 32)
-    bar:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 12, 2)
+    bar:SetAllPoints(parent)
+    bar.owner = parent
     bar.buttons, bar.selected = {}, nil
     function bar:mark(name)
         self.selected = name
         for _, button in ipairs(self.buttons) do
-            local active = button.name == name
-            if button.native then
-                local paint = active and PanelTemplates_SelectTab or PanelTemplates_DeselectTab
-                if paint then pcall(paint, button) end
-            elseif button.fill then
-                button.fill:SetColorTexture(active and 0.42 or 0.13, active and 0.31 or 0.1, active and 0.12 or 0.07, 0.96)
-            end
+            if button.name == name then button.selectedTexture:Show() else button.selectedTexture:Hide() end
         end
     end
     function bar:select(name)
