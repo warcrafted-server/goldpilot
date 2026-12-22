@@ -11,7 +11,7 @@ local COLORS = {
     waiting = { 0.3, 0.6, 1 },
     processing = { 0.85, 0.62, 0.18 },
     analyzing = { 0.3, 0.85, 0.3 },
-    cooldown = { 0.42, 0.34, 0.22 },
+    cooldown = { 0.38, 0.38, 0.39 },
     idle = { 0.85, 0.68, 0.2 },
 }
 
@@ -93,7 +93,7 @@ function ScanBar:attach()
     local background = frame:CreateTexture(nil, "BACKGROUND")
     background:SetPoint("TOPLEFT", 3, -3)
     background:SetPoint("BOTTOMRIGHT", -3, 3)
-    background:SetColorTexture(0.06, 0.045, 0.03, 0.92)
+    background:SetColorTexture(0.06, 0.06, 0.12, 0.92)
     frame.background = background
 
     local bar = CreateFrame("StatusBar", nil, frame)

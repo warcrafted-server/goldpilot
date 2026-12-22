@@ -481,7 +481,7 @@ return {
             and byKey[103].tag == L.CRAFT_TAG_AH and byKey[104].tag == L.CRAFT_TAG_DROP,
             "badges diferenciados por forma de conseguirla")
         assert(byKey[101].tagColor ~= byKey[102].tagColor and byKey[102].tagBg ~= byKey[103].tagBg)
-        assert(byKey[102].color ~= nil and byKey[102].color[1] == 0.55, "atenuada si aún no se puede aprender")
+        assert(byKey[102].color ~= nil and byKey[102].color[1] == 0.49, "atenuada si aún no se puede aprender")
         assert(ui.widgets.metrics.items[4].value.value == "4", "KPI cuenta las recetas recomendadas")
         ui.widgets.list.onSelect({ key = 101 })
         local text = detailText(ui.widgets.detail)

@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.61.0] - 2026-12-22
+
+Versión menor: cambia los colores de la ventana, sin tocar datos ni ajustes.
+
+### Cambiado
+- Colores de las ventanas del juego en lugar del marrón y el beige: fondos azul oscuro de tooltip, bordes grises y texto gris claro. Se mantienen los dorados, los verdes de beneficio, los rojos de pérdida y la caja dorada de «cómo conseguirlo».
+
 ## [0.60.0] - 2026-12-22
 
 Versión menor: cambia el aspecto de las pestañas de la ventana, sin tocar datos ni ajustes.

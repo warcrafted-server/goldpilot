@@ -15,7 +15,7 @@ local function build()
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:Hide()
 
-    addon.Widgets.stylePanel(frame, { 0.09, 0.07, 0.05, 0.94 })
+    addon.Widgets.stylePanel(frame, { 0.09, 0.09, 0.18, 0.94 })
     local line = frame:CreateTexture(nil, "BORDER")
     line:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3)
     line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)

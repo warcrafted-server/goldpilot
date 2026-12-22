@@ -141,7 +141,7 @@ local function buildNumberSetting(page, panel, definition, y)
     tip:SetWidth(330)
     if tip.SetWordWrap then tip:SetWordWrap(false) end
     if tip.SetJustifyH then tip:SetJustifyH("LEFT") end
-    if tip.SetTextColor then tip:SetTextColor(0.64, 0.58, 0.49) end
+    if tip.SetTextColor then tip:SetTextColor(0.57, 0.57, 0.57) end
     tip:SetText(addon.L[definition.label .. "_TIP"] or "")
 
     local box

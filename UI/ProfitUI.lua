@@ -13,7 +13,7 @@ local NAME_MIN = 120
 local GROUPS = { "items", "weeks", "months" }
 local MONTHS = 13
 local DASH = "—"
-local DIM_COLOR = { 0.42, 0.37, 0.30 }
+local DIM_COLOR = { 0.42, 0.42, 0.44 }
 local STOCK_COLOR = { 0.9, 0.72, 0.29 }
 local LOST_COLOR = { 1, 0.3, 0.3 }
 
@@ -117,7 +117,7 @@ local function createRow(content, index)
     if index % 2 == 0 then
         local stripe = row:CreateTexture(nil, "BACKGROUND")
         stripe:SetAllPoints()
-        stripe:SetColorTexture(0.13, 0.1, 0.07, 0.45)
+        stripe:SetColorTexture(0.13, 0.13, 0.23, 0.45)
     end
     row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
     row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -209,7 +209,7 @@ local function buildContent(parent, name)
     content.pending:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -92)
     content.pending:SetPoint("RIGHT", content, "RIGHT", -12, 0)
     content.pending:SetHeight(12)
-    content.pending:SetTextColor(0.68, 0.62, 0.52)
+    content.pending:SetTextColor(0.61, 0.61, 0.61)
 
     content.periodButtons = {}
     local previous
@@ -252,12 +252,12 @@ local function buildContent(parent, name)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     local headerFill = header:CreateTexture(nil, "BACKGROUND")
     headerFill:SetAllPoints()
-    headerFill:SetColorTexture(0.06, 0.045, 0.03, 0.85)
+    headerFill:SetColorTexture(0.06, 0.06, 0.12, 0.85)
     local headerLine = header:CreateTexture(nil, "ARTWORK")
     headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
     headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
     headerLine:SetHeight(1)
-    headerLine:SetColorTexture(0.42, 0.33, 0.2, 0.8)
+    headerLine:SetColorTexture(0.36, 0.36, 0.38, 0.8)
     content.header = header
     content.headers = { name = fontString(header, "GameFontNormalSmall", "LEFT") }
     content.headers.name:SetText(L.COL_ITEM)
@@ -278,10 +278,10 @@ local function buildContent(parent, name)
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
     content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
-    content.scrollTrack:SetColorTexture(0.06, 0.045, 0.03, 0.85)
+    content.scrollTrack:SetColorTexture(0.06, 0.06, 0.12, 0.85)
     content.scrollTrack:Hide()
     content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
-    content.scrollThumb:SetColorTexture(0.62, 0.48, 0.24, 0.95)
+    content.scrollThumb:SetColorTexture(0.45, 0.45, 0.45, 0.95)
     content.scrollThumb:Hide()
 
     content:EnableMouseWheel(true)

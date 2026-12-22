@@ -4,7 +4,7 @@ local TradingUI = { filter = "all", account = true, period = 30, search = "" }
 addon.TradingUI = TradingUI
 
 local GREEN, RED, GRAY = { 0.35, 0.9, 0.4 }, { 0.9, 0.45, 0.35 }, { 0.65, 0.65, 0.65 }
-local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.55, 0.5, 0.42 }, { 0.78, 0.72, 0.55 }
+local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.49, 0.49, 0.49 }, { 0.68, 0.68, 0.68 }
 local UNKNOWN_ICON = "Interface/Icons/INV_Misc_QuestionMark"
 local FILTERS = { "all", "resale", "stock", "personal" }
 

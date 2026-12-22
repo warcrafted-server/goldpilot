@@ -7,7 +7,7 @@ local CraftUI = {}
 addon.CraftUI = CraftUI
 
 local GREEN, RED, GRAY = { 0.35, 0.9, 0.4 }, { 1, 0.3, 0.25 }, { 0.65, 0.65, 0.65 }
-local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.55, 0.5, 0.42 }, { 0.78, 0.72, 0.55 }
+local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.49, 0.49, 0.49 }, { 0.68, 0.68, 0.68 }
 
 local function combat()
     return InCombatLockdown and InCombatLockdown()
@@ -159,7 +159,7 @@ end
 local function missingTag(via)
     local L = addon.L
     if via == "trainer" then
-        return L.CRAFT_TAG_TRAINER, { 1, 0.85, 0.35 }, { 0.30, 0.22, 0.06, 0.95 }
+        return L.CRAFT_TAG_TRAINER, { 1, 0.85, 0.35 }, { 0.22, 0.22, 0.23, 0.95 }
     end
     if via == "vendor" then
         return L.CRAFT_TAG_VENDOR, { 0.55, 0.95, 0.55 }, { 0.10, 0.28, 0.12, 0.95 }

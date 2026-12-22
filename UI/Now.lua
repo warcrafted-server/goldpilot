@@ -40,7 +40,7 @@ end
 local function confidenceColor(value)
     if value >= 0.75 then return { 0.39, 0.9, 0.46 } end
     if value >= 0.5 then return { 1, 0.82, 0.4 } end
-    return { 0.64, 0.58, 0.49 }
+    return { 0.57, 0.57, 0.57 }
 end
 
 local function cardKey(card)
@@ -131,7 +131,7 @@ local function detail(card, current)
             box = (card.id == "auction" or card.id == "craft" or card.id == "sell_now" or card.id == "trend_up")
                 and "green" or "gold" }
     end
-    lines[#lines + 1] = { text = L.NOW_WHY, size = 11, color = { 0.55, 0.5, 0.42 }, gap = 10 }
+    lines[#lines + 1] = { text = L.NOW_WHY, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
     local why
     if card.id == "auction" then
         why = L.NOW_WHY_AUCTION
@@ -169,14 +169,14 @@ local function detail(card, current)
         lines[#lines + 1] = { text = L.NOW_MAIL_OPEN, size = 11, gap = 10 }
     end
     if card.id == "zone" and card.items and #card.items > 0 then
-        lines[#lines + 1] = { text = L.NOW_ZONES_TOP, size = 11, color = { 0.55, 0.5, 0.42 }, gap = 10 }
+        lines[#lines + 1] = { text = L.NOW_ZONES_TOP, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
         for _, item in ipairs(card.items) do
             lines[#lines + 1] = { text = string.format(L.NOW_ZONE_LINE, mapName(item.mapID),
                 math.floor((tonumber(item.active) or 0) / 60)),
                 right = addon.Theme.money(item.value or 0) .. L.NOW_PER_HOUR, size = 11 }
         end
     elseif card.mails and #card.mails > 0 then
-        lines[#lines + 1] = { text = L.NOW_MAILS, size = 11, color = { 0.55, 0.5, 0.42 }, gap = 10 }
+        lines[#lines + 1] = { text = L.NOW_MAILS, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
         for _, mail in ipairs(card.mails) do
             local label = mail.name or L.NOW_MAIL_UNNAMED
             if mail.qty and mail.qty > 1 then label = label .. " ×" .. tostring(mail.qty) end
@@ -186,7 +186,7 @@ local function detail(card, current)
         local more = (card.mailCount or 0) - #card.mails
         if more > 0 then lines[#lines + 1] = { text = string.format(L.NOW_MORE, more), size = 11 } end
     elseif card.items and #card.items > 0 then
-        lines[#lines + 1] = { text = L.NOW_TOP, size = 11, color = { 0.55, 0.5, 0.42 }, gap = 10 }
+        lines[#lines + 1] = { text = L.NOW_TOP, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
         for _, item in ipairs(card.items) do
             local name = item.name or addon.InventoryUI.itemName(item.itemID, item.key)
             local right

@@ -71,7 +71,7 @@ local function formatRow(row)
         row = row, name = name }
 end
 
-local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.55, 0.5, 0.42 }, { 0.78, 0.72, 0.55 }
+local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.49, 0.49, 0.49 }, { 0.68, 0.68, 0.68 }
 local ACTION_COLORS = { auction = { 0.35, 0.9, 0.4 }, vendor = { 1, 0.8, 0.25 }, none = { 0.65, 0.65, 0.65 } }
 local MAX_PLACES = 4
 
@@ -87,11 +87,11 @@ local function detailLines(row, name)
 
     lines[1] = { text = name .. " ×" .. row.qty, color = GOLD, size = 14 }
     lines[2] = { text = L.INVENTORY_BEST_OPTION, right = L["INVENTORY_ACTION_" .. string.upper(row.action)], size = 13, gap = 8,
-        color = { 0.92, 0.86, 0.72 }, rightColor = ACTION_COLORS[row.action],
+        color = { 0.83, 0.83, 0.83 }, rightColor = ACTION_COLORS[row.action],
         box = row.action == "auction" and "green" or row.action == "vendor" and "gold" or "dark" }
     if row.action ~= "none" then
         lines[3] = { text = string.format(L.INVENTORY_YOU_GET, row.qtySellable), right = money(row.valueBest), size = 13,
-            color = { 0.92, 0.86, 0.72 } }
+            color = { 0.83, 0.83, 0.83 } }
     end
 
     section(L.INVENTORY_PER_UNIT)

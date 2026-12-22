@@ -137,7 +137,7 @@ return {
             local bg = button.goldPilotMarkBg
             assert(bg and not bg.hidden, "el halo oscuro aparece con la moneda")
             assert(bg.width == 16 and bg.height == 16)
-            assert(bg.color[1] == 0.06 and bg.color[2] == 0.04 and bg.color[3] == 0.02 and bg.color[4] == 0.78)
+            assert(bg.color[1] == 0.05 and bg.color[2] == 0.05 and bg.color[3] == 0.1 and bg.color[4] == 0.78)
             assert(bg.point[1] == "CENTER" and bg.point[2] == button.goldPilotMark and bg.point[3] == "CENTER")
             assert(button.goldPilotMark.width == 14 and button.goldPilotMark.height == 14)
             assert(button.goldPilotMark.texture == "Interface\\MoneyFrame\\UI-GoldIcon")

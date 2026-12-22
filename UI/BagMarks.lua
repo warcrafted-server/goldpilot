@@ -52,7 +52,7 @@ local function showMark(button)
             if background.SetWidth then background:SetWidth(16) end
             if background.SetHeight then background:SetHeight(16) end
         end
-        if background.SetColorTexture then background:SetColorTexture(0.06, 0.04, 0.02, 0.78) end
+        if background.SetColorTexture then background:SetColorTexture(0.05, 0.05, 0.1, 0.78) end
         local ok, texture = pcall(button.CreateTexture, button, nil, "OVERLAY")
         if not ok or not texture then
             if background.Hide then background:Hide() end

@@ -61,7 +61,7 @@ local function createPanel(parent)
         label:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -(frame.contentTop + 26) - (index - 1) * ROW_HEIGHT)
         label:SetWidth(112)
         label:SetJustifyH("LEFT")
-        label:SetTextColor(0.92, 0.86, 0.72)
+        label:SetTextColor(0.83, 0.83, 0.83)
         label:SetWordWrap(false)
         local value = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         value:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), index == 3 and 13 or 11, "")
@@ -81,13 +81,13 @@ local function createPanel(parent)
     pill:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -7)
     local pillFill = pill:CreateTexture(nil, "BACKGROUND")
     pillFill:SetAllPoints()
-    pillFill:SetColorTexture(0.32, 0.29, 0.25, 0.85)
+    pillFill:SetColorTexture(0.33, 0.33, 0.34, 0.85)
     pill.fill, pill.bg = pillFill, pillFill
     local pillLabel = pill:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     pillLabel:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 10, "")
     pillLabel:SetPoint("CENTER", pill, "CENTER", 0, 0)
     pillLabel:SetText("—")
-    pillLabel:SetTextColor(0.95, 0.92, 0.82)
+    pillLabel:SetTextColor(0.9, 0.9, 0.9)
     pill.label, pill.text = pillLabel, pillLabel
     frame.statusPill = pill
     frame.strategyButtons = {}
@@ -207,7 +207,7 @@ local function render(frame, value, minPrice, suggestion, depositValue)
             row.label:Show(); row.value:Show()
             if data[1] == addon.L.SELL_SUGGESTED then row.value:SetTextColor(1, 0.82, 0.2)
             elseif data[1] == addon.L.SELL_NET then row.value:SetTextColor(0.4, 0.9, 0.4)
-            else row.value:SetTextColor(0.92, 0.86, 0.72) end
+            else row.value:SetTextColor(0.83, 0.83, 0.83) end
             y = y + ROW_HEIGHT
         else
             row.label:Hide(); row.value:Hide()
@@ -234,11 +234,11 @@ local function render(frame, value, minPrice, suggestion, depositValue)
     if pill then
         local statusText, fillColor, textColor = "OK", { 0.20, 0.46, 0.24, 0.95 }, { 0.88, 0.97, 0.82 }
         if not minPrice then
-            statusText, fillColor, textColor = "—", { 0.32, 0.29, 0.25, 0.85 }, { 0.85, 0.82, 0.74 }
+            statusText, fillColor, textColor = "—", { 0.33, 0.33, 0.34, 0.85 }, { 0.8, 0.8, 0.8 }
         elseif warning == "vendor" then
-            statusText, fillColor, textColor = "!", { 0.62, 0.44, 0.14, 0.95 }, { 1, 0.92, 0.72 }
+            statusText, fillColor, textColor = "!", { 0.4, 0.4, 0.4, 0.95 }, { 0.88, 0.88, 0.88 }
         elseif warning == "crashed" then
-            statusText, fillColor, textColor = "!", { 0.62, 0.22, 0.18, 0.95 }, { 1, 0.85, 0.78 }
+            statusText, fillColor, textColor = "!", { 0.62, 0.22, 0.18, 0.95 }, { 0.88, 0.88, 0.88 }
         end
         if pill.fill and pill.fill.SetColorTexture then pill.fill:SetColorTexture(unpack(fillColor)) end
         if pill.label then

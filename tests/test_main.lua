@@ -13,7 +13,7 @@ return {
         assert(panel.title:GetText() == "Venta" and panel.icon.texture == addon.Theme.iconPath())
         assert(panel.contentTop == 36 and panel.width == 230)
         assert(panel.template == "BackdropTemplate" and panel.frameStrata == "DIALOG")
-        assert(panel.separator.color[1] == 0.5 and panel.separator.color[4] == 0.6)
+        assert(panel.separator.color[1] == 0.39 and panel.separator.color[4] == 0.6)
     end,
     ["main crea ventana perezosa con pestañas, Escape y posición por personaje"] = function(addon, mock)
         assert(not addon.Main.frame)
@@ -135,8 +135,8 @@ return {
         local parent = CreateFrame("Frame")
         local metrics = addon.Widgets.metrics(parent, { { value = "10g", label = "Total" } })
         local item = metrics.items[1]
-        assert(item.fill.color[1] == 0.16 and item.fill.color[4] == 0.96)
-        assert(item.edge == item.border and item.border.top.color[1] == 0.36 and item.border.top.color[4] == 1)
+        assert(item.fill.color[1] == 0.15 and item.fill.color[4] == 0.96)
+        assert(item.edge == item.border and item.border.top.color[1] == 0.3 and item.border.top.color[4] == 1)
         assert(item.topLine.color[1] == 0.83 and item.topLine.height == 2)
         assert(item.gold == item.topLine and item.goldLine == item.topLine)
 
@@ -144,14 +144,14 @@ return {
         local list = addon.Widgets.list(parent, function(data) selected = data end, 320)
         list:setRows({ { text = "Uno" }, { text = "Dos", icon = "Interface/Icons/x" } })
         local first, second = list.rows[1], list.rows[2]
-        assert(first.divider.color[1] == 0.24 and first.divider.height == 1)
+        assert(first.divider.color[1] == 0.23 and first.divider.height == 1)
         assert(first.iconBorder.hidden == true)
         assert(second.iconBorder.hidden == false and second.icon.hidden == false)
         assert(second.iconBorder.width == 22 and second.icon.width == 20)
-        assert(second.iconBorder.color[1] == 0.46)
+        assert(second.iconBorder.color[1] == 0.39)
         first.scripts.OnClick(first)
         assert(selected and selected.text == "Uno")
-        assert(first.background.color[1] == 0.34 and first.band.color[1] == 0.9)
+        assert(first.background.color[1] == 0.27 and first.band.color[1] == 0.9)
 
         local picked
         local cards = addon.Widgets.cards(parent, function(data) picked = data end, 420)
@@ -160,11 +160,11 @@ return {
             { key = "b", title = "B", reason = "RB", right = "2g", confidence = "", icon = "Interface/Icons/b" },
         })
         local card = cards.items[1]
-        assert(card.fill.color[1] == 0.09 and card.border.top.color[1] == 0.36)
-        assert(card.iconBorder.color[1] == 0.46 and card.iconBorder.width == 34 and card.icon.width == 32)
+        assert(card.fill.color[1] == 0.09 and card.border.top.color[1] == 0.3)
+        assert(card.iconBorder.color[1] == 0.39 and card.iconBorder.width == 34 and card.icon.width == 32)
         assert(card.confBg.hidden == false and cards.items[2].confBg.hidden == true)
         card.scripts.OnClick(card)
-        assert(cards.items[1].fill.color[1] == 0.22 and cards.items[1].border.top.color[1] == 0.62)
+        assert(cards.items[1].fill.color[1] == 0.2 and cards.items[1].border.top.color[1] == 0.44)
         assert(picked and picked.key == "a")
     end,
     ["detail tiene scroll vertical, rueda y cajas destacadas"] = function(addon, mock)
@@ -201,7 +201,7 @@ return {
         assert(panel.scroll.verticalScroll == 0)
         assert(panel.boxes[1].hidden == true)
         panel:setLines({ { text = "Oscura", box = "dark" } })
-        assert(panel.boxes[1].fill.color[1] == 0.11 and panel.boxes[1].border.top.color[1] == 0.35)
+        assert(panel.boxes[1].fill.color[1] == 0.11 and panel.boxes[1].border.top.color[1] == 0.3)
     end,
     ["searchBox avisa cambios, alterna placeholder y limpia con boton o Escape"] = function(addon, mock)
         mock.combat = false
@@ -211,7 +211,7 @@ return {
             changes[#changes + 1] = value
         end)
         assert(search.kind == "EditBox" and search.template == nil and search.width == 220)
-        assert(search.fill.color[1] == 0.055)
+        assert(search.fill.color[1] == 0.05)
         assert(search.placeholder.value == "Buscar" and not search.placeholder.hidden)
         assert(search.clear.hidden == true)
         search.scripts.OnEditFocusGained(search)
@@ -221,7 +221,7 @@ return {
         assert(#changes == 1 and changes[1] == "oro")
         assert(search.clear.hidden == false and search.placeholder.hidden == true)
         search.scripts.OnEditFocusLost(search)
-        assert(search.border.top.color[1] == 0.42 and search.placeholder.hidden == true)
+        assert(search.border.top.color[1] == 0.35 and search.placeholder.hidden == true)
         search.clear.scripts.OnClick(search.clear)
         assert(search:GetText() == "" and #changes == 2 and changes[2] == "")
         assert(search.clear.hidden == true and search.placeholder.hidden == false)
@@ -229,14 +229,14 @@ return {
         search.scripts.OnEditFocusGained(search)
         assert(search.placeholder.hidden == true)
         search.scripts.OnEscapePressed(search)
-        assert(search:HasFocus() == false and search.border.top.color[1] == 0.42
+        assert(search:HasFocus() == false and search.border.top.color[1] == 0.35
             and search.placeholder.hidden == false)
     end,
     ["goldButton usa degradado, borde dorado y alterna habilitado"] = function(addon)
         local parent = CreateFrame("Frame")
         local button = addon.Widgets.goldButton(parent, 140, 26, "Aplicar")
         assert(button.width == 140 and button.height == 26)
-        assert(button.fill.color[1] == 0.23 and button.border.top.color[1] == 0.56)
+        assert(button.fill.color[1] == 0.21 and button.border.top.color[1] == 0.4)
         assert(button:GetText() == "Aplicar" and button.label.value == "Aplicar")
         assert(button.label.color[1] == 0.96)
         assert(button:IsEnabled() == true and button:GetAlpha() == 1)

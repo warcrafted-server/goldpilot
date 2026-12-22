@@ -4,7 +4,7 @@ local ZonesUI = {}
 addon.ZonesUI = ZonesUI
 
 local GREEN, GRAY = { 0.35, 0.9, 0.4 }, { 0.65, 0.65, 0.65 }
-local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.55, 0.5, 0.42 }, { 0.78, 0.72, 0.55 }
+local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.49, 0.49, 0.49 }, { 0.68, 0.68, 0.68 }
 local VIEWS = { "zones", "sessions" }
 local KINDS = { "all", "herb", "ore" }
 local ROUTE_KIND = { all = nil, herb = "herb", ore = "ore" }

@@ -470,7 +470,7 @@ local function createRow(content, index)
     if index % 2 == 0 then
         local stripe = row:CreateTexture(nil, "BACKGROUND")
         stripe:SetAllPoints()
-        stripe:SetColorTexture(0.13, 0.10, 0.07, 0.45)
+        stripe:SetColorTexture(0.13, 0.13, 0.23, 0.45)
         row.stripe = stripe
     end
     local hover = row:CreateTexture(nil, "HIGHLIGHT")
@@ -673,12 +673,12 @@ local function buildContent(auction)
         inset:SetFrameLevel(content:GetFrameLevel())
         local fill = inset:CreateTexture(nil, "BACKGROUND")
         fill:SetAllPoints()
-        fill:SetColorTexture(0.07, 0.055, 0.04, 0.85)
+        fill:SetColorTexture(0.07, 0.07, 0.14, 0.85)
         content.background = fill
     else
         local fill = content:CreateTexture(nil, "BACKGROUND")
         fill:SetAllPoints()
-        fill:SetColorTexture(0.07, 0.055, 0.04, 0.85)
+        fill:SetColorTexture(0.07, 0.07, 0.14, 0.85)
         content.background = fill
     end
 
@@ -715,12 +715,12 @@ local function buildContent(auction)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     local headerFill = header:CreateTexture(nil, "BACKGROUND")
     headerFill:SetAllPoints()
-    headerFill:SetColorTexture(0.15, 0.11, 0.07, 0.95)
+    headerFill:SetColorTexture(0.14, 0.14, 0.24, 0.95)
     local headerLine = header:CreateTexture(nil, "ARTWORK")
     headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
     headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
     headerLine:SetHeight(1)
-    headerLine:SetColorTexture(0.42, 0.33, 0.2, 0.9)
+    headerLine:SetColorTexture(0.36, 0.36, 0.38, 0.9)
     header.background = headerFill
     header.line = headerLine
     content.header = header
@@ -761,10 +761,10 @@ local function buildContent(auction)
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
     content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
-    content.scrollTrack:SetColorTexture(0.06, 0.045, 0.03, 0.85)
+    content.scrollTrack:SetColorTexture(0.06, 0.06, 0.12, 0.85)
     content.scrollTrack:Hide()
     content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
-    content.scrollThumb:SetColorTexture(0.62, 0.48, 0.24, 0.95)
+    content.scrollThumb:SetColorTexture(0.45, 0.45, 0.45, 0.95)
     content.scrollThumb:Hide()
 
     content:EnableMouseWheel(true)

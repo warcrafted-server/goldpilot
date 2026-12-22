@@ -94,7 +94,7 @@ local function createRow(content, index)
     row:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     row.bg = row:CreateTexture(nil, "BACKGROUND")
     row.bg:SetAllPoints()
-    row.bg:SetColorTexture(0.13, 0.10, 0.07, 0.45)
+    row.bg:SetColorTexture(0.13, 0.13, 0.23, 0.45)
     row.bg:Hide()
     row.band = row:CreateTexture(nil, "ARTWORK")
     row.band:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
@@ -229,7 +229,7 @@ local function buildDialog()
     frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     frame:Hide()
 
-    addon.Widgets.stylePanel(frame, { 0.09, 0.07, 0.05, 0.96 })
+    addon.Widgets.stylePanel(frame, { 0.09, 0.09, 0.18, 0.96 })
 
     frame.icon = frame:CreateTexture(nil, "ARTWORK")
     frame.icon:SetSize(32, 32)
@@ -360,9 +360,9 @@ function ShoppingUI:render()
         content.metrics.contentWidth = math.max(180, contentWidth - 24)
     end
     content.metrics:setItems({
-        { value = tostring(#source), label = L.COL_ITEM, color = { 0.92, 0.86, 0.72 } },
+        { value = tostring(#source), label = L.COL_ITEM, color = { 0.83, 0.83, 0.83 } },
         { value = tostring(offered), label = L.SHOP_TIP_WANTED,
-            color = offered > 0 and { 0.4, 0.9, 0.4 } or { 0.55, 0.5, 0.42 } },
+            color = offered > 0 and { 0.4, 0.9, 0.4 } or { 0.49, 0.49, 0.49 } },
         { value = money(budget), label = L.SHOP_COL_COST, color = { 0.9, 0.72, 0.29 } },
     })
     content.status:SetText(string.format(L.SHOP_STATUS, #source, offered))
@@ -400,7 +400,7 @@ function ShoppingUI:render()
             elseif entry.wanted == 0 then
                 row.band:Hide()
                 if row.index % 2 == 0 then
-                    row.bg:SetColorTexture(0.13, 0.10, 0.07, 0.45)
+                    row.bg:SetColorTexture(0.13, 0.13, 0.23, 0.45)
                     row.bg:Show()
                 else
                     row.bg:Hide()
@@ -412,7 +412,7 @@ function ShoppingUI:render()
             else
                 row.band:Hide()
                 if row.index % 2 == 0 then
-                    row.bg:SetColorTexture(0.13, 0.10, 0.07, 0.45)
+                    row.bg:SetColorTexture(0.13, 0.13, 0.23, 0.45)
                     row.bg:Show()
                 else
                     row.bg:Hide()
@@ -425,7 +425,7 @@ function ShoppingUI:render()
                     row.stateText:SetTextColor(0.9, 0.52, 0.45)
                 else
                     row.stateText:SetText("—")
-                    row.stateText:SetTextColor(0.55, 0.5, 0.42)
+                    row.stateText:SetTextColor(0.49, 0.49, 0.49)
                 end
             end
             row:Show()
@@ -470,12 +470,12 @@ local function buildContent(auction)
         inset:SetFrameLevel(content:GetFrameLevel())
         local fill = inset:CreateTexture(nil, "BACKGROUND")
         fill:SetAllPoints()
-        fill:SetColorTexture(0.07, 0.055, 0.04, 0.85)
+        fill:SetColorTexture(0.07, 0.07, 0.14, 0.85)
         content.background = fill
     else
         local fill = content:CreateTexture(nil, "BACKGROUND")
         fill:SetAllPoints()
-        fill:SetColorTexture(0.07, 0.055, 0.04, 0.85)
+        fill:SetColorTexture(0.07, 0.07, 0.14, 0.85)
         content.background = fill
     end
 
@@ -547,12 +547,12 @@ local function buildContent(auction)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     local headerFill = header:CreateTexture(nil, "BACKGROUND")
     headerFill:SetAllPoints()
-    headerFill:SetColorTexture(0.15, 0.11, 0.07, 0.95)
+    headerFill:SetColorTexture(0.14, 0.14, 0.24, 0.95)
     local headerLine = header:CreateTexture(nil, "ARTWORK")
     headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
     headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
     headerLine:SetHeight(1)
-    headerLine:SetColorTexture(0.42, 0.33, 0.2, 0.9)
+    headerLine:SetColorTexture(0.36, 0.36, 0.38, 0.9)
     header.background = headerFill
     header.line = headerLine
     content.header = header
@@ -573,10 +573,10 @@ local function buildContent(auction)
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
     content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
-    content.scrollTrack:SetColorTexture(0.06, 0.045, 0.03, 0.85)
+    content.scrollTrack:SetColorTexture(0.06, 0.06, 0.12, 0.85)
     content.scrollTrack:Hide()
     content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
-    content.scrollThumb:SetColorTexture(0.62, 0.48, 0.24, 0.95)
+    content.scrollThumb:SetColorTexture(0.45, 0.45, 0.45, 0.95)
     content.scrollThumb:Hide()
 
     content:EnableMouseWheel(true)

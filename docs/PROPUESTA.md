@@ -75,7 +75,7 @@ Regla: si la aplicación no está, el addon funciona igual y simplemente tiene m
 
 ## 7. Interfaz y experiencia
 
-Estética: la del Diario de aventuras que usa LoreWake (fondo marrón oscuro, filete dorado, títulos en amarillo Blizzard, texto hueso), con un acento propio de GoldPilot (oro y verde para beneficio, rojo apagado para pérdida). Se reutiliza el módulo de tema de LoreWake adaptado.
+Estética (desde 0.61.0): la de las ventanas y tooltips del juego (fondo azul oscuro, bordes grises, títulos en amarillo Blizzard, texto claro), con un acento propio de GoldPilot (oro y verde para beneficio, rojo apagado para pérdida). Se reutiliza el módulo de tema de LoreWake adaptado.
 
 **Tres niveles de información:**
 
