@@ -136,15 +136,12 @@ function Tooltip:add(tooltip, data)
     local expanded = IsShiftKeyDown and IsShiftKeyDown()
     local inventory = inventoryInfo(db, key)
 
-    -- Cada dato en su fila: etiqueta a la izquierda y valor a la derecha.
     local function emitRows(rows)
+        -- Una línea por dato, pegada a la izquierda como el «Precio de venta» del juego, para que
+        -- los precios se lean alineados.
         for _, entry in ipairs(rows) do
             local c = entry[3] or { 1, 1, 1 }
-            if tooltip.AddDoubleLine then
-                tooltip:AddDoubleLine(entry[1], entry[2], 0.78, 0.72, 0.55, c[1], c[2], c[3])
-            else
-                tooltip:AddLine(entry[1] .. ": " .. entry[2], c[1], c[2], c[3])
-            end
+            tooltip:AddLine(entry[1] .. ": " .. entry[2], c[1], c[2], c[3])
         end
     end
 
@@ -182,7 +179,8 @@ function Tooltip:add(tooltip, data)
     local function dimmed(text) return dim .. text .. "|r" end
     local function money(copper, isStale) return isStale and dimmed(addon.Theme.money(copper)) or addon.Theme.money(copper) end
 
-    -- Vendedor y subasta en filas contiguas para compararlos; la mejor opción va en color.
+    -- «Subasta» va justo debajo del «Precio de venta» del juego para compararlos; si la subasta es la
+    -- mejor opción, en verde.
     local stale = not ref or valueKey ~= key
     local mainText, lastText
     if fields.median then
@@ -192,11 +190,8 @@ function Tooltip:add(tooltip, data)
     if observation and fields.last then lastText = money(observation.min, stale or appPrice ~= nil) end
     if not mainText and lastText then mainText = lastText end
     local best = fields.advice and ref and recommendation.action or nil
-    local green, amber = { 0.35, 0.9, 0.4 }, { 1, 0.8, 0.25 }
-    local compact = compactQuantityRows()
-    if fields.vendor and vendor then
-        compact[#compact + 1] = { L.TOOLTIP_ROW_VENDOR, addon.Theme.money(vendor), best == "vendor" and amber or nil }
-    end
+    local green = { 0.35, 0.9, 0.4 }
+    local compact = {}
     if mainText then
         compact[#compact + 1] = { L.TOOLTIP_AUCTION, mainText, best == "auction" and green or nil }
     elseif fields.last or fields.median then
@@ -206,6 +201,7 @@ function Tooltip:add(tooltip, data)
     if expanded and lastText and fields.median then
         compact[#compact + 1] = { L.TOOLTIP_ROW_LAST, lastText }
     end
+    for _, entry in ipairs(compactQuantityRows()) do compact[#compact + 1] = entry end
     emitRows(compact)
     if badges then tooltip:AddLine(badges, 1, 1, 1) end
 end

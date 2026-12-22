@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.62.3] - 2026-12-22
+
+Versión de parche: ajusta el formato del tooltip de 0.62.2.
+
+### Cambiado
+- Se quita la fila «Vendedor», que repetía el «Precio de venta» del juego. «Subasta» va justo debajo de él, y todas las filas van pegadas a la izquierda con el mismo formato (sin columna derecha) para que los precios se lean alineados.
+
 ## [0.62.2] - 2026-12-22
 
 Versión de parche: recorta y ordena el tooltip de 0.62.0 y 0.62.1.

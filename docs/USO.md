@@ -19,7 +19,7 @@ Guía detallada del addon. Para instalarlo y para la visión del producto, consu
 
 ## Tooltips
 
-Pasa el cursor por un objeto compatible para ver su precio de vendedor y, si se ha observado, su precio de subasta, la antigüedad y la recomendación. Si tienes ejemplares, una línea indica cuántos llevas (con el banco) y cuántos hay en toda la cuenta. El tooltip es compacto (vendedor y subasta juntos, la mejor opción en color); mantén **Mayús** para ver el desglose por personaje y el último precio visto. Las líneas se pueden activar o desactivar en Ajustes.
+Pasa el cursor por un objeto compatible para ver su precio de vendedor y, si se ha observado, su precio de subasta, la antigüedad y la recomendación. Si tienes ejemplares, una línea indica cuántos llevas (con el banco) y cuántos hay en toda la cuenta. El tooltip es compacto (la subasta justo debajo del precio de venta del juego, en verde si es la mejor opción); mantén **Mayús** para ver el desglose por personaje y el último precio visto. Las líneas se pueden activar o desactivar en Ajustes.
 
 ## La subasta
 
