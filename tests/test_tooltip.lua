@@ -3,7 +3,9 @@ local function setup()
     UnitFactionGroup = function() return "Horde" end
     GetRealmName = function() return "Forever" end
     IsShiftKeyDown = function() return false end
+    UnitName = function() return "Player" end
     GetCoinTextureString = nil
+    C_Container = nil
 end
 
 local function withMarket(data, callback)
@@ -26,32 +28,117 @@ local function tooltip()
     return frame
 end
 
+local function observation(extra)
+    local obs = { last = { t = 99900, min = 80, p50 = 100, qty = 12, src = "OBS" } }
+    for key, value in pairs(extra or {}) do obs[key] = value end
+    return obs
+end
+
 return {
-    ["tooltip muestra cabecera, vendedor, ultimo visto, mediana y mejor opcion; Mayus añade detalle"] = function(addon, mock)
+    ["tooltip compacto muestra cantidades y precio; Mayus anade detalle y desglose"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }
-        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = { last = { t = 99900, min = 80, p50 = 100, qty = 12, src = "OBS" } } } } }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } },
+            chars = { Player = { bags = { [25] = 3 }, bank = { [25] = 2 } } } }
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 5 and string.find(frame.lines[1], "GoldPilot", 1, true))
-        assert(string.find(frame.lines[2], "Vendor: 0g 0s 7c", 1, true))
-        assert(string.find(frame.lines[3], "Last seen: 0g 0s 80c", 1, true))
-        assert(string.find(frame.lines[4], "Median: 1g", 1, true) or string.find(frame.lines[4], "Median: 0g 1s", 1, true))
-        assert(string.find(frame.lines[5], "Best option", 1, true) and string.find(frame.lines[5], "Auction", 1, true))
+        assert(#frame.lines == 2)
+        assert(frame.lines[1] == "You have 5 (bank 2)")
+        assert(string.find(frame.lines[2], "Auction 0g 1s 0c", 1, true))
+        assert(string.find(frame.lines[2], "Vendor 0g 0s 7c", 1, true))
+        assert(string.find(frame.lines[2], "Auction", 1, true))
+        assert(not find(frame.lines, "GoldPilot") and not find(frame.lines, "Last seen"))
         local expanded = tooltip()
         IsShiftKeyDown = function() return true end
         addon.Tooltip:add(expanded, { id = 25 })
+        assert(expanded.lines[1] == "You have 5 (bank 2)")
+        assert(expanded.lines[2] == "Player · Bags 3 · Bank 2")
+        assert(string.find(expanded.lines[3], "Auction 0g 1s 0c", 1, true))
+        assert(string.find(expanded.lines[4], "GoldPilot", 1, true))
+        assert(find(expanded.lines, "Vendor: 0g 0s 7c"))
+        assert(find(expanded.lines, "Last seen: 0g 0s 80c"))
+        assert(find(expanded.lines, "Median: 0g 1s 0c"))
+        assert(find(expanded.lines, "Best option") and find(expanded.lines, "Auction"))
         assert(find(expanded.lines, "For sale: 12 units"))
+    end,
+    ["tooltip compacto solo personaje actual sin banco ni cuenta"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } },
+            chars = { Player = { bags = { [25] = 3 } } } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(#frame.lines == 2 and frame.lines[1] == "You have 3")
+        assert(not find(frame.lines, "bank") and not find(frame.lines, "Account"))
+    end,
+    ["tooltip compacto con banco"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } },
+            chars = { Player = { bags = { [25] = 3 }, bank = { [25] = 2 } } } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(#frame.lines == 2 and frame.lines[1] == "You have 5 (bank 2)")
+        assert(not find(frame.lines, "Account"))
+    end,
+    ["tooltip compacto con alts muestra cuenta y desglose por personaje con Mayus"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } },
+            chars = {
+                Player = { bags = { [25] = 1 }, bank = { [25] = 1 } },
+                Alt = { bags = { [25] = 2 }, bank = { [25] = 3 } },
+            } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(#frame.lines == 2 and frame.lines[1] == "You have 2 (bank 1) · Account 7")
+        local expanded = tooltip()
+        IsShiftKeyDown = function() return true end
+        addon.Tooltip:add(expanded, { id = 25 })
+        assert(expanded.lines[1] == "You have 2 (bank 1) · Account 7")
+        assert(expanded.lines[2] == "Alt · Bags 2 · Bank 3")
+        assert(expanded.lines[3] == "Player · Bags 1 · Bank 1")
+        assert(string.find(expanded.lines[4], "Auction 0g 1s 0c", 1, true))
+        assert(find(expanded.lines, "GoldPilot"))
+    end,
+    ["tooltip compacto sin ejemplares no muestra linea de cantidades"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(#frame.lines == 1)
+        assert(not find(frame.lines, "You have") and not find(frame.lines, "Account"))
+    end,
+    ["tooltip compacto sin ejemplares propios pero con alt muestra cero y cuenta"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } },
+            chars = { Alt = { bags = { [25] = 4 } } } }
+        addon.Modules:enableAll()
+        local frame = tooltip()
+        addon.Tooltip:add(frame, { id = 25 })
+        assert(#frame.lines == 2 and frame.lines[1] == "You have 0 · Account 4")
+        local expanded = tooltip()
+        IsShiftKeyDown = function() return true end
+        addon.Tooltip:add(expanded, { id = 25 })
+        assert(expanded.lines[2] == "Alt · Bags 4 · Bank 0")
+        assert(not find(expanded.lines, "Player ·"))
     end,
     ["tooltip respeta las lineas desactivadas en ajustes"] = function(addon, mock)
         setup()
         GoldPilotDB = { settings = { tooltipFields = { vendor = false, median = false, advice = false } },
-            houses = { Horde = {} }, prices = { Horde = { [25] = { last = { t = 99900, min = 80, p50 = 100, qty = 12, src = "OBS" } } } } }
+            houses = { Horde = {} }, prices = { Horde = { [25] = observation() } } }
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 2 and find(frame.lines, "Last seen"))
+        assert(#frame.lines == 1 and find(frame.lines, "Auction 0g 0s 80c"))
+        assert(not find(frame.lines, "Vendor") and not find(frame.lines, "Best option"))
         GoldPilotDB.settings.tooltipFields.last = false
         local none = tooltip()
         addon.Tooltip:add(none, { id = 25 })
@@ -66,8 +153,12 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(find(frame.lines, "0g 15s 80c"), "muestra la variante más barata")
+        assert(find(frame.lines, "0g 17s 0c"), "muestra la variante más barata")
         assert(not find(frame.lines, "no observed"))
+        IsShiftKeyDown = function() return true end
+        local expanded = tooltip()
+        addon.Tooltip:add(expanded, { id = 25 })
+        assert(find(expanded.lines, "Last seen") and find(expanded.lines, "0g 15s 80c"))
     end,
 
     ["tooltip de equipo con enlace de variante usa el precio guardado por id a secas"] = function(addon, mock)
@@ -83,15 +174,16 @@ return {
     ["tooltip usa lineas dobles cuando existen"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }
-        mock.items[25] = { sell = 7, class = 7 }
-        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = { last = { t = 99900, min = 80, p50 = 100, qty = 12, src = "OBS" } } } } }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } } }
         addon.Modules:enableAll()
+        IsShiftKeyDown = function() return true end
         local frame = tooltip()
         frame.doubles = {}
         function frame:AddDoubleLine(left, right) self.doubles[#self.doubles + 1] = { left, right } end
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.doubles == 5 and frame.doubles[1][1] == "GoldPilot" and string.find(frame.doubles[1][2], "ago", 1, true))
+        assert(#frame.doubles == 7 and frame.doubles[1][1] == "GoldPilot" and string.find(frame.doubles[1][2], "ago", 1, true))
         assert(frame.doubles[2][1] == "Vendor" and frame.doubles[3][1] == "Last seen")
+        assert(#frame.lines == 2 and string.find(frame.lines[1], "Auction", 1, true))
     end,
     ["tooltip muestra antiguedad en gris y ausencia de observacion"] = function(addon, mock)
         setup()
@@ -99,7 +191,12 @@ return {
         GoldPilotDB = { prices = { Horde = { [25] = { last = { t = 1, min = 5, p50 = 6, qty = 3, src = "OBS" } } } } }
         local old = tooltip()
         addon.Tooltip:add(old, { id = 25 })
-        assert(find(old.lines, "old data"))
+        assert(find(old.lines, "|cff8a8a8a0g 0s 6c|r"))
+        IsShiftKeyDown = function() return true end
+        local expanded = tooltip()
+        addon.Tooltip:add(expanded, { id = 25 })
+        assert(find(expanded.lines, "old data"))
+        IsShiftKeyDown = function() return false end
         GoldPilotDB = nil
         local none = tooltip()
         addon.Tooltip:add(none, { id = 25 })
@@ -147,14 +244,18 @@ return {
         addon.Modules:enableAll()
         local first = tooltip()
         addon.Tooltip:add(first, { id = 25, hyperlink = "item:25::::::::::::1:111" })
-        assert(find(first.lines, "Last seen: 0g 0s 80c"))
+        assert(find(first.lines, "Auction 0g 1s 0c"))
         local other = tooltip()
         addon.Tooltip:add(other, { id = 25, hyperlink = "item:25::::::::::::1:222" })
         -- Una variante no vista (enlaces de recetas con otros bonus) muestra la más barata, atenuada.
-        assert(find(other.lines, "|cff8a8a8a0g 0s 80c|r"), "variante sin datos: se atenúa")
-        assert(find(first.lines, "Last seen: 0g 0s 80c"), "la variante exacta no se atenúa")
+        assert(find(other.lines, "|cff8a8a8a0g 1s 0c|r"), "variante sin datos: se atenúa")
+        assert(not find(first.lines, "|cff8a8a8a0g 1s 0c|r"), "la variante exacta no se atenúa")
+        IsShiftKeyDown = function() return true end
+        local expanded = tooltip()
+        addon.Tooltip:add(expanded, { id = 25, hyperlink = "item:25::::::::::::1:111" })
+        assert(find(expanded.lines, "Last seen: 0g 0s 80c"))
     end,
-    ["tooltip ligado solo muestra vendedor y no aconseja ni encola subasta"] = function(addon, mock)
+    ["tooltip ligado muestra vendedor y consejo en una linea compacta y detalle con Mayus"] = function(addon, mock)
         setup()
         ITEM_SOULBOUND = "Soulbound"
         mock.items[25] = { sell = 7, stack = 1, class = 0, bind = 0 }
@@ -164,8 +265,15 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25, lines = { { leftText = "Soulbound" } } })
-        assert(#frame.lines == 4 and find(frame.lines, "Vendor:") and not find(frame.lines, "Auction") and not find(frame.lines, "Last seen"))
+        assert(#frame.lines == 1 and find(frame.lines, "Vendor 0g 0s 7c"))
+        assert(not find(frame.lines, "Auction") and not find(frame.lines, "Last seen") and not find(frame.lines, "GoldPilot"))
         assert(addon.AuctionHouse:status().pending == 0)
+        IsShiftKeyDown = function() return true end
+        local expanded = tooltip()
+        addon.Tooltip:add(expanded, { id = 25, lines = { { leftText = "Soulbound" } } })
+        assert(find(expanded.lines, "GoldPilot") and find(expanded.lines, "Vendor: 0g 0s 7c")
+            and find(expanded.lines, "Best option") and not find(expanded.lines, "Last seen"))
+        IsShiftKeyDown = function() return false end
         mock.items[25] = { class = 0, bind = 0 }
         mock.fire("GET_ITEM_INFO_RECEIVED", 25, true)
         local noVendor = tooltip()
@@ -186,7 +294,7 @@ return {
         } } }
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 2973 })
-        assert(find(frame.lines, "Last seen: 4s") or find(frame.lines, "Last seen: 0g 4s"))
+        assert(find(frame.lines, "Auction 0g 5s 0c"))
     end,
     ["comando bags imprime el resumen"] = function(addon, mock)
         setup()
@@ -222,11 +330,12 @@ return {
                 mock.items[25] = vendor and { sell = 7, class = 7 } or { class = 7 }
                 local frame = tooltip()
                 addon.Tooltip:add(frame, { id = 25 })
-                assert(find(frame.lines, "Median: 0g 1s 20c") and find(frame.lines, addon.L.SELL_CONF_EXT))
+                assert(find(frame.lines, "Auction 0g 1s 20c"))
                 assert(not find(frame.lines, "Last seen") and not find(frame.lines, "no auction"))
                 IsShiftKeyDown = function() return true end
                 local expanded = tooltip()
                 addon.Tooltip:add(expanded, { id = 25 })
+                assert(find(expanded.lines, "Median: 0g 1s 20c") and find(expanded.lines, addon.L.SELL_CONF_EXT))
                 assert(not find(expanded.lines, "For sale: no data"))
                 IsShiftKeyDown = function() return false end
             end
@@ -237,6 +346,7 @@ return {
         time = function() return 300000 end
         mock.items[25] = { class = 7 }
         addon.Modules:enableAll()
+        IsShiftKeyDown = function() return true end
         withMarket({ format = 1, houses = { Horde = { t = 299950, items = { [25] = "90:120:3:1:2:3" } } } }, function()
             GoldPilotDB = { prices = { Horde = { [25] = { last = { t = 1, min = 80, p50 = 100, qty = 1 } } } } }
             local old = tooltip()
@@ -253,10 +363,12 @@ return {
         time = function() return 300000 end
         mock.items[25] = { class = 7 }
         addon.Modules:enableAll()
+        IsShiftKeyDown = function() return true end
         withMarket({ format = 1, houses = { Horde = { t = 1, items = { [25] = "90:120:3:1:2:3" } } } }, function()
             GoldPilotDB = nil
             local old = tooltip()
             addon.Tooltip:add(old, { id = 25 })
+            assert(find(old.lines, "|cff8a8a8a0g 1s 20c|r"))
             assert(find(old.lines, "old data") and find(old.lines, addon.L.SELL_CONF_EXT))
             GoldPilotDB = { settings = { appPrices = false } }
             local disabled = tooltip()
@@ -271,8 +383,10 @@ return {
             ["25:3524"] = { last = { t = 99900, min = 1580, p50 = 1700, qty = 107, src = "OBS" } },
             ["25:3600"] = { last = { t = 99900, min = 2500, p50 = 2600, qty = 2, src = "OBS" } } } } }
         addon.Modules:enableAll()
+        IsShiftKeyDown = function() return true end
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25, hyperlink = "item:25::::::::::::1:9999" })
+        assert(find(frame.lines, "0g 17s 0c"), "la linea compacta usa la variante encontrada")
         assert(find(frame.lines, "Best option"), "muestra recomendación con la variante encontrada")
         assert(find(frame.lines, "0g 15s 80c"))
     end,

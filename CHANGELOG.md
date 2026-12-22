@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.62.0] - 2026-12-22
+
+Versión menor: cambia lo que se ve en el tooltip de objeto, sin tocar datos ni ajustes.
+
+### Añadido
+- Línea de cantidades en el tooltip: «Tienes N (banco M) · Cuenta T», a partir de las bolsas y el banco guardados de cada personaje. Con Mayús, el desglose por personaje.
+
+### Cambiado
+- Tooltip compacto: sin Mayús son dos líneas (cantidades y precio de subasta · vendedor · consejo), sin cabecera ni línea en blanco. Con Mayús aparece el detalle de antes (último visto, mediana, en venta, tendencia, comisión).
+
 ## [0.61.1] - 2026-12-22
 
 Versión de parche: solo corrige el dibujo de las pestañas.

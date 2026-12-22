@@ -66,6 +66,38 @@ local function statusBadges(db, itemID, key)
     if #badges > 0 then return table.concat(badges, " ") end
 end
 
+local function characterKey()
+    local ok, name = addon.Compat.call("UnitName", "player")
+    if not ok or type(name) ~= "string" or name == "" then name = "unknown" end
+    return name
+end
+
+local function keyCounts(character, key)
+    if type(character) ~= "table" then return 0, 0 end
+    local bags = type(character.bags) == "table" and tonumber(character.bags[key]) or 0
+    local bank = type(character.bank) == "table" and tonumber(character.bank[key]) or 0
+    if bags < 0 then bags = 0 end
+    if bank < 0 then bank = 0 end
+    return bags, bank
+end
+
+local function inventoryInfo(db, key)
+    local chars = type(db) == "table" and type(db.chars) == "table" and db.chars or {}
+    local ownBags, ownBank = keyCounts(chars[characterKey()], key)
+    local total = 0
+    local breakdown = {}
+    for charName, character in pairs(chars) do
+        local bags, bank = keyCounts(character, key)
+        if bags + bank > 0 then
+            total = total + bags + bank
+            breakdown[#breakdown + 1] = { name = charName, bags = bags, bank = bank }
+        end
+    end
+    if total <= 0 then return nil end
+    table.sort(breakdown, function(a, b) return tostring(a.name) < tostring(b.name) end)
+    return { own = ownBags + ownBank, ownBank = ownBank, total = total, breakdown = breakdown }
+end
+
 function Tooltip:add(tooltip, data)
     if not tooltip or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
     if inCombat() then return end
@@ -98,30 +130,60 @@ function Tooltip:add(tooltip, data)
     local stale = not ref and value.why and value.why.reason == "stale" and value.why.best or nil
     local shown = ref or stale
     local appPrice = shown and shown.class == "EXT" and shown or nil
-    if not observation and not vendor and not appPrice then return end
+    local fields = fieldSettings()
+    local L = addon.L
+    local dim = "|cff8a8a8a"
+    local expanded = IsShiftKeyDown and IsShiftKeyDown()
+    local inventory = inventoryInfo(db, key)
+
+    local function compactQuantityLines()
+        local lines = {}
+        if not inventory then return lines end
+        local text = string.format(L.TOOLTIP_HAVE, inventory.own)
+        if inventory.ownBank > 0 then text = text .. " " .. string.format(L.TOOLTIP_BANK, inventory.ownBank) end
+        if inventory.total ~= inventory.own then text = text .. " · " .. string.format(L.TOOLTIP_ACCOUNT, inventory.total) end
+        lines[#lines + 1] = text
+        if expanded then
+            for _, entry in ipairs(inventory.breakdown) do
+                lines[#lines + 1] = entry.name .. " · " .. L.INVENTORY_BAGS .. " " .. entry.bags
+                    .. " · " .. L.INVENTORY_BANK .. " " .. entry.bank
+            end
+        end
+        return lines
+    end
+
     if bound then
         if not vendor then return end
         local lines = {}
-        local fields = fieldSettings()
-        if fields.vendor then lines[#lines + 1] = { addon.L.TOOLTIP_ROW_VENDOR, addon.Theme.money(vendor) } end
-        if fields.advice then lines[#lines + 1] = { addon.L.TOOLTIP_ROW_ADVICE, "|cffffcc40" .. addon.L.TOOLTIP_SELLER .. "|r" } end
+        if fields.vendor then lines[#lines + 1] = { L.TOOLTIP_ROW_VENDOR, addon.Theme.money(vendor) } end
+        if fields.advice then lines[#lines + 1] = { L.TOOLTIP_ROW_ADVICE, "|cffffcc40" .. L.TOOLTIP_SELLER .. "|r" } end
         if #lines == 0 then return end
-        tooltip:AddLine(" ")
-        if tooltip.AddDoubleLine then
-            tooltip:AddDoubleLine(addon.L.TOOLTIP_HEADER, "", 1, 0.82, 0.2, 1, 1, 1)
-            for _, entry in ipairs(lines) do tooltip:AddDoubleLine(entry[1], entry[2], 0.78, 0.72, 0.55, 1, 1, 1) end
-        else
-            tooltip:AddLine(addon.L.TOOLTIP_HEADER)
-            for _, entry in ipairs(lines) do tooltip:AddLine(entry[1] .. ": " .. entry[2]) end
+        local segments = {}
+        if fields.vendor then segments[#segments + 1] = L.TOOLTIP_ROW_VENDOR .. " " .. addon.Theme.money(vendor) end
+        if fields.advice then segments[#segments + 1] = "|cffffcc40" .. L.TOOLTIP_SELLER .. "|r" end
+        for _, line in ipairs(compactQuantityLines()) do tooltip:AddLine(line, 1, 1, 1) end
+        if #segments > 0 then tooltip:AddLine(table.concat(segments, " · "), 1, 1, 1) end
+        if expanded then
+            tooltip:AddLine(" ")
+            if tooltip.AddDoubleLine then
+                tooltip:AddDoubleLine(L.TOOLTIP_HEADER, "", 1, 0.82, 0.2, 1, 1, 1)
+                for _, entry in ipairs(lines) do tooltip:AddDoubleLine(entry[1], entry[2], 0.78, 0.72, 0.55, 1, 1, 1) end
+            else
+                tooltip:AddLine(L.TOOLTIP_HEADER)
+                for _, entry in ipairs(lines) do tooltip:AddLine(entry[1] .. ": " .. entry[2]) end
+            end
+            if badges then tooltip:AddLine(badges, 1, 1, 1) end
         end
-        if badges then tooltip:AddLine(badges, 1, 1, 1) end
+        return
+    end
+
+    local hasPrice = observation or vendor or appPrice
+    if not hasPrice then
+        for _, line in ipairs(compactQuantityLines()) do tooltip:AddLine(line, 1, 1, 1) end
         return
     end
     local cut = db.houses and db.houses[houseKey] and db.houses[houseKey].cut
     local recommendation = addon.Advisor.recommend(vendor, ref and ref.price, cut)
-    local fields = fieldSettings()
-    local L = addon.L
-    local dim = "|cff8a8a8a"
 
     local rows = {}
     local function row(label, text) rows[#rows + 1] = { label, text } end
@@ -153,7 +215,6 @@ function Tooltip:add(tooltip, data)
         row(L.TOOLTIP_ROW_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION))
     end
 
-    local expanded = IsShiftKeyDown and IsShiftKeyDown()
     if expanded and observation then
         local saleText = string.format(L.TOOLTIP_UNITS, observation.qty)
         local appPrices = not addon.Settings or type(addon.Settings.get) ~= "function"
@@ -176,7 +237,28 @@ function Tooltip:add(tooltip, data)
     elseif expanded and not observation and not appPrice then
         row(L.TOOLTIP_ROW_FORSALE, dimmed(L.TOOLTIP_DETAILS_NONE))
     end
-    if #rows == 0 then return end
+
+    local segments = {}
+    local mainText
+    if fields.median then
+        local price = shown and shown.price or (observation and observation.p50)
+        if price then mainText = money(price, not ref or valueKey ~= key) end
+    elseif fields.last and observation then
+        mainText = money(observation.min, not ref or valueKey ~= key or appPrice ~= nil)
+    end
+    if mainText then segments[#segments + 1] = L.TOOLTIP_AUCTION .. " " .. mainText end
+    if fields.vendor and vendor then segments[#segments + 1] = L.TOOLTIP_ROW_VENDOR .. " " .. addon.Theme.money(vendor) end
+    if fields.advice and ref and recommendation.action then
+        local action = recommendation.action == "auction" and L.TOOLTIP_AUCTION or L.TOOLTIP_SELLER
+        local color = recommendation.action == "auction" and "|cff59e666" or "|cffffcc40"
+        segments[#segments + 1] = color .. action .. "|r"
+    end
+
+    local compact = compactQuantityLines()
+    if #segments > 0 then compact[#compact + 1] = table.concat(segments, " · ") end
+    if #compact == 0 and not (expanded and #rows > 0) then return end
+    for _, line in ipairs(compact) do tooltip:AddLine(line, 1, 1, 1) end
+    if not expanded or #rows == 0 then return end
 
     local info = ""
     local dated = appPrice or observation
