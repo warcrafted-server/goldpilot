@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.62.1] - 2026-12-22
+
+Versión de parche: reordena lo que 0.62.0 añadió al tooltip.
+
+### Cambiado
+- Tooltip compacto con cada dato en su fila (etiqueta a la izquierda y valor a la derecha): «Tienes», «Cuenta», «Subasta» y «Mejor opción». Se quita la fila de vendedor, que el juego ya muestra como «Precio de venta».
+
 ## [0.62.0] - 2026-12-22
 
 Versión menor: cambia lo que se ve en el tooltip de objeto, sin tocar datos ni ajustes.

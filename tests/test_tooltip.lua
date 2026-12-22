@@ -43,19 +43,19 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 2)
-        assert(frame.lines[1] == "You have 5 (bank 2)")
-        assert(string.find(frame.lines[2], "Auction 0g 1s 0c", 1, true))
-        assert(string.find(frame.lines[2], "Vendor 0g 0s 7c", 1, true))
-        assert(string.find(frame.lines[2], "Auction", 1, true))
+        assert(#frame.lines == 3)
+        assert(frame.lines[1] == "You have: 5 (bank 2)")
+        assert(string.find(frame.lines[2], "Auction: 0g 1s 0c", 1, true))
+        assert(string.find(frame.lines[3], "Best option: ", 1, true))
+        assert(not find(frame.lines, "Vendor"), "el precio de vendedor ya lo pone el juego")
         assert(not find(frame.lines, "GoldPilot") and not find(frame.lines, "Last seen"))
         local expanded = tooltip()
         IsShiftKeyDown = function() return true end
         addon.Tooltip:add(expanded, { id = 25 })
-        assert(expanded.lines[1] == "You have 5 (bank 2)")
-        assert(expanded.lines[2] == "Player · Bags 3 · Bank 2")
-        assert(string.find(expanded.lines[3], "Auction 0g 1s 0c", 1, true))
-        assert(string.find(expanded.lines[4], "GoldPilot", 1, true))
+        assert(expanded.lines[1] == "You have: 5 (bank 2)")
+        assert(expanded.lines[2] == "Player: Bags 3 · Bank 2")
+        assert(string.find(expanded.lines[3], "Auction: 0g 1s 0c", 1, true))
+        assert(string.find(expanded.lines[4], "Best option: ", 1, true) and find(expanded.lines, "GoldPilot"))
         assert(find(expanded.lines, "Vendor: 0g 0s 7c"))
         assert(find(expanded.lines, "Last seen: 0g 0s 80c"))
         assert(find(expanded.lines, "Median: 0g 1s 0c"))
@@ -70,7 +70,7 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 2 and frame.lines[1] == "You have 3")
+        assert(#frame.lines == 3 and frame.lines[1] == "You have: 3")
         assert(not find(frame.lines, "bank") and not find(frame.lines, "Account"))
     end,
     ["tooltip compacto con banco"] = function(addon, mock)
@@ -81,7 +81,7 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 2 and frame.lines[1] == "You have 5 (bank 2)")
+        assert(#frame.lines == 3 and frame.lines[1] == "You have: 5 (bank 2)")
         assert(not find(frame.lines, "Account"))
     end,
     ["tooltip compacto con alts muestra cuenta y desglose por personaje con Mayus"] = function(addon, mock)
@@ -95,14 +95,14 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 2 and frame.lines[1] == "You have 2 (bank 1) · Account 7")
+        assert(#frame.lines == 4 and frame.lines[1] == "You have: 2 (bank 1)" and frame.lines[2] == "Account: 7")
         local expanded = tooltip()
         IsShiftKeyDown = function() return true end
         addon.Tooltip:add(expanded, { id = 25 })
-        assert(expanded.lines[1] == "You have 2 (bank 1) · Account 7")
-        assert(expanded.lines[2] == "Alt · Bags 2 · Bank 3")
-        assert(expanded.lines[3] == "Player · Bags 1 · Bank 1")
-        assert(string.find(expanded.lines[4], "Auction 0g 1s 0c", 1, true))
+        assert(expanded.lines[1] == "You have: 2 (bank 1)" and expanded.lines[2] == "Account: 7")
+        assert(expanded.lines[3] == "Alt: Bags 2 · Bank 3")
+        assert(expanded.lines[4] == "Player: Bags 1 · Bank 1")
+        assert(string.find(expanded.lines[5], "Auction: 0g 1s 0c", 1, true))
         assert(find(expanded.lines, "GoldPilot"))
     end,
     ["tooltip compacto sin ejemplares no muestra linea de cantidades"] = function(addon, mock)
@@ -112,7 +112,6 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 1)
         assert(not find(frame.lines, "You have") and not find(frame.lines, "Account"))
     end,
     ["tooltip compacto sin ejemplares propios pero con alt muestra cero y cuenta"] = function(addon, mock)
@@ -123,11 +122,11 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 2 and frame.lines[1] == "You have 0 · Account 4")
+        assert(#frame.lines == 4 and frame.lines[1] == "You have: 0" and frame.lines[2] == "Account: 4")
         local expanded = tooltip()
         IsShiftKeyDown = function() return true end
         addon.Tooltip:add(expanded, { id = 25 })
-        assert(expanded.lines[2] == "Alt · Bags 4 · Bank 0")
+        assert(find(expanded.lines, "Alt: Bags 4 · Bank 0"))
         assert(not find(expanded.lines, "Player ·"))
     end,
     ["tooltip respeta las lineas desactivadas en ajustes"] = function(addon, mock)
@@ -137,7 +136,7 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.lines == 1 and find(frame.lines, "Auction 0g 0s 80c"))
+        assert(#frame.lines == 1 and find(frame.lines, "Auction: 0g 0s 80c"))
         assert(not find(frame.lines, "Vendor") and not find(frame.lines, "Best option"))
         GoldPilotDB.settings.tooltipFields.last = false
         local none = tooltip()
@@ -181,9 +180,10 @@ return {
         frame.doubles = {}
         function frame:AddDoubleLine(left, right) self.doubles[#self.doubles + 1] = { left, right } end
         addon.Tooltip:add(frame, { id = 25 })
-        assert(#frame.doubles == 7 and frame.doubles[1][1] == "GoldPilot" and string.find(frame.doubles[1][2], "ago", 1, true))
-        assert(frame.doubles[2][1] == "Vendor" and frame.doubles[3][1] == "Last seen")
-        assert(#frame.lines == 2 and string.find(frame.lines[1], "Auction", 1, true))
+        assert(frame.doubles[1][1] == "Auction" and frame.doubles[2][1] == "Best option")
+        assert(frame.doubles[3][1] == "GoldPilot" and string.find(frame.doubles[3][2], "ago", 1, true))
+        assert(frame.doubles[4][1] == "Vendor" and frame.doubles[5][1] == "Last seen")
+        assert(#frame.lines == 1 and frame.lines[1] == " ", "solo la línea en blanco que separa el detalle")
     end,
     ["tooltip muestra antiguedad en gris y ausencia de observacion"] = function(addon, mock)
         setup()
@@ -244,7 +244,7 @@ return {
         addon.Modules:enableAll()
         local first = tooltip()
         addon.Tooltip:add(first, { id = 25, hyperlink = "item:25::::::::::::1:111" })
-        assert(find(first.lines, "Auction 0g 1s 0c"))
+        assert(find(first.lines, "Auction: 0g 1s 0c"))
         local other = tooltip()
         addon.Tooltip:add(other, { id = 25, hyperlink = "item:25::::::::::::1:222" })
         -- Una variante no vista (enlaces de recetas con otros bonus) muestra la más barata, atenuada.
@@ -265,8 +265,7 @@ return {
         addon.Modules:enableAll()
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25, lines = { { leftText = "Soulbound" } } })
-        assert(#frame.lines == 1 and find(frame.lines, "Vendor 0g 0s 7c"))
-        assert(not find(frame.lines, "Auction") and not find(frame.lines, "Last seen") and not find(frame.lines, "GoldPilot"))
+        assert(#frame.lines == 0, "ligado y sin ejemplares: el juego ya pone el precio de vendedor")
         assert(addon.AuctionHouse:status().pending == 0)
         IsShiftKeyDown = function() return true end
         local expanded = tooltip()
@@ -294,7 +293,7 @@ return {
         } } }
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 2973 })
-        assert(find(frame.lines, "Auction 0g 5s 0c"))
+        assert(find(frame.lines, "Auction: 0g 5s 0c"))
     end,
     ["comando bags imprime el resumen"] = function(addon, mock)
         setup()
@@ -330,7 +329,7 @@ return {
                 mock.items[25] = vendor and { sell = 7, class = 7 } or { class = 7 }
                 local frame = tooltip()
                 addon.Tooltip:add(frame, { id = 25 })
-                assert(find(frame.lines, "Auction 0g 1s 20c"))
+                assert(find(frame.lines, "Auction: 0g 1s 20c"))
                 assert(not find(frame.lines, "Last seen") and not find(frame.lines, "no auction"))
                 IsShiftKeyDown = function() return true end
                 local expanded = tooltip()
