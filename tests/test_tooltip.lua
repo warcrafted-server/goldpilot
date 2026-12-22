@@ -165,17 +165,33 @@ return {
         addon.Tooltip:add(frame, { id = 25, hyperlink = "item:25::::::::::::1:777" })
         assert(find(frame.lines, "0g 37s 49c"), "usa el precio del id a secas")
     end,
-    ["tooltip no usa lineas dobles: todo pegado a la izquierda como el precio de venta del juego"] = function(addon, mock)
+    ["tooltip pone los precios en la columna derecha y recoloca el precio de venta del juego"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }
         GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } } }
         addon.Modules:enableAll()
         IsShiftKeyDown = function() return true end
+        SELL_PRICE = "Sell Price"
         local frame = tooltip()
-        frame.doubles = 0
-        function frame:AddDoubleLine() self.doubles = self.doubles + 1 end
+        frame.doubles = {}
+        function frame:AddDoubleLine(left, right) self.doubles[#self.doubles + 1] = { left, right } end
+        function frame:GetName() return "FakeTip" end
+        function frame:NumLines() return 2 end
+        frame.shownMoneyFrames = 1
+        local right = { text = "" }
+        function right:SetText(text) self.text = text end
+        function right:SetTextColor() end
+        function right:Show() self.shown = true end
+        FakeTipTextLeft1 = { GetText = function() return "Item" end }
+        FakeTipTextLeft2 = { GetText = function() return "Sell Price:" end }
+        FakeTipTextRight1, FakeTipTextRight2 = { SetText = function() end }, right
+        FakeTipMoneyFrame1 = { staticMoney = 50, IsShown = function() return true end, Hide = function(self) self.hidden = true end }
         addon.Tooltip:add(frame, { id = 25 })
-        assert(frame.doubles == 0 and #frame.lines == 2)
+        assert(string.find(right.text, "0g 0s 50c", 1, true) and right.shown and FakeTipMoneyFrame1.hidden)
+        assert(frame.doubles[1][1] == "Auction:" and string.find(frame.doubles[1][2], "0g 1s 0c", 1, true))
+        assert(frame.doubles[2][1] == "Last seen:" and #frame.lines == 0)
+        FakeTipTextLeft1, FakeTipTextLeft2, FakeTipTextRight1, FakeTipTextRight2, FakeTipMoneyFrame1 = nil, nil, nil, nil, nil
+        SELL_PRICE = nil
     end,
     ["tooltip muestra antiguedad en gris y ausencia de observacion"] = function(addon, mock)
         setup()

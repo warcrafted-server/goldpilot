@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.62.4] - 2026-12-22
+
+Versión de parche: alinea los precios del tooltip.
+
+### Cambiado
+- Los precios del tooltip («Subasta» y «Último visto») llevan la etiqueta a la izquierda y el importe a la derecha, y el «Precio de venta» del juego se recoloca a la misma columna derecha cuando el cliente lo dibuja con su marco de dinero (sin probar en el juego).
+
 ## [0.62.3] - 2026-12-22
 
 Versión de parche: ajusta el formato del tooltip de 0.62.2.

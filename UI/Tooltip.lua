@@ -98,11 +98,41 @@ local function inventoryInfo(db, key)
     return { own = ownBags + ownBank, ownBank = ownBank, total = total, breakdown = breakdown }
 end
 
+-- El «Precio de venta» del juego lleva su dinero en un marco pegado al texto. Se pasa a la columna
+-- derecha de su misma línea, igual que los precios de GoldPilot, para que se lean alineados.
+-- Si el cliente lo dibuja de otra manera no se toca nada.
+local function alignSellPrice(tooltip)
+    local label = _G.SELL_PRICE
+    local frames = tonumber(tooltip.shownMoneyFrames)
+    if type(label) ~= "string" or not frames or frames <= 0 or not tooltip.GetName or not tooltip.NumLines then return end
+    local name = tooltip:GetName()
+    if not name then return end
+    for index = 1, tooltip:NumLines() do
+        local left, right = _G[name .. "TextLeft" .. index], _G[name .. "TextRight" .. index]
+        local text = left and left.GetText and left:GetText()
+        if right and type(text) == "string" and string.find(text, label, 1, true) then
+            for number = 1, frames do
+                local money = _G[name .. "MoneyFrame" .. number]
+                local copper = money and money.IsShown and money:IsShown() and tonumber(money.staticMoney)
+                if copper then
+                    right:SetText(addon.Theme.money(copper))
+                    right:SetTextColor(1, 1, 1)
+                    right:Show()
+                    money:Hide()
+                    return
+                end
+            end
+            return
+        end
+    end
+end
+
 function Tooltip:add(tooltip, data)
     if not tooltip or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
     if inCombat() then return end
     local settings = GoldPilotDB and GoldPilotDB.settings
     if settings and settings.tooltip == false then return end
+    pcall(alignSellPrice, tooltip)
     local link = linkFromTooltip(tooltip, data)
     local itemID = itemIDFromTooltip(tooltip, data)
     if not itemID and link then itemID = addon.ItemKey.itemID(addon.ItemKey.fromLink(link, false)) end
@@ -137,11 +167,15 @@ function Tooltip:add(tooltip, data)
     local inventory = inventoryInfo(db, key)
 
     local function emitRows(rows)
-        -- Una línea por dato, pegada a la izquierda como el «Precio de venta» del juego, para que
-        -- los precios se lean alineados.
+        -- Los precios llevan la etiqueta a la izquierda y el importe a la derecha, como el «Precio de
+        -- venta» del juego; el resto de datos, en una sola línea.
         for _, entry in ipairs(rows) do
             local c = entry[3] or { 1, 1, 1 }
-            tooltip:AddLine(entry[1] .. ": " .. entry[2], c[1], c[2], c[3])
+            if entry.right and tooltip.AddDoubleLine then
+                tooltip:AddDoubleLine(entry[1] .. ":", entry[2], c[1], c[2], c[3], c[1], c[2], c[3])
+            else
+                tooltip:AddLine(entry[1] .. ": " .. entry[2], c[1], c[2], c[3])
+            end
         end
     end
 
@@ -193,13 +227,13 @@ function Tooltip:add(tooltip, data)
     local green = { 0.35, 0.9, 0.4 }
     local compact = {}
     if mainText then
-        compact[#compact + 1] = { L.TOOLTIP_AUCTION, mainText, best == "auction" and green or nil }
+        compact[#compact + 1] = { L.TOOLTIP_AUCTION, mainText, best == "auction" and green or nil, right = true }
     elseif fields.last or fields.median then
-        compact[#compact + 1] = { L.TOOLTIP_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION) }
+        compact[#compact + 1] = { L.TOOLTIP_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION), right = true }
     end
     -- Con Mayús solo se añade el último precio visto, además de la mediana ya mostrada.
     if expanded and lastText and fields.median then
-        compact[#compact + 1] = { L.TOOLTIP_ROW_LAST, lastText }
+        compact[#compact + 1] = { L.TOOLTIP_ROW_LAST, lastText, right = true }
     end
     for _, entry in ipairs(compactQuantityRows()) do compact[#compact + 1] = entry end
     emitRows(compact)
