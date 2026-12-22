@@ -113,6 +113,19 @@ local function padRight(text)
     return text .. "   "
 end
 
+-- El cuadro se ajusta al ancho del texto de la izquierda de cada línea: al pasar el precio a la
+-- derecha hay que dar a ese texto el ancho que necesita, o el precio pisa la etiqueta.
+local function reserveWidth(left, right, head)
+    if not (left.GetStringWidth and right.GetStringWidth and left.SetText) then return end
+    left:SetText(head)
+    local base = left:GetStringWidth()
+    left:SetText(head .. string.rep(" ", 10))
+    local perSpace = ((left:GetStringWidth() or base) - (base or 0)) / 10
+    local needed = right:GetStringWidth()
+    if not (perSpace and perSpace > 0 and needed) then left:SetText(head); return end
+    left:SetText(head .. string.rep(" ", math.ceil((needed + 16) / perSpace)))
+end
+
 -- El «Precio de venta» del juego se pasa a la columna derecha de su misma línea, igual que los
 -- precios de GoldPilot, para que se lean alineados. Puede venir con un marco de dinero aparte o como
 -- texto con las monedas dentro; si no es ninguno de los dos no se toca nada.
@@ -134,6 +147,7 @@ local function alignSellPrice(tooltip, unitCopper)
                     right:SetTextColor(1, 1, 1)
                     right:Show()
                     money:Hide()
+                    reserveWidth(left, right, (string.gsub(text, "%s+$", "")))
                     if tooltip.Show then tooltip:Show() end
                     return
                 end
@@ -144,6 +158,7 @@ local function alignSellPrice(tooltip, unitCopper)
                 right:SetText(padRight(unitCopper and addon.Theme.money(unitCopper) or tail))
                 right:SetTextColor(1, 1, 1)
                 right:Show()
+                reserveWidth(left, right, head)
                 -- Sin volver a medir, el cuadro se queda estrecho y el precio pisa el texto.
                 if tooltip.Show then tooltip:Show() end
             end

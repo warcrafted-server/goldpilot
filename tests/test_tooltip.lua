@@ -142,14 +142,17 @@ return {
         function frame:GetName() return "StackTip" end
         function frame:NumLines() return 1 end
         local leftText = "Sell Price: 1g 40s 0c"
-        StackTipTextLeft1 = { GetText = function() return leftText end, SetText = function(_, text) leftText = text end }
-        local right = { SetText = function(self, text) self.text = text end, SetTextColor = function() end, Show = function() end }
+        StackTipTextLeft1 = { GetText = function() return leftText end, SetText = function(_, text) leftText = text end,
+            GetStringWidth = function() return #leftText * 5 end }
+        local right = { SetText = function(self, text) self.text = text end, SetTextColor = function() end, Show = function() end,
+            GetStringWidth = function(self) return #(self.text or "") * 5 end }
         StackTipTextRight1 = right
         frame.shown = 0
         function frame:Show() self.shown = self.shown + 1 end
         addon.Tooltip:add(frame, { id = 25 })
-        assert(leftText == "Sell Price:" and string.find(right.text, "0g 0s 7c", 1, true), "7 cobres por unidad, no el total de la pila")
+        assert(leftText:match("^Sell Price: *$") and string.find(right.text, "0g 0s 7c", 1, true), "7 cobres por unidad, no el total de la pila")
         assert(frame.shown >= 1, "se vuelve a medir el cuadro para que el precio no pise el texto")
+        assert(#leftText > #"Sell Price:" + 8 and leftText:sub(1, 11) == "Sell Price:" and leftText:match("^Sell Price: *$"), "el texto de la izquierda reserva ancho para el precio")
         StackTipTextLeft1, StackTipTextRight1, C_Container, SELL_PRICE = nil, nil, nil, nil
     end,
     ["tooltip colorea el nombre de cada personaje con el color de su clase"] = function(addon, mock)
@@ -271,7 +274,7 @@ return {
         local inline = tooltip()
         inline.GetName, inline.NumLines, inline.shownMoneyFrames = frame.GetName, frame.NumLines, 0
         addon.Tooltip:add(inline, { id = 25 })
-        assert(leftText == "Sell Price:" and string.find(right.text, "50 |TInterface", 1, true) and right.shown)
+        assert(leftText:match("^Sell Price: *$") and string.find(right.text, "50 |TInterface", 1, true) and right.shown)
         FakeTipTextLeft1, FakeTipTextLeft2, FakeTipTextRight1, FakeTipTextRight2, FakeTipMoneyFrame1 = nil, nil, nil, nil, nil
         SELL_PRICE = nil
     end,

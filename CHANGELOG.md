@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.63.3] - 2026-12-22
+
+Versión de parche: segundo intento contra el solape del precio de venta.
+
+### Corregido
+- El precio de venta recolocado a la derecha seguía pisando la etiqueta en tooltips estrechos, porque el cuadro se ajusta al texto de la izquierda. Ahora ese texto reserva con espacios el ancho que necesita el precio.
+
 ## [0.63.2] - 2026-12-22
 
 Versión de parche: precios por unidad y arreglo del solape en tooltips estrechos.
