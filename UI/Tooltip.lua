@@ -149,6 +149,25 @@ local function alignSellPrice(tooltip)
     end
 end
 
+-- Unidades de la pila sobre la que está el ratón (bolsas): el «Precio de venta» del juego suma toda
+-- la pila, así que los precios de subasta se muestran sobre la misma base. Sin pila, 1.
+local function stackCount(tooltip, itemID)
+    local owner = tooltip.GetOwner and tooltip:GetOwner()
+    local container = rawget(_G, "C_Container")
+    if type(owner) ~= "table" or type(container) ~= "table" or type(container.GetContainerItemInfo) ~= "function" then return 1 end
+    local bag, slot
+    if type(owner.GetBagID) == "function" and type(owner.GetID) == "function" then
+        bag, slot = owner:GetBagID(), owner:GetID()
+    elseif type(owner.GetParent) == "function" and type(owner.GetID) == "function" then
+        local parent = owner:GetParent()
+        bag, slot = parent and parent.GetID and parent:GetID(), owner:GetID()
+    end
+    if bag == nil or slot == nil then return 1 end
+    local ok, info = pcall(container.GetContainerItemInfo, bag, slot)
+    local count = ok and type(info) == "table" and info.itemID == itemID and tonumber(info.stackCount) or 1
+    return count > 1 and count or 1
+end
+
 function Tooltip:add(tooltip, data)
     if not tooltip or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
     if inCombat() then return end
@@ -233,7 +252,12 @@ function Tooltip:add(tooltip, data)
     local recommendation = addon.Advisor.recommend(vendor, ref and ref.price, cut)
 
     local function dimmed(text) return dim .. text .. "|r" end
-    local function money(copper, isStale) return isStale and dimmed(addon.Theme.money(copper)) or addon.Theme.money(copper) end
+    local count = stackCount(tooltip, itemID)
+    local function money(copper, isStale)
+        copper = copper * count
+        return isStale and dimmed(addon.Theme.money(copper)) or addon.Theme.money(copper)
+    end
+    local auctionLabel = count > 1 and (L.TOOLTIP_AUCTION .. " ×" .. count) or L.TOOLTIP_AUCTION
 
     -- «Subasta» va justo debajo del «Precio de venta» del juego para compararlos; si la subasta es la
     -- mejor opción, en verde.
@@ -249,7 +273,7 @@ function Tooltip:add(tooltip, data)
     local green = { 0.35, 0.9, 0.4 }
     local compact = {}
     if mainText then
-        compact[#compact + 1] = { L.TOOLTIP_AUCTION, mainText, best == "auction" and green or nil, right = true }
+        compact[#compact + 1] = { auctionLabel, mainText, best == "auction" and green or nil, right = true }
     elseif fields.last or fields.median then
         compact[#compact + 1] = { L.TOOLTIP_AUCTION, dimmed(L.TOOLTIP_NO_AUCTION), right = true }
     end

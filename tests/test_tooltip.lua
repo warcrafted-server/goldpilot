@@ -100,6 +100,29 @@ return {
         assert(find(expanded.lines, "Auction: 0g 1s 0c"))
         assert(not find(expanded.lines, "GoldPilot"), "sin cabecera")
     end,
+    ["tooltip multiplica la subasta por las unidades de la pila bajo el ratón"] = function(addon, mock)
+        setup()
+        mock.items[25] = { sell = 7, class = 7 }
+        GoldPilotDB = { houses = { Horde = {} }, prices = { Horde = { [25] = observation() } } }
+        addon.Modules:enableAll()
+        C_Container = { GetContainerItemInfo = function(bag, slot)
+            if bag == 1 and slot == 3 then return { itemID = 25, stackCount = 20 } end
+        end }
+        local function withOwner(bag, slot)
+            local frame = tooltip()
+            local parent = { GetID = function() return bag end }
+            local owner = { GetID = function() return slot end, GetParent = function() return parent end }
+            function frame:GetOwner() return owner end
+            return frame
+        end
+        local stack = withOwner(1, 3)
+        addon.Tooltip:add(stack, { id = 25 })
+        assert(find(stack.lines, "Auction ×20: 0g 20s 0c"), "1s por unidad por 20 unidades")
+        local single = withOwner(1, 4)
+        addon.Tooltip:add(single, { id = 25 })
+        assert(find(single.lines, "Auction: 0g 1s 0c") and not find(single.lines, "×"))
+        C_Container = nil
+    end,
     ["tooltip colorea el nombre de cada personaje con el color de su clase"] = function(addon, mock)
         setup()
         mock.items[25] = { sell = 7, class = 7 }

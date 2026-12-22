@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.63.1] - 2026-12-22
+
+Versión de parche: los precios de subasta del tooltip van sobre la misma base que el precio de venta del juego.
+
+### Corregido
+- Con una pila en las bolsas, «Subasta» y «Último visto» multiplican por sus unidades (se indica «Subasta ×20»), igual que el «Precio de venta» del juego, que suma toda la pila. Antes comparaba la pila entera con una sola unidad.
+
 ## [0.63.0] - 2026-12-22
 
 Versión menor: añade un dato guardado por personaje (compatible: los que no lo tienen salen sin color).
