@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.64.0] - 2026-12-23
+
+Versión menor: nuevo aspecto de la ventana.
+
+### Cambiado
+- La ventana de GoldPilot tiene el fondo, los paneles y los colores de la ventana de profesiones del juego, sin azul.
+
 ## [0.63.3] - 2026-12-22
 
 Versión de parche: segundo intento contra el solape del precio de venta.

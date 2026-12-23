@@ -3,6 +3,16 @@ local _, addon = ...
 addon.Widgets = {}
 local Widgets = addon.Widgets
 
+-- Paleta de la ventana de profesiones del juego: fondos marrones y bordes de bronce, sin azul.
+local BACKGROUND = { 0.10, 0.07, 0.04, 0.92 }
+local BORDER = { 0.62, 0.50, 0.30, 1 }
+local BORDER_DIM = { 0.45, 0.35, 0.22, 1 }
+local RULE = { 0.52, 0.40, 0.24, 0.8 }
+local ROW_SELECTED = { 0.60, 0.45, 0.15, 0.35 }
+local PANEL_BG = { 0.07, 0.05, 0.03, 0.80 }
+local PANEL_BORDER = { 0.62, 0.50, 0.32, 1 }
+local ROW_COLOR = { 0.89, 0.86, 0.84 }
+
 local function inCombat()
     return InCombatLockdown and InCombatLockdown()
 end
@@ -41,7 +51,7 @@ local function applyGradient(tex, orientation, topOrLeft, bottomOrRight)
 end
 
 local function addBorder4(frame, color, layer)
-    color = color or { 0.3, 0.3, 0.32, 1 }
+    color = color or BORDER_DIM
     local border = { color = color }
     local function edge(first, second, axis)
         local tex = frame:CreateTexture(nil, layer or "BORDER")
@@ -109,26 +119,96 @@ local function selectionBand(button)
     return band
 end
 
+local function hasAtlas(name)
+    if type(name) ~= "string" then return false end
+    if type(C_Texture) ~= "table" or type(C_Texture.GetAtlasInfo) ~= "function" then return false end
+    local ok, info = pcall(C_Texture.GetAtlasInfo, name)
+    return ok and info ~= nil
+end
+
+local function setAtlas(texture, name, useSize)
+    if not hasAtlas(name) or type(texture.SetAtlas) ~= "function" then return false end
+    local ok = pcall(texture.SetAtlas, texture, name, useSize)
+    return ok
+end
+
+local LIST_BG_ATLAS = "Professions-background-summarylist"
+-- Marco interior de los paneles: esquinas de 6 px y bordes de 3 px.
+local INNER = {
+    { "UI-Frame-InnerTopLeft", "TOPLEFT" }, { "UI-Frame-InnerTopRight", "TOPRIGHT" },
+    { "UI-Frame-InnerBotLeftCorner", "BOTTOMLEFT" }, { "UI-Frame-InnerBotRight", "BOTTOMRIGHT" },
+}
+
+local function innerFrame(panel)
+    local corners, created = {}, {}
+    local function newTexture()
+        local texture = panel:CreateTexture(nil, "BORDER")
+        created[#created + 1] = texture
+        return texture
+    end
+    local function discard()
+        for _, texture in ipairs(created) do
+            if texture.Hide then texture:Hide() end
+        end
+    end
+    for _, piece in ipairs(INNER) do
+        local texture = newTexture()
+        if not setAtlas(texture, piece[1], true) then
+            discard()
+            return false
+        end
+        texture:SetPoint(piece[2], panel, piece[2], 0, 0)
+        corners[piece[2]] = texture
+    end
+    local function edge(atlas, a, ap, b, bp)
+        local texture = newTexture()
+        if not setAtlas(texture, atlas, true) then
+            texture:Hide()
+            return
+        end
+        texture:SetPoint(ap[1], corners[a], ap[2], 0, 0)
+        texture:SetPoint(bp[1], corners[b], bp[2], 0, 0)
+    end
+    edge("_UI-Frame-InnerTopTile", "TOPLEFT", { "TOPLEFT", "TOPRIGHT" }, "TOPRIGHT", { "TOPRIGHT", "TOPLEFT" })
+    edge("_UI-Frame-InnerBotTile", "BOTTOMLEFT", { "BOTTOMLEFT", "BOTTOMRIGHT" }, "BOTTOMRIGHT", { "BOTTOMRIGHT", "BOTTOMLEFT" })
+    edge("!UI-Frame-InnerLeftTile", "TOPLEFT", { "TOPLEFT", "BOTTOMLEFT" }, "BOTTOMLEFT", { "BOTTOMLEFT", "TOPLEFT" })
+    edge("!UI-Frame-InnerRightTile", "TOPRIGHT", { "TOPRIGHT", "BOTTOMRIGHT" }, "BOTTOMRIGHT", { "BOTTOMRIGHT", "TOPRIGHT" })
+    return true
+end
+
 local function backdrop(object, color)
-    color = color or { 0.12, 0.12, 0.22, 0.96 }
-    solidBackground(object, { color[1], color[2], color[3], 1 })
+    if type(object.CreateTexture) == "function" and hasAtlas(LIST_BG_ATLAS) then
+        local fill = object:CreateTexture(nil, "BACKGROUND")
+        if setAtlas(fill, LIST_BG_ATLAS) then
+            if innerFrame(object) then
+                fill:SetPoint("TOPLEFT", object, "TOPLEFT", 2, -2)
+                fill:SetPoint("BOTTOMRIGHT", object, "BOTTOMRIGHT", -2, 2)
+                object.atlasBackground = fill
+                return
+            end
+        end
+        if fill.Hide then fill:Hide() end
+    end
+    color = color or PANEL_BG
+    solidBackground(object, { color[1], color[2], color[3], color[4] or 1 })
     if object.SetBackdrop then
         pcall(object.SetBackdrop, object, {
-            bgFile = "Interface/Tooltips/UI-Tooltip-Background", edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
+            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
             tile = true, tileSize = 16, edgeSize = 12,
             insets = { left = 3, right = 3, top = 3, bottom = 3 },
         })
     end
     if object.SetBackdropColor then pcall(object.SetBackdropColor, object, unpack(color)) end
-    if object.SetBackdropBorderColor then pcall(object.SetBackdropBorderColor, object, 0.5, 0.4, 0.26, 1) end
+    if object.SetBackdropBorderColor then pcall(object.SetBackdropBorderColor, object, unpack(PANEL_BORDER)) end
 end
 
-local TEXT_COLOR = { 0.83, 0.83, 0.83 }
+local TEXT_COLOR = ROW_COLOR
 
 local function text(parent, value, size, color)
     local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     if label.SetFont then label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), size or 12, "") end
-    if label.SetTextColor then label:SetTextColor(unpack(color or { 0.83, 0.83, 0.83 })) end
+    if label.SetTextColor then label:SetTextColor(unpack(color or ROW_COLOR)) end
     label:SetText(value or "")
     return label
 end
@@ -151,12 +231,19 @@ function Widgets.window(name, title, width, height)
     if native then
         if root.SetTitle then pcall(root.SetTitle, root, title) end
         if root.SetPortraitToAsset then pcall(root.SetPortraitToAsset, root, addon.Theme.iconPath()) end
-        solidBackground(root, { 0.08, 0.08, 0.16, 0.92 })
+        local painted = addon.Skin and addon.Skin.Background and addon.Skin.Background(root)
+        local fill
+        if painted then
+            fill = root.goldpilotBackground
+        else
+            solidBackground(root, BACKGROUND)
+            fill = root.solidFill
+        end
         -- El relleno no debe asomar por fuera del marco.
-        if root.solidFill and root.solidFill.ClearAllPoints then
-            root.solidFill:ClearAllPoints()
-            root.solidFill:SetPoint("TOPLEFT", root, "TOPLEFT", 3, -22)
-            root.solidFill:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -3, 3)
+        if fill and fill.ClearAllPoints then
+            fill:ClearAllPoints()
+            fill:SetPoint("TOPLEFT", root, "TOPLEFT", 3, -22)
+            fill:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -3, 3)
         end
         root.closeButton = root.CloseButton
     else
@@ -275,7 +362,7 @@ end
 function Widgets.panel(parent, level)
     local panel = frame("Frame", nil, parent, "BackdropTemplate")
     if panel.SetFrameLevel and level then panel:SetFrameLevel(math.max(0, level)) end
-    backdrop(panel, { 0.09, 0.09, 0.18, 1 })
+    backdrop(panel, { 0.05, 0.035, 0.02, 1 })
     return panel
 end
 
@@ -284,7 +371,7 @@ function Widgets.sidePanel(parent, title, width)
     local panel = frame("Frame", nil, parent, "BackdropTemplate")
     panel:SetSize(width, 100)
     panel:SetFrameStrata("DIALOG")
-    backdrop(panel, { 0.09, 0.09, 0.18, 0.97 })
+    backdrop(panel, { 0.05, 0.035, 0.02, 0.97 })
     panel.icon = panel:CreateTexture(nil, "ARTWORK")
     panel.icon:SetSize(16, 16)
     panel.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -8)
@@ -295,7 +382,7 @@ function Widgets.sidePanel(parent, title, width)
     panel.separator:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -30)
     panel.separator:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -30)
     panel.separator:SetHeight(1)
-    panel.separator:SetColorTexture(0.39, 0.39, 0.39, 0.6)
+    panel.separator:SetColorTexture(unpack(RULE))
     panel.contentTop = 36
     return panel
 end
@@ -306,11 +393,11 @@ function Widgets.selector(parent, width)
     button:SetSize(width, 24)
     local border = button:CreateTexture(nil, "BACKGROUND")
     border:SetAllPoints()
-    border:SetColorTexture(0.36, 0.36, 0.38, 1)
+    border:SetColorTexture(unpack(BORDER_DIM))
     local fill = button:CreateTexture(nil, "BORDER")
     fill:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
-    fill:SetColorTexture(0.1, 0.1, 0.2, 1)
+    fill:SetColorTexture(0.05, 0.035, 0.02, 1)
     local arrow = button:CreateTexture(nil, "ARTWORK")
     arrow:SetSize(14, 14)
     arrow:SetPoint("RIGHT", button, "RIGHT", -5, 0)
@@ -326,11 +413,11 @@ function Widgets.subTab(parent, width, label)
     button:SetSize(width or 96, 24)
     local border = button:CreateTexture(nil, "BACKGROUND")
     border:SetAllPoints()
-    border:SetColorTexture(0.36, 0.36, 0.38, 1)
+    border:SetColorTexture(unpack(BORDER_DIM))
     local fill = button:CreateTexture(nil, "BORDER")
     fill:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     fill:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
-    fill:SetColorTexture(0.1, 0.1, 0.2, 1)
+    fill:SetColorTexture(0.05, 0.035, 0.02, 1)
     button.fill = fill
     local line = button:CreateTexture(nil, "ARTWORK")
     line:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
@@ -348,11 +435,11 @@ function Widgets.subTab(parent, width, label)
         self.active = active == true
         if active then
             self.line:Show()
-            self.fill:SetColorTexture(0.22, 0.22, 0.32, 1)
+            self.fill:SetColorTexture(0.26, 0.18, 0.09, 1)
             self.label:SetText("|cffffd100" .. self.caption .. "|r")
         else
             self.line:Hide()
-            self.fill:SetColorTexture(0.1, 0.1, 0.2, 1)
+            self.fill:SetColorTexture(0.05, 0.035, 0.02, 1)
             self.label:SetText(self.caption)
         end
     end
@@ -406,11 +493,11 @@ function Widgets.list(parent, onSelect, width)
         row.divider:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
         row.divider:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
         if row.divider.SetHeight then row.divider:SetHeight(1) end
-        row.divider:SetColorTexture(0.23, 0.23, 0.33, 0.65)
+        row.divider:SetColorTexture(unpack(RULE))
         row.iconBorder = row:CreateTexture(nil, "BORDER")
         if row.iconBorder.SetSize then row.iconBorder:SetSize(22, 22) end
         row.iconBorder:SetPoint("LEFT", row, "LEFT", 7, 0)
-        row.iconBorder:SetColorTexture(0.39, 0.39, 0.4, 1)
+        row.iconBorder:SetColorTexture(unpack(BORDER_DIM))
         row.iconBorder:Hide()
         row.band = selectionBand(row)
         hoverGlow(row)
@@ -479,8 +566,7 @@ function Widgets.list(parent, onSelect, width)
                 row.iconBorder:Hide()
             end
             if scroll.selected ~= nil and (data.key or dataIndex) == scroll.selected then
-                applyGradient(row.background, "HORIZONTAL",
-                    { 0.27, 0.27, 0.28, 0.95 }, { 0.13, 0.13, 0.23, 0.88 })
+                applyGradient(row.background, "HORIZONTAL", ROW_SELECTED, ROW_SELECTED)
                 row.band:SetColorTexture(0.9, 0.72, 0.29, 1)
                 row.band:Show()
             else
@@ -542,7 +628,7 @@ local function stringWidth(label)
 end
 
 local DETAIL_BOX_STYLES = {
-    dark = { fill = { 0.11, 0.11, 0.21, 0.95 }, border = { 0.3, 0.3, 0.31, 0.9 } },
+    dark = { fill = { 0.05, 0.035, 0.02, 0.95 }, border = { 0.45, 0.35, 0.22, 0.9 } },
     green = { fill = { 0.10, 0.22, 0.12, 0.92 }, border = { 0.24, 0.52, 0.28, 0.95 } },
     gold = { fill = { 0.26, 0.19, 0.08, 0.92 }, border = { 0.62, 0.47, 0.22, 0.95 } },
 }
@@ -561,7 +647,7 @@ function Widgets.detail(parent)
     local panel = frame("Frame", nil, parent, "BackdropTemplate")
     panel:SetPoint("TOPLEFT", parent, "TOPLEFT", 352, -84)
     panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -16, 16)
-    backdrop(panel, { 0.09, 0.09, 0.18, 0.95 })
+    backdrop(panel, { 0.05, 0.035, 0.02, 0.95 })
     local scroll = frame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 6, -6)
     scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -24, 6)
@@ -615,7 +701,7 @@ function Widgets.detail(parent)
     local function createBox()
         local fill = content:CreateTexture(nil, "BACKGROUND")
         local box = { fill = fill, bg = fill, hidden = true, visible = false }
-        local border = { color = { 0.3, 0.3, 0.31, 0.9 } }
+        local border = { color = { 0.45, 0.35, 0.22, 0.9 } }
         local function edge(first, second, axis)
             local tex = content:CreateTexture(nil, "BORDER")
             tex:SetPoint(first, fill, first, 0, 0)
@@ -691,7 +777,7 @@ function Widgets.detail(parent)
                 label:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -6)
             end
             label:SetText(line.text or "")
-            if label.SetTextColor then label:SetTextColor(unpack(line.color or { 0.83, 0.83, 0.83 })) end
+            if label.SetTextColor then label:SetTextColor(unpack(line.color or ROW_COLOR)) end
             label:Show()
             local height = detailLineHeight(label, line, line.text, width)
             if line.right then
@@ -756,11 +842,11 @@ function Widgets.cards(parent, onSelect, width)
         button:SetSize(width, 56)
         button.fill = button:CreateTexture(nil, "BACKGROUND")
         button.fill:SetAllPoints()
-        button.border = addBorder4(button, { 0.3, 0.3, 0.32, 1 }, "BORDER")
+        button.border = addBorder4(button, BORDER_DIM, "BORDER")
         button.iconBorder = button:CreateTexture(nil, "BORDER")
         if button.iconBorder.SetSize then button.iconBorder:SetSize(34, 34) end
         button.iconBorder:SetPoint("LEFT", button, "LEFT", 9, 0)
-        button.iconBorder:SetColorTexture(0.39, 0.39, 0.4, 1)
+        button.iconBorder:SetColorTexture(unpack(BORDER_DIM))
         button.icon = button:CreateTexture(nil, "ARTWORK")
         button.icon:SetSize(32, 32)
         button.icon:SetPoint("LEFT", button, "LEFT", 10, 0)
@@ -771,7 +857,7 @@ function Widgets.cards(parent, onSelect, width)
         button.amount = text(button, "", 13)
         button.confidence = text(button, "", 10, { 0.57, 0.57, 0.57 })
         button.confBg = button:CreateTexture(nil, "BORDER")
-        button.confBg:SetColorTexture(0.13, 0.13, 0.23, 0.78)
+        button.confBg:SetColorTexture(0.16, 0.11, 0.06, 0.78)
         button.confBg:Hide()
         button.band = button:CreateTexture(nil, "OVERLAY")
         button.band:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
@@ -799,12 +885,12 @@ function Widgets.cards(parent, onSelect, width)
             local selected = data.key == self.selectedKey
             if selected then
                 applyGradient(button.fill, "VERTICAL",
-                    { 0.2, 0.2, 0.3, 0.95 }, { 0.13, 0.13, 0.23, 0.9 })
-                button.border:setColor({ 0.44, 0.44, 0.44, 1 })
+                    { 0.26, 0.18, 0.09, 0.95 }, { 0.16, 0.11, 0.06, 0.9 })
+                button.border:setColor(BORDER)
             else
                 applyGradient(button.fill, "VERTICAL",
-                    { 0.09, 0.09, 0.18, 0.88 }, { 0.06, 0.06, 0.12, 0.85 })
-                button.border:setColor({ 0.3, 0.3, 0.32, 1 })
+                    { 0.10, 0.07, 0.04, 0.88 }, { 0.05, 0.035, 0.02, 0.85 })
+                button.border:setColor(BORDER_DIM)
             end
             button.band:SetColorTexture(unpack(data.accent or { 0.6, 0.6, 0.6 }))
             button.icon:SetTexture(data.icon or "")
@@ -859,9 +945,9 @@ function Widgets.metrics(parent, values)
         local fill = item:CreateTexture(nil, "BACKGROUND")
         fill:SetAllPoints()
         applyGradient(fill, "VERTICAL",
-            { 0.15, 0.15, 0.25, 0.96 }, { 0.08, 0.08, 0.16, 0.96 })
+            { 0.16, 0.11, 0.06, 0.96 }, { 0.05, 0.035, 0.02, 0.96 })
         item.fill = fill
-        local border = addBorder4(item, { 0.3, 0.3, 0.32, 1 }, "BORDER")
+        local border = addBorder4(item, BORDER_DIM, "BORDER")
         item.edge = border
         item.border = border
         local topLine = item:CreateTexture(nil, "ARTWORK")
@@ -960,9 +1046,9 @@ function Widgets.searchBox(parent, width, placeholder, onChange)
     if box.SetTextInsets then pcall(box.SetTextInsets, box, 8, 4, 8, 4) end
     box.fill = box:CreateTexture(nil, "BACKGROUND")
     box.fill:SetAllPoints()
-    box.fill:SetColorTexture(0.05, 0.05, 0.11, 0.98)
+    box.fill:SetColorTexture(0.05, 0.035, 0.02, 0.98)
     box.background = box.fill
-    local bronze = { 0.35, 0.35, 0.37, 1 }
+    local bronze = BORDER_DIM
     local gold = { 0.83, 0.65, 0.29, 1 }
     local border = addBorder4(box, bronze, "BORDER")
     box.border = border
@@ -1053,8 +1139,8 @@ function Widgets.goldButton(parent, width, height, label)
     button.fill = button:CreateTexture(nil, "BACKGROUND")
     button.fill:SetAllPoints()
     applyGradient(button.fill, "VERTICAL",
-        { 0.21, 0.21, 0.31, 1 }, { 0.13, 0.13, 0.23, 1 })
-    local bronze = { 0.4, 0.4, 0.4, 1 }
+        { 0.26, 0.18, 0.09, 1 }, { 0.16, 0.11, 0.06, 1 })
+    local bronze = BORDER
     button.border = addBorder4(button, bronze, "BORDER")
     hoverGlow(button)
     if button.SetNormalFontObject then button:SetNormalFontObject("GameFontNormal") end
@@ -1065,7 +1151,7 @@ function Widgets.goldButton(parent, width, height, label)
     button.text = caption
     local goldColor = { 0.96, 0.84, 0.48 }
     local dimColor = { 0.5, 0.5, 0.5, 0.85 }
-    local dimBorder = { 0.31, 0.31, 0.32, 0.8 }
+    local dimBorder = { 0.45, 0.35, 0.22, 0.8 }
     local nativeSetEnabled = button.SetEnabled
     local function paint()
         if caption.SetTextColor then caption:SetTextColor(unpack(button.disabled and dimColor or goldColor)) end

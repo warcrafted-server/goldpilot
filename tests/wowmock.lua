@@ -60,6 +60,7 @@ function CreateFrame(kind, name, parent, template)
     function frame:SetHighlightTexture(value) self.highlight = value end
     function frame:SetBackdrop(value) self.backdrop = value end
     function frame:SetBackdropColor(...) self.backdropColor = { ... } end
+    function frame:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end
     function frame:StartMoving() self.moving = true end
     function frame:StopMovingOrSizing() self.moving = false end
     function frame:Hide() self.hidden = true end
@@ -68,6 +69,8 @@ function CreateFrame(kind, name, parent, template)
         local texture = {}
         function texture:SetAllPoints() end
         function texture:SetTexture(value) self.texture = value end
+        function texture:SetAtlas(atlas, useSize) self.atlas, self.useSize = atlas, useSize end
+        function texture:IsShown() return not self.hidden end
         function texture:SetSize(w, h) self.width, self.height = w, h end
         function texture:SetWidth(value) self.width = value end
         function texture:SetHeight(value) self.height = value end
@@ -75,6 +78,8 @@ function CreateFrame(kind, name, parent, template)
         function texture:SetAllPoints() end
         function texture:SetColorTexture(...) self.color = { ... } end
         function texture:SetTexCoord(...) self.texCoord = { ... } end
+        function texture:ClearAllPoints() self.point = nil end
+        function texture:SetAlpha(value) self.alpha = value end
         function texture:SetBlendMode(value) self.blendMode = value end
         function texture:SetShown(value) self.hidden = not value end
         function texture:Show() self.hidden = false end

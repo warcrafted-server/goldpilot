@@ -8,7 +8,7 @@ local GOLD = { 0.9, 0.72, 0.29 }
 local RED, GREEN, PALE, GRAY = { 1, 0.3, 0.25 }, { 0.4, 0.9, 0.4 }, { 0.76, 0.76, 0.76 }, { 0.65, 0.65, 0.65 }
 local ROW_UNDERCUT = { 0.18, 0.09, 0.08, 0.72 }
 local BAND_RED = { 0.9, 0.32, 0.28, 1 }
-local ROW_EVEN, ROW_ODD = { 0.14, 0.14, 0.24, 0.45 }, { 0.09, 0.09, 0.18, 0.2 }
+local ROW_EVEN, ROW_ODD = { 0.16, 0.11, 0.06, 0.45 }, { 0.05, 0.035, 0.02, 0.2 }
 
 local function call(object, method, ...)
     if not object or type(object[method]) ~= "function" then return nil end
@@ -113,7 +113,7 @@ local function createPanel(parent)
         band:SetColorTexture(unpack(BAND_RED))
         band:Hide()
         local statePill = frame:CreateTexture(nil, "BORDER")
-        statePill:SetColorTexture(0.23, 0.23, 0.33, 0.65)
+        statePill:SetColorTexture(0.16, 0.11, 0.06, 0.65)
         statePill:Hide()
         local widgets = { label = label, value = value, button = button, bg = bg, icon = icon,
             band = band, statePill = statePill }
@@ -146,10 +146,10 @@ local function createPanel(parent)
     frame.hint:SetWordWrap(true)
     frame.hint:SetTextColor(unpack(GRAY)); frame.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -1)
     frame.scrollTrack = frame:CreateTexture(nil, "OVERLAY")
-    frame.scrollTrack:SetColorTexture(0.06, 0.06, 0.12, 0.85)
+    frame.scrollTrack:SetColorTexture(0.05, 0.035, 0.02, 0.85)
     frame.scrollTrack:Hide()
     frame.scrollThumb = frame:CreateTexture(nil, "OVERLAY")
-    frame.scrollThumb:SetColorTexture(0.45, 0.45, 0.45, 0.95)
+    frame.scrollThumb:SetColorTexture(0.45, 0.35, 0.22, 0.95)
     frame.scrollThumb:Hide()
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel", function(_, delta)
@@ -303,8 +303,8 @@ function render()
             local stateWidth = undercut and 88 or 92
             local pillColor = undercut and { 0.32, 0.12, 0.1, 0.85 }
                 or row.state == "ok" and { 0.12, 0.28, 0.16, 0.85 }
-                or row.state == "sold" and { 0.25, 0.25, 0.26, 0.75 }
-                or { 0.23, 0.23, 0.33, 0.65 }
+                or row.state == "sold" and { 0.16, 0.11, 0.06, 0.75 }
+                or { 0.16, 0.11, 0.06, 0.65 }
             if widgets.statePill then
                 if widgets.statePill.ClearAllPoints then widgets.statePill:ClearAllPoints() end
                 widgets.statePill:SetPoint("TOPRIGHT", panel, "TOPRIGHT", stateRight, y)
