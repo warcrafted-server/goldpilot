@@ -31,6 +31,9 @@ end
 
 function Skin.Panel(parent)
     local panel = CreateFrame("Frame", nil, parent)
+    -- Al nivel del padre y no uno por encima: así los botones y desplegables que se crean después
+    -- (a nivel padre+1) dibujan su caja sobre el fondo y no debajo.
+    if panel.SetFrameLevel and parent.GetFrameLevel then panel:SetFrameLevel(parent:GetFrameLevel()) end
     local background = panel:CreateTexture(nil, "ARTWORK")
     background:SetAllPoints(panel)
     atlas(background, "auctionhouse-background-index")

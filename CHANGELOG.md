@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.72.1] - 2026-12-23
+
+Versión de parche: ajuste visual de Ganancias.
+
+### Corregido
+- El panel de fondo de las pestañas de subasta quedaba al mismo nivel que los botones y desplegables y les tapaba la caja; ahora queda debajo.
+- Las cifras de resumen de Ganancias tienen una franja de fondo y ya no flotan.
+
 ## [0.72.0] - 2026-12-23
 
 Versión menor: kit reutilizable con el aspecto de las listas nativas de la casa de subastas y nueva presentación de Ganancias.

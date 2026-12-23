@@ -173,6 +173,11 @@ local function buildContent(parent, name)
     content.panel = addon.AuctionSkin.Panel(content)
     content.panel:SetAllPoints(content)
 
+    -- Franja con el fondo de las listas nativas para que las cifras no floten sobre el vacío.
+    content.metricsBand = addon.AuctionSkin.Panel(content)
+    content.metricsBand:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -4)
+    content.metricsBand:SetPoint("TOPRIGHT", content, "TOPRIGHT", -6, -4)
+    content.metricsBand:SetHeight(54)
     content.metrics = addon.Widgets.metrics(content, {})
     content.metrics:ClearAllPoints()
     content.metrics:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -8)
