@@ -253,15 +253,12 @@ function TradingUI:build(page)
     if self.page == page and page._tradingBuilt then return self:refresh() end
     self.page, page._tradingBuilt = page, true
     self.widgets = { metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.metrics:ClearAllPoints()
-    self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
-    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 760) - 92)
-    self.widgets.list = addon.NativeList.New(page, { top = 104, card = "trading" })
+    addon.Widgets.placeMetrics(page, self.widgets.metrics)
+    self.widgets.list = addon.NativeList.New(page, { top = 132, card = "trading" })
     self.widgets.detail = self.widgets.list and self.widgets.list.detail
     if not self.widgets.list then return false end
     self.filterButton = addon.Widgets.selector(page, 150)
-    self.filterButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
+    self.filterButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -100)
     self.filterButton:SetOptions(
         function()
             local options = {}
@@ -278,7 +275,7 @@ function TradingUI:build(page)
             self:refresh()
         end)
     self.periodButton = addon.Widgets.selector(page, 150)
-    self.periodButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
+    self.periodButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -100)
     self.periodButton:SetOptions(
         function()
             local options = {}
@@ -295,7 +292,7 @@ function TradingUI:build(page)
             self:refresh()
         end)
     self.scopeButton = addon.Widgets.selector(page, 150)
-    self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 336, -72)
+    self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 336, -100)
     self.scopeButton:SetOptions(
         function()
             return {
@@ -315,7 +312,7 @@ function TradingUI:build(page)
         self.search = value or ""
         self:refresh()
     end)
-    self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
+    self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -100)
     self.filterHint = self.filterBox.hint
     self.filterClear = self.filterBox.clearButton
     self.widgets.list.onSelect = function(row)

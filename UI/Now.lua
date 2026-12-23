@@ -326,12 +326,9 @@ function NowUI:build(page)
     if self.page == page and page._nowBuilt then return self:refresh() end
     self.page, page._nowBuilt = page, true
     self.widgets = { metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.metrics:ClearAllPoints()
-    self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
-    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 760) - 92)
+    addon.Widgets.placeMetrics(page, self.widgets.metrics)
     self.scopeButton = addon.Widgets.selector(page, 150)
-    self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
+    self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -100)
     self.marketWarning = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     self.marketWarning:SetPoint("LEFT", self.scopeButton, "RIGHT", 10, 0)
     self.marketWarning:SetWidth(540); self.marketWarning:SetWordWrap(false)
@@ -362,7 +359,7 @@ function NowUI:build(page)
         GameTooltip:Show()
     end)
     hookScript("OnLeave", function() GameTooltip:Hide() end)
-    self.list = addon.NativeList.New(page, { top = 104, card = "now" })
+    self.list = addon.NativeList.New(page, { top = 132, card = "now" })
     if not self.list then return false end
     self.widgets.list = self.list
     return self:refresh()

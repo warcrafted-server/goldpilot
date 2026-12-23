@@ -1039,14 +1039,25 @@ function Widgets.metrics(parent, values)
                 self.dividers[i] = divider
             end
             divider:ClearAllPoints()
-            divider:SetPoint("TOP", self, "TOP", i * width, -7)
-            divider:SetPoint("BOTTOM", self, "BOTTOM", i * width, 7)
+            divider:SetPoint("TOPLEFT", self, "TOPLEFT", i * width, -7)
+            divider:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", i * width, 7)
             divider:Show()
         end
         for i = math.max(1, #items), #self.dividers do self.dividers[i]:Hide() end
         return true
     end
     strip:setItems(values)
+    return strip
+end
+
+Widgets.METRICS_X, Widgets.METRICS_Y, Widgets.METRICS_HEIGHT = 14, -40, 50
+
+function Widgets.placeMetrics(parent, strip)
+    strip:ClearAllPoints()
+    strip:SetPoint("TOPLEFT", parent, "TOPLEFT", Widgets.METRICS_X, Widgets.METRICS_Y)
+    strip:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -Widgets.METRICS_X, Widgets.METRICS_Y)
+    strip:SetHeight(Widgets.METRICS_HEIGHT)
+    strip.contentWidth = math.max(300, (parent:GetWidth() or 900) - Widgets.METRICS_X * 2)
     return strip
 end
 

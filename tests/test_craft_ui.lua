@@ -283,7 +283,7 @@ return {
         assert(button and button:GetText() == L.CRAFT_REFRESH_PRICES)
         assert(button.width == 164 and button.height == 22)
         assert(button.point[1] == "TOPLEFT" and button.point[3] == "TOPLEFT"
-            and button.point[4] == 432 and button.point[5] == -102)
+            and button.point[4] == 410 and button.point[5] == -130)
         assert(button.enabled == false, "con la subasta cerrada el boton esta desactivado")
         local originalIsOpen, originalEnqueue = addon.AuctionHouse.isOpen, addon.AuctionHouse.enqueue
         local open = true
@@ -359,8 +359,9 @@ return {
         addon.Main.tabsBar:select("craft")
         local ui, L = addon.CraftUI, addon.L
         local metrics = ui.widgets.metrics
-        assert(metrics.point[1] == "TOPRIGHT" and metrics.point[4] == -16 and metrics.point[5] == -12)
-        assert(metrics.contentWidth == math.max(300, (ui.page:GetWidth() or 900) - 92) and #metrics.items == 3)
+        assert(metrics.point[1] == "TOPRIGHT" and metrics.point[4] == -14 and metrics.point[5] == -40)
+        assert(metrics.contentWidth == math.max(300, (ui.page:GetWidth() or 900) - 28) and #metrics.items == 3)
+        assert(ui.widgets.list.frame.points[1][5] == -160 and ui.batchButton.width == 178)
         assert(metrics.items[1].value.value == "1" and metrics.items[1].label.value == L.CRAFT_KPI_PROFITABLE)
         assert(metrics.items[2].value.value == addon.Theme.money(300) and metrics.items[2].label.value == L.CRAFT_KPI_BEST)
         assert(metrics.items[3].value.value == "0" and metrics.items[3].label.value == L.CRAFT_KPI_MISSING)

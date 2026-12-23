@@ -167,7 +167,7 @@ function ZonesUI:zoneDetail(row)
         elseif line.size == 11 or line.size == 12 then native[#native + 1] = { kind = line.gap and "head" or "text", text = line.text }
         else native[#native + 1] = { kind = "entry", text = line.text } end
     end
-    return { title = addon.RoutePlan.mapName(row.mapID), lines = native,
+    return { title = addon.RoutePlan.mapName(row.mapID), icon = row.icon or "Interface\\Icons\\INV_Misc_Map_01", lines = native,
         buttons = { { text = self:routeMatches() and L.ZONES_CLEAR_ROUTE or L.ZONES_CREATE_ROUTE,
             onClick = function() if not combat() then self:toggleRoute() end end } } }
 end
@@ -204,7 +204,7 @@ function ZonesUI:sessionDetail(entry, now)
         elseif line.size == 11 then native[#native + 1] = { kind = "text", text = line.text }
         else native[#native + 1] = { kind = "entry", text = line.text } end
     end
-    return { title = shortDate(session) .. " · " .. mainZone(session), lines = native }
+    return { title = shortDate(session) .. " · " .. mainZone(session), icon = "Interface\\Icons\\INV_Misc_Map_01", lines = native }
 end
 
 function ZonesUI:zoneRows(now)
@@ -330,6 +330,7 @@ function ZonesUI:refresh()
         local here, measured, unmeasured = {}, {}, {}
         for _, row in ipairs(rows) do
             row.title = row.text; row.meta = row.right; row.metaColor = row.rightColor
+            row.icon = row.icon or "Interface\\Icons\\INV_Misc_Map_01"
             row.detail = function(r) return self:zoneDetail(r) end
             if row.here then here[#here + 1] = row
             elseif row.zone and row.zone.active >= MEASURED and row.zone.rate then measured[#measured + 1] = row
@@ -375,15 +376,12 @@ end
 function ZonesUI:build(page)
     if self.page == page and page._zonesBuilt then return self:refresh() end
     self.page, page._zonesBuilt = page, true
-    self.list = addon.NativeList.New(page, { top = 104, card = "zones" })
+    self.list = addon.NativeList.New(page, { top = 132, card = "zones" })
     if not self.list then return false end
     self.widgets = { list = self.list, detail = self.list.detail, metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.metrics:ClearAllPoints()
-    self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
-    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 760) - 92)
+    addon.Widgets.placeMetrics(page, self.widgets.metrics)
     self.viewButton = addon.Widgets.selector(page, 150)
-    self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
+    self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -100)
     self.viewButton:SetOptions(function()
         local options = {}; for _, value in ipairs(VIEWS) do options[#options + 1] = { value = value, label = viewLabel(value) } end
         return options
@@ -391,7 +389,7 @@ function ZonesUI:build(page)
         if not combat() then GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.zonesView = value; self:refresh() end
     end)
     self.kindButton = addon.Widgets.selector(page, 170)
-    self.kindButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
+    self.kindButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -100)
     self.kindButton:SetOptions(function()
         local options = {}; for _, value in ipairs(KINDS) do options[#options + 1] = { value = value, label = kindLabel(value) } end
         return options
@@ -399,7 +397,7 @@ function ZonesUI:build(page)
         if not combat() then GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.routeKind = value; self:refresh() end
     end)
     self.routeButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-    self.routeButton:SetSize(150, 24); self.routeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)
+    self.routeButton:SetSize(150, 24); self.routeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -100)
     self.routeButton:SetScript("OnClick", function() if not combat() then self:toggleRoute() end end)
     return self:refresh()
 end

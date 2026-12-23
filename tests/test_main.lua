@@ -100,7 +100,10 @@ return {
         local page = addon.Main.pages.settings
         assert(#page.settingPanels == 4 and page.settingPanels[1].bg and page.settingPanels[1].bg.hidden,
             "ajustes usan paneles nativos")
-        assert(page.pageButtons.general.line and page.pageButtons.auction.line
+        assert(page.settingPanels[1].card == "plain" and page.settingPanels[2].card == "plain")
+        assert(page.pageButtons.general.template == "UIPanelButtonTemplate"
+            and page.pageButtons.general.lockedHighlight == true
+            and page.pageButtons.auction.lockedHighlight == false
             and page.pageButtons.general.active == true and page.pageButtons.auction.active == false)
         local minimap, tooltipSetting = page.checkboxes.minimap, page.checkboxes.tooltip
         assert(minimap.template == "UICheckButtonTemplate" and tooltipSetting.template == "UICheckButtonTemplate")
@@ -138,7 +141,10 @@ return {
     ["widgets metrics usan cabeceras nativas y list y cards aplican degradados, bordes y marcos"] = function(addon, mock)
         mock.combat = false
         local parent = CreateFrame("Frame")
-        local metrics = addon.Widgets.metrics(parent, { { value = "10g", label = "Total", color = { 0.4, 0.9, 0.4 } } })
+        local metrics = addon.Widgets.metrics(parent, {
+            { value = "10g", label = "Total", color = { 0.4, 0.9, 0.4 } },
+            { value = "20g", label = "Ventas" }, { value = "30g", label = "Beneficio" },
+        })
         local item = metrics.items[1]
         assert(item.value.value == "10g" and item.label.value == "Total")
         assert(metrics.panel and metrics.panel.bg and metrics.panel.level < metrics.level,
@@ -148,6 +154,9 @@ return {
         assert(item.value.justify == "CENTER" and item.label.justify == "CENTER")
         assert(item.value.color[1] == 0.4 and item.value.color[2] == 0.9 and item.label.color == nil,
             "el valor lleva el color del dato y la etiqueta usa la letra nativa")
+        assert(#metrics.dividers == 2 and metrics.dividers[1].point[1] == "BOTTOMLEFT"
+            and metrics.dividers[1].point[4] > 0 and metrics.dividers[2].point[4] > metrics.dividers[1].point[4],
+            "hay un separador desde el borde izquierdo entre cada pareja de cifras")
 
         local selected
         local list = addon.Widgets.list(parent, function(data) selected = data end, 320)
@@ -175,6 +184,26 @@ return {
         card.scripts.OnClick(card)
         assert(cards.items[1].fill.color[1] == 0.26 and cards.items[1].border.top.color[1] == 0.62)
         assert(picked and picked.key == "a")
+    end,
+    ["la barra de cifras comparte posicion y medidas en las pestanas principales"] = function(addon, mock)
+        mock.combat = false
+        addon.Main:show()
+        local tabs = { "now", "inventory", "trading", "zones", "craft" }
+        local metrics = {}
+        for _, name in ipairs(tabs) do
+            addon.Main.tabsBar:select(name)
+            local strip
+            if name == "now" then strip = addon.NowUI.widgets.metrics
+            elseif name == "inventory" then strip = addon.InventoryUI.widgets.metrics
+            elseif name == "trading" then strip = addon.TradingUI.widgets.metrics
+            elseif name == "zones" then strip = addon.ZonesUI.widgets.metrics
+            else strip = addon.CraftUI.widgets.metrics end
+            metrics[#metrics + 1] = strip
+        end
+        for _, strip in ipairs(metrics) do
+            assert(strip.point[1] == "TOPRIGHT" and strip.point[4] == -14 and strip.point[5] == -40)
+            assert(strip.height == 50)
+        end
     end,
     ["detail tiene scroll vertical, rueda y cajas destacadas"] = function(addon, mock)
         mock.combat = false

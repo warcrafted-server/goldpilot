@@ -4,6 +4,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.0] - 2026-12-23
+
+Versión menor: corrige la posición de las cifras y los controles en las pestañas principales y unifica las fichas.
+
+### Cambiado
+- Las pestañas principales alinean la barra de cifras y los controles debajo del retrato y del corte del marco.
+- Fabricar usa una ficha propia y un selector de cantidad más ancho; Ajustes usa botones nativos para cambiar de página.
+- Ganancias y Ajustes usan el fondo liso de las fichas de detalle.
+
+### Corregido
+- Los separadores de las cifras quedan entre cada valor y las columnas de Ganancias caben en español.
+- Zonas muestra un icono de mapa si falta el de la ficha y Ganancias carga los nombres de objetos pendientes sin repetir solicitudes.
+- Los selectores y el botón Lista negra de Ganancias quedan visibles sobre sus fondos.
+
 ## [0.79.0] - 2026-12-23
 
 Versión menor: correcciones visuales en Ganancias, cabeceras de subasta e ilustración de Fabricar.

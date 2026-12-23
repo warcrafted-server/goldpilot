@@ -38,7 +38,7 @@ local INNER = {
 local PLAIN_CARD = "Profession-background-card-leatherworking"
 local PLAIN_SHARE = 0.4
 -- Fondos propios (Media/Cards) para las fichas sin oficio; se generan con tools/arte_fondos.py.
-local CARD_FILES = { now = true, inventory = true, trading = true, zones = true }
+local CARD_FILES = { now = true, inventory = true, trading = true, zones = true, craft = true, plain = true }
 local CARD_RATIO = 360 / 484
 local VIGNETTE_ALPHA = 0.45
 -- Medido en capturas: la ilustración de oficio queda en ~(23,13,3) y los fondos propios en ~(40,25,12).
@@ -270,7 +270,7 @@ function N.Panel(parent, kind)
         return panel
     end
     bg:Hide()
-    function panel:SetCard() end
+    function panel:SetCard(atlas) self.card = atlas end
     if panel.SetBackdrop then
         pcall(panel.SetBackdrop, panel, {
             bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",

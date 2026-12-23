@@ -13,12 +13,14 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parents[1]
 DIR_ORIGEN = ROOT / "tools" / "arte" / "fondos"
 DIR_DESTINO = ROOT / "Media" / "Cards"
-CLAVES = ("now", "inventory", "trading", "zones")
+CLAVES = ("now", "inventory", "trading", "zones", "craft", "plain")
 TAM_PNG = (720, 968)  # 360:484
 TAM_TGA = (512, 512)
 # El dibujo se funde con el marrón de las fichas de oficio para que no compita con el texto.
 FONDO = (26, 16, 8, 255)
 FUERZA = 0.25
+# La de Fabricar es de trazo fino y ya apagado: necesita más presencia para verse igual.
+FUERZA_POR_CLAVE = {"craft": 0.6}
 
 
 def guardar_tga_rgba_sin_rle(imagen: Image.Image, destino: Path) -> None:
@@ -61,7 +63,7 @@ def main() -> int:
         with Image.open(origen) as im:
             im = im.convert("RGBA")
             estirada = im.resize(TAM_TGA, Image.LANCZOS)
-            estirada = Image.blend(Image.new("RGBA", TAM_TGA, FONDO), estirada, FUERZA)
+            estirada = Image.blend(Image.new("RGBA", TAM_TGA, FONDO), estirada, FUERZA_POR_CLAVE.get(clave, FUERZA))
             destino = DIR_DESTINO / f"{clave}.tga"
             guardar_tga_rgba_sin_rle(estirada, destino)
             print(f"Generado {destino.relative_to(ROOT)} desde {origen.relative_to(ROOT)}")

@@ -624,15 +624,12 @@ function CraftUI:build(page)
     if self.page == page and page._craftBuilt then return self:refresh() end
     self.page, page._craftBuilt = page, true
     self.missingMode, self.search = false, ""
-    local list = addon.NativeList.New(page, { top = 132 })
+    local list = addon.NativeList.New(page, { top = 160, card = "craft" })
     if not list then return false end
     self.widgets = { list = list, detail = list.detail, metrics = addon.Widgets.metrics(page) }
-    self.widgets.metrics:ClearAllPoints()
-    self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
-    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 900) - 92)
+    addon.Widgets.placeMetrics(page, self.widgets.metrics)
     self.professionButton = addon.Widgets.selector(page, 160)
-    self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -72)
+    self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -100)
     self.professionButton:SetOptions(function() return self.professionOptions or {} end,
         function(value) return self.professionKey == value end, function(value)
             if combat() or not self.professionKeys then return end
@@ -643,23 +640,23 @@ function CraftUI:build(page)
         if combat() then return end
         self.missingMode = not self.missingMode; self.selectedID = nil; self:refresh()
     end)
-    self.missingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 244, -72)
+    self.missingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 184, -100)
     self.searchBox = addon.Widgets.searchBox(page, 210, addon.L.CRAFT_SEARCH, function(text)
         if combat() then return end
         self.search = text or ""; self:refresh()
     end)
-    self.searchBox:SetPoint("TOPLEFT", page, "TOPLEFT", 382, -72)
+    self.searchBox:SetPoint("TOPLEFT", page, "TOPLEFT", 326, -100)
     self.widgets.search = self.searchBox
     self.sellButton = addon.Widgets.selector(page, 190)
-    self.sellButton:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -102)
+    self.sellButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -130)
     self.sellButton:SetOptions(function()
         return { { value = "best", label = addon.L.CRAFT_SELL_BEST }, { value = "vendor", label = addon.L.CRAFT_SELL_VENDOR } }
     end, function(value) return self.sell == value end, function(value)
         if combat() then return end
         GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.craftSell = value; self:refresh()
     end)
-    self.batchButton = addon.Widgets.selector(page, 148)
-    self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 274, -102)
+    self.batchButton = addon.Widgets.selector(page, 178)
+    self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 218, -130)
     self.batchButton.tooltip = addon.L.CRAFT_BATCH_TIP
     self.batchButton:HookScript("OnEnter", function(button)
         if not GameTooltip then return end
@@ -677,7 +674,7 @@ function CraftUI:build(page)
     end)
     self.refreshPricesButton = addon.Native.Button(page, addon.L.CRAFT_REFRESH_PRICES, 164,
         function() self:refreshPrices() end)
-    self.refreshPricesButton:SetPoint("TOPLEFT", page, "TOPLEFT", 432, -102)
+    self.refreshPricesButton:SetPoint("TOPLEFT", page, "TOPLEFT", 410, -130)
     self.widgets.list.onSelect = function(row)
         if combat() then return end
         self.selectedID = row.key; self:refresh()

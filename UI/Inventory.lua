@@ -1,6 +1,6 @@
 local _, addon = ...
 
-local LIST_TOP = 104
+local LIST_TOP = 132
 
 local InventoryUI = { account = false, hideReserved = false, onlyWatched = false, filter = "" }
 addon.InventoryUI = InventoryUI
@@ -267,12 +267,9 @@ function InventoryUI:build(page)
     self.page, page._inventoryBuilt = page, true
     page._inventoryRows = {}
     self.widgets = { metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.metrics:ClearAllPoints()
-    self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
-    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 900) - 92)
+    addon.Widgets.placeMetrics(page, self.widgets.metrics)
     self.scopeButton = addon.Widgets.selector(page, 150)
-    self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
+    self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -100)
     self.scopeButton:SetOptions(
         function()
             return {
@@ -293,7 +290,7 @@ function InventoryUI:build(page)
     if self.hideCheckbox.label and self.hideCheckbox.label.SetFont then
         self.hideCheckbox.label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 12, "")
     end
-    self.hideCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
+    self.hideCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -100)
     self.watchedCheckbox = addon.Widgets.checkbox(page, addon.L.INVENTORY_ONLY_WATCHED, self.onlyWatched, function(value)
         if not inCombat() then self.onlyWatched = value; self:refresh() end
     end)
@@ -301,13 +298,13 @@ function InventoryUI:build(page)
     if self.watchedCheckbox.label and self.watchedCheckbox.label.SetFont then
         self.watchedCheckbox.label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 12, "")
     end
-    self.watchedCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)
+    self.watchedCheckbox:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -100)
     self.filterBox = addon.Widgets.searchBox(page, 200, addon.L.INVENTORY_FILTER, function(value)
         if inCombat() then return end
         self.filter = value or ""
         self:refresh()
     end)
-    self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
+    self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -100)
     self.filterClear = self.filterBox.clearButton
     self.list = addon.NativeList.New(page, { top = LIST_TOP, card = "inventory" })
     if not self.list then return false end

@@ -75,10 +75,11 @@ end
 local function buildGeneralSettings(page, root, sync)
     page.settingPanels = page.settingPanels or {}
     local function column(left, right, kind)
-        local panel = addon.Native.Panel(root, kind)
+        local panel = addon.Native.Panel(root, "detail")
         if panel.SetFrameLevel and root.GetFrameLevel then panel:SetFrameLevel(root:GetFrameLevel()) end
         page.settingPanels[#page.settingPanels + 1] = panel
-        panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -52)
+        panel:SetCard("plain")
+        panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -80)
         panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", right, 16)
         return panel
     end
@@ -242,10 +243,11 @@ end
 local function buildAuctionSettings(page, root, sync)
     page.settingPanels = page.settingPanels or {}
     local function column(left, right, kind)
-        local panel = addon.Native.Panel(root, kind)
+        local panel = addon.Native.Panel(root, "detail")
         if panel.SetFrameLevel and root.GetFrameLevel then panel:SetFrameLevel(root:GetFrameLevel()) end
         page.settingPanels[#page.settingPanels + 1] = panel
-        panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -52)
+        panel:SetCard("plain")
+        panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -80)
         panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", right, 16)
         return panel
     end
@@ -286,10 +288,9 @@ local function buildSettingsPageButtons(page)
     }
     local offset = 76 -- a la derecha del logo de la ventana
     for _, entry in ipairs(buttons) do
-        local button = addon.Widgets.subTab(page, 96, entry.label)
+        local button = addon.Native.Button(page, entry.label, 96, function() page.selectPage(entry.name) end)
         button.caption = entry.label
-        button:SetPoint("TOPLEFT", page, "TOPLEFT", offset, -12)
-        button:SetScript("OnClick", function() page.selectPage(entry.name) end)
+        button:SetPoint("TOPLEFT", page, "TOPLEFT", offset, -44)
         page.pageButtons[entry.name] = button
         offset = offset + 100
     end
@@ -299,7 +300,12 @@ local function paintSettingsPageButtons(page, name)
     if not page or not page.pageButtons then return end
     for pageName, button in pairs(page.pageButtons) do
         local active = pageName == name
-        button:setActive(active)
+        if active then
+            if button.LockHighlight then button:LockHighlight() end
+        elseif button.UnlockHighlight then
+            button:UnlockHighlight()
+        end
+        button.active = active
     end
 end
 

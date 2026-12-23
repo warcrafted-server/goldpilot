@@ -288,6 +288,12 @@ return {
         assert(ui.mainFrame.rows[1] and ui.mainFrame.rows[1].entry ~= nil)
         assert(ui.mainFrame.panel.bg and ui.mainFrame.metricsBand.bg,
             "la ventana principal usa paneles nativos marrones")
+        assert(ui.mainFrame.panel.card == "plain" and ui.mainFrame.metricsBand.card == "plain")
+        local metricsPoint, contentPoint = ui.mainFrame.metrics.points[1], ui.mainFrame.points[1]
+        assert(metricsPoint[1] == "TOPLEFT" and metricsPoint[4] == 12 and metricsPoint[5] == -8
+            and contentPoint[1] == "TOPLEFT" and contentPoint[4] == 2 and contentPoint[5] == -32
+            and ui.mainFrame.metrics.height == 50,
+            "Ganancias alinea las cifras con las otras pestañas bajo el corte y el retrato")
         assert(ui.mainFrame.headers.name.wordWrap == false and ui.mainFrame.headers.profit.wordWrap == false,
             "cabeceras del informe en una línea")
         assert(ui.mainFrame.headers.profit.value == addon.L.PROFIT_COL_PROFIT)

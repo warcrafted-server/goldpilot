@@ -11,8 +11,8 @@ function CreateFrame(kind, name, parent, template)
     function frame:UnregisterEvent(event) mock.events[event] = nil end
     function frame:SetScript(script, fn) self.handler = fn; self.scripts = self.scripts or {}; self.scripts[script] = fn end
     function frame:SetSize(w, h) self.width, self.height = w, h end
-    function frame:SetPoint(...) self.point = { ... }; local point = self.point; self.x, self.y = point[4], point[5] end
-    function frame:ClearAllPoints() end
+    function frame:SetPoint(...) self.point = { ... }; self.points = self.points or {}; self.points[#self.points + 1] = self.point; local point = self.point; self.x, self.y = point[4], point[5] end
+    function frame:ClearAllPoints() self.point, self.points = nil, {} end
     function frame:SetAllPoints() end
     function frame:SetFrameStrata(value) self.frameStrata = value end
     function frame:SetFrameLevel(value) self.level = value end
@@ -64,6 +64,8 @@ function CreateFrame(kind, name, parent, template)
     function frame:GetValue() return self.value end
     function frame:HasFocus() return self.focused == true end
     function frame:SetHighlightTexture(value) self.highlight = value end
+    function frame:LockHighlight() self.lockedHighlight = true end
+    function frame:UnlockHighlight() self.lockedHighlight = false end
     function frame:SetBackdrop(value) self.backdrop = value end
     function frame:SetBackdropColor(...) self.backdropColor = { ... } end
     function frame:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end

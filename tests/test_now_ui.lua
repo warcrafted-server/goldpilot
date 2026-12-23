@@ -299,7 +299,7 @@ return {
         local button = addon.NowUI.scopeButton
         assert(GoldPilotCharDB.nowAccount == false)
         assert(button.value == addon.L.INVENTORY_SCOPE_CHARACTER)
-        assert(button.width == 150 and button.height == 24 and button.x == 16 and button.y == -72)
+        assert(button.width == 150 and button.height == 24 and button.x == 16 and button.y == -100)
         assert(addon.NowUI.lastAdviceContext.account == false)
         assert(button.scripts.OnEnter and button.scripts.OnLeave)
         button:Choose(true)

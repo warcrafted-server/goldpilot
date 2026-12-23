@@ -16,17 +16,37 @@ local DASH = "—"
 local DIM_COLOR = { 0.42, 0.42, 0.44 }
 local STOCK_COLOR = { 0.9, 0.72, 0.29 }
 local LOST_COLOR = { 1, 0.3, 0.3 }
+local requestedItemNames = {}
 
 -- Columnas numéricas, de derecha a izquierda; las de prioridad 2 se ocultan si no caben.
 local COLUMNS = {
-    { key = "profit", label = "PROFIT_COL_PROFIT", width = 96, priority = 1 },
-    { key = "revenue", label = "PROFIT_COL_REVENUE", width = 90, priority = 2 },
-    { key = "sold", label = "PROFIT_COL_SOLD", width = 62, priority = 1 },
-    { key = "spent", label = "PROFIT_COL_SPENT", width = 90, priority = 2 },
-    { key = "bought", label = "PROFIT_COL_BOUGHT", width = 72, priority = 1 },
-    { key = "lost", label = "PROFIT_COL_LOST", width = 80, priority = 1 },
-    { key = "stock", label = "PROFIT_COL_STOCK", width = 74, priority = 2 },
+    { key = "profit", label = "PROFIT_COL_PROFIT", width = 108, priority = 1 },
+    { key = "revenue", label = "PROFIT_COL_REVENUE", width = 104, priority = 2 },
+    { key = "sold", label = "PROFIT_COL_SOLD", width = 76, priority = 1 },
+    { key = "spent", label = "PROFIT_COL_SPENT", width = 104, priority = 2 },
+    { key = "bought", label = "PROFIT_COL_BOUGHT", width = 86, priority = 1 },
+    { key = "lost", label = "PROFIT_COL_LOST", width = 96, priority = 1 },
+    { key = "stock", label = "PROFIT_COL_STOCK", width = 82, priority = 2 },
 }
+
+local function displayName(entry)
+    local name = entry.name or entry.label or "?"
+    local unresolved = tostring(name):match("^#(%d+)$")
+    local itemID = tonumber(entry.itemID or unresolved)
+    if not unresolved or not itemID then return name end
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if type(getInfo) == "function" then
+        local ok, loaded = pcall(getInfo, itemID)
+        if ok and type(loaded) == "string" and loaded ~= "" then return loaded end
+    end
+    if not requestedItemNames[itemID] then
+        requestedItemNames[itemID] = true
+        local request = C_Item and C_Item.RequestLoadItemDataByID
+        if type(request) == "function" then pcall(request, itemID)
+        elseif type(RequestLoadItemDataByID) == "function" then pcall(RequestLoadItemDataByID, itemID) end
+    end
+    return name
+end
 
 -- De izquierda a derecha, en el orden en que se dibujan.
 local PERIODS = {
@@ -171,12 +191,20 @@ local function buildContent(parent, name)
     content.rows = {}
     content:Hide()
     local native = name == nil
-    local panel = native and addon.Native.Panel(content, "list") or addon.AuctionSkin.Panel(content)
+    local panel = native and addon.Native.Panel(content, "detail") or addon.AuctionSkin.Panel(content)
     content.panel = panel
     content.panel:SetAllPoints(content)
+    if native then
+        content.panel:SetCard("plain")
+        content.panel:SetFrameLevel(content:GetFrameLevel())
+    end
 
     -- Franja con el fondo de las listas nativas para que las cifras no floten sobre el vacío.
-    content.metricsBand = native and addon.Native.Panel(content, "list") or addon.AuctionSkin.Panel(content)
+    content.metricsBand = native and addon.Native.Panel(content, "detail") or addon.AuctionSkin.Panel(content)
+    if native then
+        content.metricsBand:SetCard("plain")
+        content.metricsBand:SetFrameLevel(content:GetFrameLevel())
+    end
     content.metricsBand:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -4)
     content.metricsBand:SetPoint("TOPRIGHT", content, "TOPRIGHT", -6, -4)
     content.metricsBand:SetHeight(54)
@@ -362,7 +390,7 @@ function ProfitUI:render(content)
             else
                 row.icon:SetShown(false)
             end
-            row.texts.name:SetText(entry.name or entry.label or "?")
+            row.texts.name:SetText(displayName(entry))
             local color = entry.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[entry.quality]
             if color then
                 row.texts.name:SetTextColor(color.r, color.g, color.b)
@@ -436,8 +464,8 @@ function ProfitUI:buildPage(page)
     if not self.mainFrame or self.mainFrame:GetParent() ~= page then
         self.mainFrame = buildContent(page)
         -- Por debajo del logo de la ventana, que tapa la esquina superior izquierda.
-        self.mainFrame:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -36)
-        self.mainFrame:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 8)
+        self.mainFrame:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -36)
+        self.mainFrame:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -2, 8)
     end
     self.mainFrame:Show()
     self.mainFrame.dirty = true
@@ -448,6 +476,7 @@ addon.Modules:register("profitui", {
     onEnable = function()
         addon.Main:registerTab("profit", function(page) ProfitUI:buildPage(page) end, L.TAB_PROFIT)
         addon.Events:subscribe("profitui", "GOLDPILOT_PROFIT_CHANGED", touch)
+        addon.Events:subscribe("profitui", "GET_ITEM_INFO_RECEIVED", function() touch() end, 0.1)
         -- La pestaña se añade en el fotograma siguiente: así no se toca la barra de pestañas
         -- de Blizzard dentro de su propio evento de apertura.
         addon.Events:subscribe("profitui", "GOLDPILOT_AH_UI_LOADED", function()
