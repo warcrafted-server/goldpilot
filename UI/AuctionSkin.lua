@@ -77,9 +77,12 @@ function Skin.Header(parent, columns)
         else
             button:SetPoint("LEFT", header, "LEFT", 0, 0)
         end
-        for _, piece in ipairs({ { "LEFT", 5 }, { "RIGHT", 4 }, { "CENTER", 5 } }) do
+        -- La textura trae las tres piezas en una misma imagen: sin recorte salen corchetes.
+        for _, piece in ipairs({ { "LEFT", 5, 0, 0.078125 }, { "RIGHT", 4, 0.90625, 0.96875 },
+            { "CENTER", 5, 0.078125, 0.90625 } }) do
             local texture = button:CreateTexture(nil, "BACKGROUND")
             texture:SetTexture(131139)
+            texture:SetTexCoord(piece[3], piece[4], 0, 0.75)
             if piece[1] == "CENTER" then
                 texture:SetPoint("TOPLEFT", button, "TOPLEFT", 5, 0)
                 texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 0)
@@ -91,6 +94,7 @@ function Skin.Header(parent, columns)
         end
         local highlight = button:CreateTexture(nil, "HIGHLIGHT")
         highlight:SetTexture(136580)
+        if highlight.SetBlendMode then highlight:SetBlendMode("ADD") end
         highlight:SetAllPoints(button)
         button.label = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         button.label:SetText(column.label or "")

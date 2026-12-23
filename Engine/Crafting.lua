@@ -544,9 +544,11 @@ function Crafting.build(db, houseKey, characterName, now, options)
     local base, saved = pricingContext(db, houseKey, characterName, now, options)
     local output = {}
     for key, profession in pairs(saved) do
+        if type(profession.name) == "string" and profession.name ~= "" then
         local ctx = contextWithSkill(base, tonumber(profession.skill))
         output[key] = { name = profession.name, skill = profession.skill, max = profession.max,
             t = profession.t, list = Crafting.analyze(profession.list, ctx) }
+        end
     end
     return output
 end

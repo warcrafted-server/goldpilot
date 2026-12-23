@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.77.1] - 2026-12-23
+
+Versión de parche: correcciones vistas en el juego.
+
+### Corregido
+- Cabeceras de columna de la subasta sin corchetes ni franja azul al pasar el ratón.
+- La lista negra se abre por delante de la ventana principal.
+- Los fondos de las fichas compiten menos con el texto.
+- Fabricar no ofrece ventanas sin nombre («0/0») como profesión y sus selectores dicen qué hacen.
+
 ## [0.77.0] - 2026-12-23
 
 Versión menor: fondos propios en las fichas.

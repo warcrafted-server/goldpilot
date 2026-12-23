@@ -231,6 +231,9 @@ end
 
 local function build()
     local frame = addon.Widgets.window("GoldPilotBlacklistFrame", L.BLACKLIST_TITLE, WIDTH, HEIGHT)
+    -- Se abre desde la ventana principal (HIGH): un estrato por encima para no quedar detrás.
+    if frame.SetFrameStrata then frame:SetFrameStrata("DIALOG") end
+    if frame.SetToplevel then frame:SetToplevel(true) end
     frame.contentPanel = addon.AuctionSkin.Panel(frame)
     frame.contentPanel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -60)
     frame.contentPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
@@ -294,7 +297,10 @@ local function build()
         BlacklistUI.offset = math.max(0, BlacklistUI.offset - delta * 3)
         BlacklistUI:render()
     end)
-    frame:SetScript("OnShow", function() BlacklistUI:render() end)
+    frame:SetScript("OnShow", function(self)
+        if self.Raise then self:Raise() end
+        BlacklistUI:render()
+    end)
     frame:Hide()
     return frame
 end
