@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.4] - 2026-12-23
+
+Versión de parche: aspecto.
+
+### Cambiado
+- Fabricar tiene una ilustración de fondo propia, con la misma intensidad que las demás fichas.
+
 ## [0.80.3] - 2026-12-23
 
 Versión de parche: aspecto.

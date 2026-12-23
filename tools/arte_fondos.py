@@ -19,8 +19,6 @@ TAM_TGA = (512, 512)
 # El dibujo se funde con el marrón de las fichas de oficio para que no compita con el texto.
 FONDO = (26, 16, 8, 255)
 FUERZA = 0.25
-# La de Fabricar es de trazo fino y ya apagado: necesita más presencia para verse igual.
-FUERZA_POR_CLAVE = {"craft": 0.6}
 
 
 def guardar_tga_rgba_sin_rle(imagen: Image.Image, destino: Path) -> None:
@@ -48,14 +46,14 @@ def main() -> int:
     DIR_DESTINO.mkdir(parents=True, exist_ok=True)
     for clave in CLAVES:
         origen = DIR_ORIGEN / f"{clave}.png"
-        # Nano Banana entrega JPEG: se pasa a PNG de origen y se retira el JPEG.
+        # Nano Banana entrega JPEG: si lo hay es el encargo nuevo, sustituye al PNG de origen y se retira.
         jpeg = next((DIR_ORIGEN / f"{clave}{ext}" for ext in (".jpeg", ".jpg") if (DIR_ORIGEN / f"{clave}{ext}").is_file()), None)
         if not origen.is_file() and jpeg is None:
             print(f"Falta {origen}")
             return 1
-        with Image.open(origen if origen.is_file() else jpeg) as im:
+        with Image.open(jpeg or origen) as im:
             im = im.convert("RGBA")
-            if im.size != TAM_PNG or not origen.is_file():
+            if im.size != TAM_PNG or jpeg is not None:
                 im = ImageOps.fit(im, TAM_PNG, method=Image.LANCZOS)
                 im.save(origen, format="PNG")
         if jpeg is not None and origen.is_file():
@@ -63,7 +61,7 @@ def main() -> int:
         with Image.open(origen) as im:
             im = im.convert("RGBA")
             estirada = im.resize(TAM_TGA, Image.LANCZOS)
-            estirada = Image.blend(Image.new("RGBA", TAM_TGA, FONDO), estirada, FUERZA_POR_CLAVE.get(clave, FUERZA))
+            estirada = Image.blend(Image.new("RGBA", TAM_TGA, FONDO), estirada, FUERZA)
             destino = DIR_DESTINO / f"{clave}.tga"
             guardar_tga_rgba_sin_rle(estirada, destino)
             print(f"Generado {destino.relative_to(ROOT)} desde {origen.relative_to(ROOT)}")
