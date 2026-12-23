@@ -122,8 +122,8 @@ local function buildGeneralSettings(page, root, sync)
             else leftSections[#leftSections + 1] = section end
         end
     end
-    fill(column(14, 376), leftSections, 24)
-    fill(column(384, 746), rightSections, 394)
+    fill(column(14, 440), leftSections, 24)
+    fill(column(448, 884), rightSections, 458)
 end
 
 -- Cada ajuste numérico ocupa una fila: nombre y ayuda arriba, deslizador por pasos y casilla abajo.
@@ -242,7 +242,7 @@ local function buildAuctionSettings(page, root, sync)
         panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", right, 16)
         return panel
     end
-    local leftPanel, rightPanel = column(14, 376), column(384, 746)
+    local leftPanel, rightPanel = column(14, 440), column(448, 884)
     local title = leftPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", leftPanel, "TOPLEFT", 14, -14)
     title:SetText(addon.L.SETTING_AUCTION)
@@ -296,7 +296,7 @@ end
 
 local function buildWindow()
     if Main.frame then return Main.frame end
-    local frame = addon.Widgets.window("GoldPilotMainFrame", addon.L.WINDOW_TITLE, 760, 520)
+    local frame = addon.Widgets.window("GoldPilotMainFrame", addon.L.WINDOW_TITLE, 900, 620)
     Main.frame = frame
     local saved = window()
     setPoint(frame, saved)

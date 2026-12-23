@@ -380,7 +380,8 @@ function ZonesUI:build(page)
     self.widgets = { list = self.list, detail = self.list.detail, metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics.contentWidth = 668
+    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
+    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 760) - 92)
     self.viewButton = addon.Widgets.selector(page, 150)
     self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
     self.viewButton:SetOptions(function()

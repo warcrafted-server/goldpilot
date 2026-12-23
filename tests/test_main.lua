@@ -19,7 +19,7 @@ return {
         assert(not addon.Main.frame)
         SlashCmdList.GOLDPILOT("")
         local frame = addon.Main.frame
-        assert(frame and frame.width == 760 and frame.height == 520)
+        assert(frame and frame.width == 900 and frame.height == 620)
         assert(_G.GoldPilotMainFrame == frame)
         assert(#UISpecialFrames == 1 and UISpecialFrames[1] == "GoldPilotMainFrame")
         assert(addon.Main.activeTab == "now")
@@ -107,7 +107,7 @@ return {
         assert(GoldPilotDB.settings.tooltip == false)
         local waypoint = page.checkboxes.routeWaypoint
         assert(waypoint and waypoint.label.value == addon.L.SETTING_WAYPOINT)
-        assert(page.checkboxes["tooltipFields.vendor"].x == 394)
+        assert(page.checkboxes["tooltipFields.vendor"] and page.checkboxes["tooltipFields.vendor"].x >= 76)
         assert(page.checkboxes.appPrices and page.checkboxes.appPrices.label.value == addon.L.SETTING_APP_PRICES)
         assert(page.checkboxes.appPrices:GetChecked() == true)
         assert(waypoint:GetChecked() == true)

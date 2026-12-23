@@ -95,6 +95,15 @@ return {
         assert(text:find(L.CRAFT_SECTION_VENDOR, 1, true) and text:find(L.CRAFT_SECTION_AH, 1, true),
             "reactivos separados por vendedor y subasta")
         assert(not text:find(L.CRAFT_REAGENTS, 1, true), "ya no hay una sola sección Reactivos")
+        local incomeAH, incomeVendor = L.CRAFT_INCOME_AH, L.CRAFT_INCOME_VENDOR
+        L.CRAFT_INCOME_AH, L.CRAFT_INCOME_VENDOR = false, false
+        local withoutIncome = ui:detail({ id = 999, name = "Sin venta", status = "ok", profit = 0,
+            profitOwned = 0, cost = 0, costOwned = 0, reagents = {} })
+        L.CRAFT_INCOME_AH, L.CRAFT_INCOME_VENDOR = incomeAH, incomeVendor
+        for _, line in ipairs(withoutIncome.lines) do
+            assert(not (line.kind == "head" and line.text == L.CRAFT_SECTION_AUCTION),
+                "no hay cabecera de Subasta si no hay ingreso")
+        end
         ui.sellButton:Choose("vendor")
         assert(GoldPilotCharDB.craftSell == "vendor" and ui.sellButton:GetText() == L.CRAFT_SELL_VENDOR)
         local cape
@@ -115,7 +124,8 @@ return {
         addon.Main.tabsBar:select("craft")
         local ui = addon.CraftUI
         local L = addon.L
-        assert(ui.batchButton:GetText() == L.CRAFT_BATCH_1 and ui.shoppingButton:GetText() == L.CRAFT_ADD_SHOPPING)
+        assert(ui.batchButton:GetText() == L.CRAFT_BATCH_1 and ui.batchButton.tooltip == L.CRAFT_BATCH_TIP
+            and ui.shoppingButton:GetText() == L.CRAFT_ADD_SHOPPING)
         local originalShopping = addon.Shopping
         local store = { [4234] = { max = 100, qty = 2, bought = 1 } }
         local calls = {}
@@ -235,7 +245,7 @@ return {
         assert(button and button:GetText() == L.CRAFT_REFRESH_PRICES)
         assert(button.width == 164 and button.height == 22)
         assert(button.point[1] == "TOPLEFT" and button.point[3] == "TOPLEFT"
-            and button.point[4] == 424 and button.point[5] == -102)
+            and button.point[4] == 432 and button.point[5] == -102)
         assert(button.enabled == false, "con la subasta cerrada el boton esta desactivado")
         local originalIsOpen, originalEnqueue = addon.AuctionHouse.isOpen, addon.AuctionHouse.enqueue
         local open = true
@@ -311,8 +321,8 @@ return {
         addon.Main.tabsBar:select("craft")
         local ui, L = addon.CraftUI, addon.L
         local metrics = ui.widgets.metrics
-        assert(metrics.point[1] == "TOPLEFT" and metrics.point[4] == 76 and metrics.point[5] == -12)
-        assert(metrics.contentWidth == 668 and #metrics.items == 3)
+        assert(metrics.point[1] == "TOPRIGHT" and metrics.point[4] == -16 and metrics.point[5] == -12)
+        assert(metrics.contentWidth == math.max(300, (ui.page:GetWidth() or 900) - 92) and #metrics.items == 3)
         assert(metrics.items[1].value.value == "1" and metrics.items[1].label.value == L.CRAFT_KPI_PROFITABLE)
         assert(metrics.items[2].value.value == addon.Theme.money(300) and metrics.items[2].label.value == L.CRAFT_KPI_BEST)
         assert(metrics.items[3].value.value == "0" and metrics.items[3].label.value == L.CRAFT_KPI_MISSING)

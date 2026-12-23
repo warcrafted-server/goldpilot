@@ -255,7 +255,8 @@ function TradingUI:build(page)
     self.widgets = { metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics.contentWidth = 668
+    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
+    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 760) - 92)
     self.widgets.list = addon.NativeList.New(page, { top = 104 })
     self.widgets.detail = self.widgets.list and self.widgets.list.detail
     if not self.widgets.list then return false end

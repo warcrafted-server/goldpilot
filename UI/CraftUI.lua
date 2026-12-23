@@ -328,12 +328,22 @@ function CraftUI:detail(item)
         local costAt = 2
         while detail.lines[costAt] and detail.lines[costAt].text ~= L.CRAFT_COST do costAt = costAt + 1 end
         if detail.lines[costAt] then table.insert(detail.lines, costAt, { kind = "head", text = L.CRAFT_SECTION_COSTS }) end
-        local incomeAt = costAt + 1
-        while detail.lines[incomeAt] and detail.lines[incomeAt].text ~= L.CRAFT_INCOME_AH
-            and detail.lines[incomeAt].text ~= L.CRAFT_INCOME_VENDOR do incomeAt = incomeAt + 1 end
-        if detail.lines[incomeAt] then table.insert(detail.lines, incomeAt, { kind = "head", text = L.CRAFT_SECTION_AUCTION }) end
-        local warningAt = incomeAt + 1
-        if detail.lines[warningAt] then table.insert(detail.lines, warningAt, { kind = "head", text = L.CRAFT_SECTION_WARNINGS }) end
+        local incomeAt
+        for index = costAt + 1, #detail.lines do
+            local text = detail.lines[index].text
+            if text and ((L.CRAFT_INCOME_AH and text == L.CRAFT_INCOME_AH)
+                or (L.CRAFT_INCOME_VENDOR and text == L.CRAFT_INCOME_VENDOR)) then
+                incomeAt = index
+                break
+            end
+        end
+        if incomeAt then
+            table.insert(detail.lines, incomeAt, { kind = "head", text = L.CRAFT_SECTION_AUCTION })
+            local warningAt = incomeAt + 2
+            if detail.lines[warningAt] then
+                table.insert(detail.lines, warningAt, { kind = "head", text = L.CRAFT_SECTION_WARNINGS })
+            end
+        end
     end
     detail.buttons[1] = { text = self.missingMode and item.acquireVia == "ah" and item.plan
         and L.CRAFT_ADD_PLAN or L.CRAFT_ADD_SHOPPING, onClick = function() self:addToShopping() end,
@@ -583,8 +593,8 @@ function CraftUI:build(page)
     self.widgets = { list = list, detail = list.detail, metrics = addon.Widgets.metrics(page) }
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.widgets.metrics:SetWidth(668)
-    self.widgets.metrics.contentWidth = 668
+    self.widgets.metrics:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -12)
+    self.widgets.metrics.contentWidth = math.max(300, (page:GetWidth() or 900) - 92)
     self.professionButton = addon.Widgets.selector(page, 160)
     self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -72)
     self.professionButton:SetOptions(function() return self.professionOptions or {} end,
@@ -612,8 +622,16 @@ function CraftUI:build(page)
         if combat() then return end
         GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.craftSell = value; self:refresh()
     end)
-    self.batchButton = addon.Widgets.selector(page, 124)
+    self.batchButton = addon.Widgets.selector(page, 148)
     self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 274, -102)
+    self.batchButton.tooltip = addon.L.CRAFT_BATCH_TIP
+    self.batchButton:SetScript("OnEnter", function(button)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(button.tooltip, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    self.batchButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     self.batchButton:SetOptions(function()
         return { { value = 1, label = batchLabel(1) }, { value = 5, label = batchLabel(5) },
             { value = "gray", label = batchLabel("gray") } }
@@ -623,7 +641,7 @@ function CraftUI:build(page)
     end)
     self.refreshPricesButton = addon.Native.Button(page, addon.L.CRAFT_REFRESH_PRICES, 164,
         function() self:refreshPrices() end)
-    self.refreshPricesButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -102)
+    self.refreshPricesButton:SetPoint("TOPLEFT", page, "TOPLEFT", 432, -102)
     self.widgets.list.onSelect = function(row)
         if combat() then return end
         self.selectedID = row.key; self:refresh()

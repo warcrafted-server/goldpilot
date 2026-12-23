@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.71.1] - 2026-12-23
+
+Versión de parche: ajuste visual y de etiquetas.
+
+### Cambiado
+- La ventana principal se amplía y las listas, fichas y métricas aprovechan el espacio disponible.
+- El selector de Fabricar explica las cantidades que añade a GP Compras y muestra una ayuda contextual.
+
+### Corregido
+- La ficha de Fabricar no muestra la cabecera de Subasta si no hay una línea de ingresos.
+
 ## [0.71.0] - 2026-12-23
 
 Versión menor: nueva presentación de Fabricar con la lista nativa y un marcador de subida de habilidad.

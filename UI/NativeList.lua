@@ -14,7 +14,7 @@ local N, W, G = addon.Native, addon.Widgets, addon.Graphics
 local NativeList = {}
 addon.NativeList = NativeList
 
-local LIST_WIDTH, SUMMARY_HEIGHT = 300, 76
+local SUMMARY_HEIGHT = 76
 local CONTENT_INDENT = 8
 -- Icono de la ficha redondo y con aro, como el objeto que se fabrica en la ventana de profesiones.
 local DETAIL_ICON, DETAIL_MASK, DETAIL_RING = 52, 48, 66
@@ -189,13 +189,14 @@ function NativeList.New(parent, opts)
     if not (N and W and G and W.TryCreateFrame and W.CreateScroll and W.CreateEmptyState) then return nil end
     local root = W.TryCreateFrame("Frame", nil, parent)
     if not root then return nil end
+    local listWidth = math.max(300, math.floor((parent:GetWidth() or 900) * 0.4))
     local top = opts and tonumber(opts.top) or 0
     root:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
     root:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     local widget = { frame = root, collapsed = {}, card = opts and opts.card or nil }
     buildSummary(widget, root)
     local list = N.Panel(root, "list")
-    list:SetWidth(LIST_WIDTH)
+    list:SetWidth(listWidth)
     local scroll = W.CreateScroll(list)
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -8)
@@ -363,7 +364,7 @@ function NativeList.New(parent, opts)
         local selected
         for _, row in ipairs(flat) do if row.key == self.selectedKey then selected = row end end
         if not selected then selected = flat[1]; self.selectedKey = selected.key end
-        local y, width = 0, scroll:SyncWidth(LIST_WIDTH - 36)
+        local y, width = 0, scroll:SyncWidth(listWidth - 36)
         for _, section in ipairs(self.model.sections or {}) do
             local rows = section.rows or {}
             if #rows > 0 then
