@@ -137,6 +137,7 @@ local function readLoot()
             if #order > 500 then seen[table.remove(order, 1)] = nil end
         end
         local gained = {}
+        local gainedCoin = 0
         for itemKey, amount in pairs(entry.items) do
             local previous = tonumber(memory[itemKey]) or 0
             if amount > previous then
@@ -148,7 +149,12 @@ local function readLoot()
         local previous = tonumber(memory.coin) or 0
         if entry.coin > previous then
             memory.coin = entry.coin
-            coin = coin + entry.coin - previous
+            gainedCoin = entry.coin - previous
+            coin = coin + gainedCoin
+        end
+        if entry.kind == "Creature" and not fishing then
+            GoldPilotDB = GoldPilotDB or {}
+            addon.MobLoot.record(GoldPilotDB, entry.objectID, fresh, gainedCoin, gained)
         end
         if fresh and entry.kind == "GameObject" and not fishing then
             nodes[#nodes + 1] = { objectID = entry.objectID, items = gained }

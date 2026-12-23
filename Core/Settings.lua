@@ -142,6 +142,10 @@ Settings.define{
 }
 
 Settings.define{
+    key = "mobLoot", type = "toggle", default = true, section = "general", label = "SETTING_MOB_LOOT", order = 2.5,
+}
+
+Settings.define{
     key = "sellAssist", type = "toggle", default = true, section = "general", label = "SETTING_SELL_ASSIST", order = 3,
     apply = function(value)
         if not value and addon.SellAssist then addon.SellAssist:hide() end

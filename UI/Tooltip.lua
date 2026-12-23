@@ -314,6 +314,56 @@ function Tooltip:add(tooltip, data)
     if badges then tooltip:AddLine(badges, 1, 1, 1) end
 end
 
+function Tooltip:addUnit(tooltip, data, unit)
+    if not tooltip or (tooltip.IsForbidden and tooltip:IsForbidden()) or inCombat() or addon.safeMode then return end
+    local settings = GoldPilotDB and GoldPilotDB.settings
+    if settings and (settings.tooltip == false or settings.mobLoot == false) then return end
+    if type(unit) ~= "string" and tooltip.GetUnit then
+        local ok, _, value = pcall(tooltip.GetUnit, tooltip)
+        if ok then unit = value end
+    end
+    if type(unit) ~= "string" then unit = type(data) == "table" and data.unit or nil end
+    if type(unit) ~= "string" then return end
+    if type(UnitIsPlayer) == "function" then
+        local ok, player = pcall(UnitIsPlayer, unit)
+        if ok and player then return end
+    end
+    if type(UnitGUID) ~= "function" then return end
+    local ok, guid = pcall(UnitGUID, unit)
+    if not ok or type(guid) ~= "string" then return end
+    local index, mobID = 0, nil
+    if string.match(guid, "^Creature%-") then
+        for part in string.gmatch(guid, "[^-]+") do
+            index = index + 1
+            if index == 6 then mobID = tonumber(part); break end
+        end
+    end
+    if not mobID then return end
+    local db = GoldPilotDB or {}
+    local average, n = addon.MobLoot.average(db, mobID, function(key)
+        local vendor = addon.Valuation.vendor(key)
+        return vendor and vendor.price
+    end)
+    if not average or n < 3 then return end
+    local nowOk, now = addon.Compat.call("time")
+    if not nowOk or not tonumber(now) then return end
+    local houseKey = addon.AuctionHouse.houseKey()
+    local entry = db.mobLoot and db.mobLoot[mobID]
+    local auctionTotal, hasReference = tonumber(entry.coin) or 0, false
+    for key, amount in pairs(type(entry.items) == "table" and entry.items or {}) do
+        local vendor = addon.Valuation.vendor(key)
+        local price = vendor and vendor.price or 0
+        local value = addon.Valuation.value(db, houseKey, key, now)
+        if value.ref then price, hasReference = value.ref.price, true end
+        auctionTotal = auctionTotal + price * (tonumber(amount) or 0)
+    end
+    local auctionAverage = auctionTotal / n
+    tooltip:AddLine(string.format(addon.L.TOOLTIP_MOB_LOOT, addon.Theme.money(average), n))
+    if hasReference and math.abs(auctionAverage - average) > 0.5 then
+        tooltip:AddLine("|cff8a8a8a" .. string.format(addon.L.TOOLTIP_MOB_LOOT_AUCTION, addon.Theme.money(auctionAverage)) .. "|r", 0.54, 0.54, 0.54)
+    end
+end
+
 addon.Modules:register("tooltip", {
     onEnable = function()
         -- Dentro de Uniframe se usa su repartidor común de tooltips: un solo gancho para todos.
@@ -322,10 +372,16 @@ addon.Modules:register("tooltip", {
             central:Register("goldpilot:prices", { kind = "item", priority = 30, handler = function(tooltip, context)
                 Tooltip:add(tooltip, context and context.data)
             end })
+            central:Register("goldpilot:mob-loot", { kind = "unit", priority = 30, handler = function(tooltip, context)
+                Tooltip:addUnit(tooltip, context and context.data, context and context.unit)
+            end })
             return
         end
         if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data) Tooltip:add(tooltip, data) end)
+            if Enum.TooltipDataType.Unit then
+                TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data) Tooltip:addUnit(tooltip, data) end)
+            end
         elseif GameTooltip and GameTooltip.HookScript then
             GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) Tooltip:add(tooltip) end)
         end

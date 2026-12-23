@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.76.0] - 2026-12-23
+
+Versión menor: botín medio por criatura en su tooltip.
+
+### Añadido
+- El tooltip de cada criatura muestra el botín medio por cadáver saqueado, con una estimación de subasta cuando hay referencias recientes.
+- Ajuste para activar o desactivar el botín medio por criatura.
+
 ## [0.75.0] - 2026-12-23
 
 Versión menor: nueva presentación de Ajustes y Lista negra.

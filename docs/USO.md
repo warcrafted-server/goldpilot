@@ -21,6 +21,8 @@ Guía detallada del addon. Para instalarlo y para la visión del producto, consu
 
 Pasa el cursor por un objeto compatible para ver su precio de vendedor y, si se ha observado, su precio de subasta, la antigüedad y la recomendación. Si tienes ejemplares, una línea indica cuántos llevas (con el banco) y cuántos hay en toda la cuenta. El tooltip es compacto (la subasta justo debajo del precio de venta del juego, en verde si es la mejor opción); mantén **Mayús** para ver el desglose por personaje (con el color de su clase) y el último precio visto. Las líneas se pueden activar o desactivar en Ajustes.
 
+En criaturas saqueadas al menos tres veces, el tooltip de unidad muestra el botín medio por cadáver y, si hay referencias de subasta recientes, una segunda estimación. Se activa o desactiva en Ajustes.
+
 ## La subasta
 
 GoldPilot tiene un único acceso a la subasta: el escaneo completo, las consultas de precios y la vigilancia pasan por la misma cola. Las consultas forzadas (tras una compra) van primero; después las urgentes (gangas nuevas), las gangas a la vista y, por último, los precios del tooltip, las bolsas y el banco.
