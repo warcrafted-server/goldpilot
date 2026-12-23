@@ -1,6 +1,6 @@
 local _, addon = ...
 
-local LIST_WIDTH, DETAIL_X = 372, 424
+local LIST_TOP = 104
 
 local InventoryUI = { account = false, hideReserved = false, onlyWatched = false, filter = "" }
 addon.InventoryUI = InventoryUI
@@ -50,88 +50,102 @@ local function matches(name, filter)
     return filter == "" or string.find(string.lower(name), string.lower(filter), 1, true) ~= nil
 end
 
+local ACTION_COLORS = { auction = { 0.35, 0.9, 0.4 }, vendor = { 1, 0.8, 0.25 }, none = { 0.65, 0.65, 0.65 } }
+local STALE_COLOR = { 0.5, 0.5, 0.5 }
+local DIM = { 0.54, 0.54, 0.54 }
+local LOSS_COLOR = { 0.9, 0.45, 0.35 }
+local MAX_PLACES = 4
+
+local SECTIONS = {
+    { key = "auction", title = "INVENTORY_SECTION_AUCTION" },
+    { key = "vendor", title = "INVENTORY_SECTION_VENDOR" },
+    { key = "none", title = "INVENTORY_SECTION_NONE" },
+    { key = "stale", title = "INVENTORY_SECTION_STALE" },
+}
+
+local function sectionKey(row)
+    if row.stale then return "stale" end
+    if row.action == "auction" then return "auction" end
+    if row.action == "vendor" then return "vendor" end
+    return "none"
+end
+
 local function formatRow(row)
     local name = itemName(row.itemID, row.key)
     local right = row.unitBest and addon.Theme.money(row.valueBest) or addon.L.INVENTORY_NO_PRICE
-    local actionColor = row.action == "auction" and { 0.35, 0.9, 0.4 }
-        or row.action == "vendor" and { 1, 0.8, 0.25 } or nil
-    local color = row.stale and { 0.5, 0.5, 0.5 } or (row.action == "none" and { 0.65, 0.65, 0.65 } or nil)
+    local actionColor = row.action == "auction" and ACTION_COLORS.auction
+        or row.action == "vendor" and ACTION_COLORS.vendor or nil
+    local color = row.stale and STALE_COLOR or (row.action == "none" and ACTION_COLORS.none or nil)
     local marks = ""
     if row.reserved then marks = marks .. "|cffffd266[R]|r " end
     if row.watched then marks = marks .. "|cff66ccff[*]|r " end
-    local tag = row.action == "auction" and "AH" or row.action == "vendor" and "Vend." or nil
-    local tagColor = row.action == "auction" and { 0.39, 0.9, 0.46 }
-        or row.action == "vendor" and { 1, 0.82, 0.4 } or nil
-    return { key = row.key, itemID = row.itemID, text = marks .. name .. " ×" .. row.qty,
-        right = right, icon = itemIcon(row.itemID, row.key), color = color,
-        rightColor = row.stale and color or actionColor or color,
-        accent = not row.stale and actionColor or nil,
-        tag = tag, tagColor = tagColor,
-        tagBg = tagColor and { tagColor[1] * 0.16, tagColor[2] * 0.16, tagColor[3] * 0.16, 0.95 } or nil,
-        row = row, name = name }
+    return {
+        key = row.key, itemID = row.itemID, name = name,
+        title = marks .. name,
+        subtitle = "×" .. row.qty,
+        meta = right,
+        color = color,
+        metaColor = row.stale and color or actionColor or color,
+        icon = itemIcon(row.itemID, row.key),
+        row = row,
+    }
 end
-
-local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.49, 0.49, 0.49 }, { 0.68, 0.68, 0.68 }
-local ACTION_COLORS = { auction = { 0.35, 0.9, 0.4 }, vendor = { 1, 0.8, 0.25 }, none = { 0.65, 0.65, 0.65 } }
-local MAX_PLACES = 4
 
 -- La ficha responde por orden: qué hago, cuánto gano, por qué y dónde lo tengo.
 local function detailLines(row, name)
     local L, money = addon.L, addon.Theme.money
     local lines = {}
-    local function add(label, right, rightColor)
-        lines[#lines + 1] = { text = label, right = right, color = SOFT, rightColor = rightColor }
+    local function head(title) lines[#lines + 1] = { kind = "head", text = title } end
+    local function entry(label, meta, metaColor)
+        lines[#lines + 1] = { kind = "entry", text = label, meta = meta, metaColor = metaColor }
     end
-    local function section(title) lines[#lines + 1] = { text = title, color = MUTED, size = 11, gap = 10 } end
-    local function dim(value) return "|cff8a8a8a" .. value .. "|r" end
 
-    lines[1] = { text = name .. " ×" .. row.qty, color = GOLD, size = 14 }
-    lines[2] = { text = L.INVENTORY_BEST_OPTION, right = L["INVENTORY_ACTION_" .. string.upper(row.action)], size = 13, gap = 8,
-        color = { 0.83, 0.83, 0.83 }, rightColor = ACTION_COLORS[row.action],
-        box = row.action == "auction" and "green" or row.action == "vendor" and "gold" or "dark" }
+    entry(L.INVENTORY_BEST_OPTION, L["INVENTORY_ACTION_" .. string.upper(row.action)], ACTION_COLORS[row.action])
     if row.action ~= "none" then
-        lines[3] = { text = string.format(L.INVENTORY_YOU_GET, row.qtySellable), right = money(row.valueBest), size = 13,
-            color = { 0.83, 0.83, 0.83 } }
+        entry(string.format(L.INVENTORY_YOU_GET, row.qtySellable), money(row.valueBest))
     end
 
-    section(L.INVENTORY_PER_UNIT)
-    add(L.TOOLTIP_ROW_VENDOR, row.vendorUnit and money(row.vendorUnit) or dim(L.TOOLTIP_NO_VENDOR))
+    head(L.INVENTORY_PER_UNIT)
+    entry(L.TOOLTIP_ROW_VENDOR, row.vendorUnit and money(row.vendorUnit) or L.TOOLTIP_NO_VENDOR,
+        row.vendorUnit and nil or DIM)
     local observation = row.qtyAuction > 0 and addon.Prices.get(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), row.key)
     if observation then
         local cut = GoldPilotDB and GoldPilotDB.houses and GoldPilotDB.houses[addon.AuctionHouse.houseKey()]
         cut = cut and tonumber(cut.cut) or 0.05
         local net = math.floor(observation.p50 * (1 - cut))
-        add(L.TOOLTIP_ROW_LAST, money(observation.min))
-        add(L.TOOLTIP_ROW_MEDIAN, money(observation.p50))
-        add(string.format(L.INVENTORY_NET_UNIT, math.floor(cut * 100 + 0.5)), money(net))
+        entry(L.TOOLTIP_ROW_LAST, money(observation.min))
+        entry(L.TOOLTIP_ROW_MEDIAN, money(observation.p50))
+        entry(string.format(L.INVENTORY_NET_UNIT, math.floor(cut * 100 + 0.5)), money(net))
         if row.vendorUnit and not row.stale then
             local gain = net - row.vendorUnit
-            add(L.INVENTORY_DIFFERENCE, (gain < 0 and "-" or "+") .. money(math.abs(gain)),
-                gain > 0 and ACTION_COLORS.auction or { 0.9, 0.45, 0.35 })
+            entry(L.INVENTORY_DIFFERENCE, (gain < 0 and "-" or "+") .. money(math.abs(gain)),
+                gain > 0 and ACTION_COLORS.auction or LOSS_COLOR)
         end
-        section(L.INVENTORY_MARKET)
-        add(L.TOOLTIP_ROW_FORSALE, string.format(L.TOOLTIP_UNITS, observation.qty))
+        head(L.INVENTORY_MARKET)
+        entry(L.TOOLTIP_ROW_FORSALE, string.format(L.TOOLTIP_UNITS, observation.qty))
         local age = addon.Theme.age(math.max(0, now() - observation.t))
-        add(L.INVENTORY_SEEN, row.stale and dim(age .. " - " .. L.TOOLTIP_STALE) or age)
+        if row.stale then entry(L.INVENTORY_SEEN, age .. " - " .. L.TOOLTIP_STALE, DIM)
+        else entry(L.INVENTORY_SEEN, age) end
     elseif row.qtyAuction > 0 then
-        add(L.TOOLTIP_ROW_AUCTION, dim(L.TOOLTIP_NO_AUCTION))
+        entry(L.TOOLTIP_ROW_AUCTION, L.TOOLTIP_NO_AUCTION, DIM)
     end
 
-    section(L.INVENTORY_WHERE)
+    head(L.INVENTORY_WHERE)
     for i, part in ipairs(row.breakdown) do
         if i > MAX_PLACES then
-            add(string.format(L.INVENTORY_MORE_PLACES, #row.breakdown - MAX_PLACES), "")
+            entry(string.format(L.INVENTORY_MORE_PLACES, #row.breakdown - MAX_PLACES), "")
             break
         end
-        add(part.char .. " · " .. (part.where == "bags" and L.INVENTORY_BAGS or L.INVENTORY_BANK), tostring(part.qty))
+        entry(part.char .. " · " .. (part.where == "bags" and L.INVENTORY_BAGS or L.INVENTORY_BANK),
+            tostring(part.qty))
     end
-    if row.qtyReserved > 0 then add(L.INVENTORY_RESERVED_COUNT, tostring(row.qtyReserved)) end
-    if row.qtyBound > 0 then add(L.INVENTORY_BOUND_COUNT, tostring(row.qtyBound)) end
+    if row.qtyReserved > 0 then entry(L.INVENTORY_RESERVED_COUNT, tostring(row.qtyReserved)) end
+    if row.qtyBound > 0 then entry(L.INVENTORY_BOUND_COUNT, tostring(row.qtyBound)) end
     return lines
 end
 
 local function buttonHelp(button, text)
-    if not button.SetScript then return end
+    if not button or not button.SetScript then return end
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(self.helpTitle or "", 1, 0.82, 0.2)
@@ -141,16 +155,51 @@ local function buttonHelp(button, text)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function makeButton(parent, label, x, callback)
-    local button = addon.Widgets.goldButton(parent, 120, 24, label)
-    button:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, 20)
-    button:SetScript("OnClick", function() if not inCombat() then callback() end end)
-    return button
+local function reserve(ui)
+    if inCombat() or not ui.selected then return end
+    GoldPilotDB = GoldPilotDB or {}
+    GoldPilotDB.reserved = GoldPilotDB.reserved or {}
+    local selected = ui.selected
+    local maxReserve = math.max(0, selected.qty - selected.qtyBound)
+    if IsShiftKeyDown and IsShiftKeyDown() then
+        local current = tonumber(GoldPilotDB.reserved[selected.key]) or 0
+        GoldPilotDB.reserved[selected.key] = math.min(maxReserve, current + 1)
+        ui:refresh()
+        return
+    end
+    if selected.reserved then
+        GoldPilotDB.reserved[selected.key] = nil
+        ui:refresh()
+        return
+    end
+    GoldPilotDB.reserved[selected.key] = math.min(maxReserve,
+        (tonumber(GoldPilotDB.reserved[selected.key]) or 0) + selected.qty)
+    ui:refresh()
 end
 
-local function setEnabled(button, enabled)
-    local method = enabled and button.Enable or button.Disable
-    if method then method(button) end
+local function watch(ui)
+    if inCombat() or not ui.selected then return end
+    GoldPilotDB = GoldPilotDB or {}
+    GoldPilotDB.watch = GoldPilotDB.watch or {}
+    GoldPilotDB.watch[ui.selected.itemID] = not GoldPilotDB.watch[ui.selected.itemID] or nil
+    ui:refresh()
+end
+
+function InventoryUI:detailFor(row)
+    local selected = row.entry
+    self.selected = selected
+    local name = row.name or itemName(selected.itemID, selected.key)
+    return {
+        title = name .. " ×" .. selected.qty,
+        subtitle = "",
+        lines = detailLines(selected, name),
+        buttons = {
+            { text = selected.reserved and addon.L.INVENTORY_UNRESERVE or addon.L.INVENTORY_RESERVE,
+                onClick = function() reserve(self) end, enabled = true },
+            { text = selected.watched and addon.L.INVENTORY_UNWATCH or addon.L.INVENTORY_WATCH,
+                onClick = function() watch(self) end, enabled = true },
+        },
+    }
 end
 
 function InventoryUI:refresh()
@@ -162,46 +211,54 @@ function InventoryUI:refresh()
     local scope
     if not self.account then scope = currentCharacter() end
     local built = addon.Inventory.build(db, key, scope, now())
-    local rows, shown = {}, {}
+    local sections, byKey = {}, {}
+    for _, definition in ipairs(SECTIONS) do
+        local section = { key = definition.key, title = addon.L[definition.title], rows = {} }
+        sections[#sections + 1] = section
+        byKey[definition.key] = section
+    end
+    local shown = {}
     for _, row in ipairs(built.rows) do
         if (not self.hideReserved or not row.reserved) and (not self.onlyWatched or row.watched) then
             local formatted = formatRow(row)
             if matches(formatted.name, self.filter) then
-                rows[#rows + 1], shown[#shown + 1] = formatted, row
+                shown[#shown + 1] = row
+                local nativeRow = {
+                    key = row.key,
+                    title = formatted.title,
+                    subtitle = formatted.subtitle,
+                    meta = formatted.meta,
+                    metaColor = formatted.metaColor,
+                    color = formatted.color,
+                    icon = formatted.icon,
+                    name = formatted.name,
+                    entry = row,
+                    detail = function(selectedRow) return self:detailFor(selectedRow) end,
+                }
+                local section = byKey[sectionKey(row)]
+                section.rows[#section.rows + 1] = nativeRow
             end
         end
     end
+    local activeSections = {}
+    for _, section in ipairs(sections) do
+        if #section.rows > 0 then
+            section.count = #section.rows
+            activeSections[#activeSections + 1] = section
+        end
+    end
     self.page._inventoryRows = shown
-    self.widgets.list.selected = self.selected and self.selected.key or nil
-    self.widgets.list:setRows(rows)
+    if #shown == 0 then self.selected = nil end
+    local message = (next(db.prices or {}) == nil) and addon.L.INVENTORY_EMPTY_PRICES or addon.L.INVENTORY_EMPTY
+    self.widgets.list:SetModel({ sections = activeSections, empty = { title = message } })
     self.widgets.metrics:setItems({
         { label = addon.L.INVENTORY_BEST, value = addon.Theme.money(built.totals.valueBest), color = { 0.5, 0.88, 0.54 } },
         { label = addon.L.INVENTORY_VENDOR_TOTAL, value = addon.Theme.money(built.totals.valueVendor) },
         { label = addon.L.INVENTORY_WITHOUT_PRICE, value = tostring(built.totals.withoutPrice) },
         { label = addon.L.INVENTORY_STALE, value = tostring(built.totals.stale) },
     })
-    if #rows == 0 then
-        local message = (next(db.prices or {}) == nil) and addon.L.INVENTORY_EMPTY_PRICES or addon.L.INVENTORY_EMPTY
-        self.page.emptyText:SetText(message)
-        self.page.emptyText:Show()
-    else self.page.emptyText:Hide() end
-    if self.selected then
-        local selectedName
-        for _, row in ipairs(shown) do if row.key == self.selected.key then selectedName = itemName(row.itemID, row.key); self.selected = row; break end end
-        if selectedName then self.widgets.detail:setLines(detailLines(self.selected, selectedName))
-        else self.selected = nil end
-    end
-    self.scopeButton:SetText(self.account and addon.L.INVENTORY_SCOPE_ACCOUNT or addon.L.INVENTORY_SCOPE_CHARACTER)
     self.hideCheckbox:SetChecked(self.hideReserved)
     self.watchedCheckbox:SetChecked(self.onlyWatched)
-    if self.selected then
-        self.reserveButton:SetText(self.selected.reserved and addon.L.INVENTORY_UNRESERVE or addon.L.INVENTORY_RESERVE)
-        self.watchButton:SetText(self.selected.watched and addon.L.INVENTORY_UNWATCH or addon.L.INVENTORY_WATCH)
-    else
-        self.widgets.detail:setLines({ { text = addon.L.INVENTORY_PICK, color = { 0.65, 0.65, 0.65 } } })
-    end
-    setEnabled(self.reserveButton, self.selected ~= nil)
-    setEnabled(self.watchButton, self.selected ~= nil)
     return true
 end
 
@@ -209,26 +266,10 @@ function InventoryUI:build(page)
     if self.page == page and page._inventoryBuilt then return self:refresh() end
     self.page, page._inventoryBuilt = page, true
     page._inventoryRows = {}
-    self.widgets = { list = addon.Widgets.list(page, nil, LIST_WIDTH), detail = addon.Widgets.detail(page), metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.list:ClearAllPoints()
-    self.widgets.list:SetPoint("TOPLEFT", page, "TOPLEFT", 20, -108)
-    self.widgets.list:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 20, 20)
-    self.widgets.list:SetWidth(LIST_WIDTH)
-    self.widgets.detail:ClearAllPoints()
-    self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", DETAIL_X, -104)
-    self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 52)
-    self.widgets.detail.contentWidth = 298
+    self.widgets = { metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
     self.widgets.metrics.contentWidth = 668
-    local list = self.widgets.list
-    local listBackground = addon.Widgets.panel(page, list.GetFrameLevel and list:GetFrameLevel() - 1)
-    listBackground:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -104)
-    listBackground:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 20 + LIST_WIDTH + 26, 16)
-    page.emptyText = listBackground:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    page.emptyText:SetPoint("CENTER", listBackground, "CENTER", 0, 0)
-    if page.emptyText.SetWidth then page.emptyText:SetWidth(340) end
-    page.emptyText:Hide()
     self.scopeButton = addon.Widgets.selector(page, 150)
     self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
     self.scopeButton:SetOptions(
@@ -238,7 +279,7 @@ function InventoryUI:build(page)
                 { value = true, label = addon.L.INVENTORY_SCOPE_ACCOUNT },
             }
         end,
-        function(value) return self.account == value end,
+        function(value) return (self.account == true) == value end,
         function(value)
             if inCombat() then return end
             self.account = value == true
@@ -267,35 +308,12 @@ function InventoryUI:build(page)
     end)
     self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
     self.filterClear = self.filterBox.clearButton
-    self.widgets.list.onSelect = function(formatted)
-        if inCombat() then return end
-        self.selected = formatted.row
-        self.widgets.detail:setLines(detailLines(self.selected, formatted.name))
-        self:refresh()
-    end
-    self.reserveButton = makeButton(page, addon.L.INVENTORY_RESERVE, DETAIL_X, function()
-        GoldPilotDB.reserved = GoldPilotDB.reserved or {}
-        local maxReserve = math.max(0, self.selected.qty - self.selected.qtyBound)
-        if IsShiftKeyDown and IsShiftKeyDown() then
-            local current = tonumber(GoldPilotDB.reserved[self.selected.key]) or 0
-            GoldPilotDB.reserved[self.selected.key] = math.min(maxReserve, current + 1)
-            self:refresh()
-            return
-        end
-        if self.selected.reserved then
-            GoldPilotDB.reserved[self.selected.key] = nil
-            self:refresh()
-            return
-        end
-        GoldPilotDB.reserved[self.selected.key] = math.min(maxReserve,
-            (tonumber(GoldPilotDB.reserved[self.selected.key]) or 0) + self.selected.qty)
-        self:refresh()
-    end)
-    self.watchButton = makeButton(page, addon.L.INVENTORY_WATCH, DETAIL_X + 130, function()
-        GoldPilotDB.watch = GoldPilotDB.watch or {}
-        GoldPilotDB.watch[self.selected.itemID] = not GoldPilotDB.watch[self.selected.itemID] or nil
-        self:refresh()
-    end)
+    self.list = addon.NativeList.New(page, { top = LIST_TOP })
+    if not self.list then return false end
+    self.widgets.list = self.list
+    self.widgets.detail = self.list.detail
+    local detailButtons = self.list.detail.buttons
+    self.reserveButton, self.watchButton = detailButtons[1], detailButtons[2]
     self.reserveButton.helpTitle, self.watchButton.helpTitle = addon.L.INVENTORY_RESERVE, addon.L.INVENTORY_WATCH
     buttonHelp(self.reserveButton, addon.L.INVENTORY_RESERVE_HELP)
     buttonHelp(self.watchButton, addon.L.INVENTORY_WATCH_HELP)

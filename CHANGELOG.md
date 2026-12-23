@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.67.0] - 2026-12-23
+
+Versión menor: nueva presentación de la pestaña Inventario con la lista nativa.
+
+### Cambiado
+- La pestaña Inventario usa la lista nativa con secciones plegables por acción (subasta, vendedor, sin precio y datos viejos) y ficha de detalle: cada fila lleva el icono del objeto, el nombre, la cantidad y el valor; Reservar y Vigilar pasan a botones de la ficha. Se conservan el ámbito, los filtros, la selección, los totales, el mensaje de vacío y el bloqueo en combate.
+
 ## [0.66.3] - 2026-12-23
 
 Versión de parche: ajuste de posición.
