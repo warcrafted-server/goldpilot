@@ -117,8 +117,14 @@ return {
         assert(auction.tabsForDisplayMode[addon.Sniper.DISPLAY_MODE] == 4, "modo de pantalla registrado")
         auction:SetDisplayMode(tab.displayMode)
         assert(addon.Sniper.frame:IsShown(), "al pulsar la pestaña se ve el contenido")
+        assert(addon.Sniper.frame.panel and addon.Sniper.frame.metricsBand, "fondo y resumen usan paneles AuctionSkin")
+        assert(addon.Sniper.frame.header.name and addon.Sniper.frame.scrollBar, "cabecera y barra usan AuctionSkin")
+        assert(not addon.Sniper.frame.background, "sin fondo propio")
         addon.Sniper:render()
         assert(#addon.Sniper.rows > 0 and addon.Sniper.rows[1].deal ~= nil, "filas con gangas")
+        assert(addon.Sniper.rows[1].selection and addon.Sniper.rows[1].buy.template == "UIPanelButtonTemplate",
+            "fila y botón de compra usan el aspecto nativo")
+        assert(addon.Sniper.frame.headers.profit.sortArrow:IsShown(), "la orden se indica con la flecha nativa")
         auction:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
         assert(not addon.Sniper.frame:IsShown(), "otra pestaña oculta el contenido")
 

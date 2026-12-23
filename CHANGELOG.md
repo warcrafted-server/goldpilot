@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.73.0] - 2026-12-23
+
+Versión menor: nueva presentación de la pestaña GoldPilot de la casa de subastas.
+
+### Cambiado
+- La pestaña de gangas adopta el aspecto de las listas nativas de la casa de subastas.
+
 ## [0.72.1] - 2026-12-23
 
 Versión de parche: ajuste visual de Ganancias.

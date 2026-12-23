@@ -463,33 +463,17 @@ local function showTooltip(row)
 end
 
 local function createRow(content, index)
-    local row = CreateFrame("Button", nil, content)
+    local row = addon.AuctionSkin.Row(content)
     row:SetHeight(ROW_HEIGHT)
     row:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS + (index - 1) * ROW_HEIGHT))
     row:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-    if index % 2 == 0 then
-        local stripe = row:CreateTexture(nil, "BACKGROUND")
-        stripe:SetAllPoints()
-        stripe:SetColorTexture(0.13, 0.13, 0.23, 0.45)
-        row.stripe = stripe
-    end
-    local hover = row:CreateTexture(nil, "HIGHLIGHT")
-    hover:SetAllPoints()
-    hover:SetColorTexture(1, 0.82, 0.2, 0.08)
-    row.hover = hover
-    local indicator = row:CreateTexture(nil, "ARTWORK")
-    indicator:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
-    indicator:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
-    if indicator.SetWidth then indicator:SetWidth(3) end
-    indicator:SetColorTexture(0.83, 0.65, 0.29, 0.75)
-    row.indicator = indicator
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.texts = { name = fontString(row, "GameFontHighlight", "LEFT") }
     for _, column in ipairs(COLUMNS) do row.texts[column.key] = fontString(row, "GameFontHighlightSmall", "RIGHT") end
-    row.buy = addon.Widgets.goldButton(row, BUY_WIDTH - 6, 20, "")
+    row.buy = addon.AuctionSkin.Button(row, "", BUY_WIDTH - 6)
     row.buy:SetPoint("RIGHT", row, "RIGHT", -2, 0)
     row.buy:SetScript("OnClick", function(self) Sniper:buy(self:GetParent().deal, IsShiftKeyDown()) end)
     row:RegisterForClicks("RightButtonUp")
@@ -509,36 +493,32 @@ end
 
 local function updateHeaderLabels(content)
     for _, column in ipairs(COLUMNS) do
-        local label = L[column.label] or ""
-        if SORTABLE[column.key] and Sniper.sortKey == column.key then
-            label = label .. (Sniper.sortDir == -1 and " v" or " ^")
+        local button = content.headers[column.key]
+        button.label:SetText(L[column.label] or "")
+        if button.sortArrow then
+            local sorted = Sniper.sortKey == column.key
+            button.sortArrow:SetShown(sorted)
+            if sorted and button.sortArrow.SetRotation then
+                button.sortArrow:SetRotation(Sniper.sortDir == -1 and math.pi or 0)
+            end
         end
-        content.headers[column.key]:SetText(label)
     end
 end
 
 local function updateScroll(content, total, count, offset)
-    local track, thumb = content.scrollTrack, content.scrollThumb
-    if not track or not thumb then return end
+    local bar = content.scrollBar
+    if not bar then return end
     if total <= count then
-        track:Hide()
-        thumb:Hide()
+        bar:Hide()
         return
     end
-    local trackHeight = math.max(1, (content:GetHeight() or 0) - TOP_ROWS - BOTTOM_SPACE)
-    local thumbHeight = math.max(12, math.floor(trackHeight * count / total + 0.5))
-    if thumbHeight > trackHeight then thumbHeight = trackHeight end
-    local maxOffset = math.max(1, total - count)
-    local travel = math.max(0, trackHeight - thumbHeight)
-    local y = math.floor(travel * (offset / maxOffset) + 0.5)
-    if track.ClearAllPoints then track:ClearAllPoints() end
-    track:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
-    track:SetSize(4, trackHeight)
-    track:Show()
-    if thumb.ClearAllPoints then thumb:ClearAllPoints() end
-    thumb:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -(TOP_ROWS + y))
-    thumb:SetSize(4, thumbHeight)
-    thumb:Show()
+    local trackHeight = math.max(24, count * ROW_HEIGHT)
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
+    bar:SetSize(8, trackHeight)
+    bar:SetRange(total, count)
+    bar:SetValue(offset, true)
+    bar:Show()
 end
 
 local function statusText(list)
@@ -601,7 +581,25 @@ function Sniper:render()
 
     local positions, nameRight = layout(content:GetWidth() - 16)
     updateHeaderLabels(content)
-    placeColumns(content.header, content.headers, positions, nameRight, 0, 16)
+    local header = content.header
+    header.name.label:ClearAllPoints()
+    header.name.label:SetPoint("LEFT", header.name, "LEFT", 6, 0)
+    header.name.label:SetPoint("RIGHT", header.name, "RIGHT", -6, 0)
+    header.name:ClearAllPoints()
+    header.name:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 0)
+    header.name:SetPoint("TOPRIGHT", header, "TOPRIGHT", -nameRight, 0)
+    for _, column in ipairs(COLUMNS) do
+        local button = content.headers[column.key]
+        local x = positions[column.key]
+        button:ClearAllPoints()
+        if x then
+            button:SetPoint("TOPRIGHT", header, "TOPRIGHT", -x, 0)
+            button:SetWidth(column.width)
+            button:Show()
+        else
+            button:Hide()
+        end
+    end
 
     local ids = {}
     for i = 1, math.max(count, #self.rows) do
@@ -613,10 +611,6 @@ function Sniper:render()
             placeColumns(row, row.texts, positions, nameRight, 0, ROW_HEIGHT)
             row.icon:SetTexture(deal.icon)
             row.icon:SetShown(deal.icon ~= nil)
-            if row.indicator then
-                if deal.untested then row.indicator:SetColorTexture(0.83, 0.65, 0.29, 0.75)
-                else row.indicator:SetColorTexture(0.35, 0.78, 0.42, 0.55) end
-            end
             row.texts.name:SetText(deal.untested and (deal.name .. " (" .. L.SNIPER_UNTESTED .. ")") or deal.name)
             local fresh = addon.Scanner.fresh[deal.itemID] ~= nil
             local color = fresh and deal.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[deal.quality]
@@ -667,20 +661,12 @@ end
 local function buildContent(auction)
     local content = CreateFrame("Frame", "GoldPilotSniperContent", auction)
     content:Hide()
-    local ok, inset = pcall(CreateFrame, "Frame", nil, content, "InsetFrameTemplate")
-    if ok and inset then
-        inset:SetAllPoints()
-        inset:SetFrameLevel(content:GetFrameLevel())
-        local fill = inset:CreateTexture(nil, "BACKGROUND")
-        fill:SetAllPoints()
-        fill:SetColorTexture(0.07, 0.07, 0.14, 0.85)
-        content.background = fill
-    else
-        local fill = content:CreateTexture(nil, "BACKGROUND")
-        fill:SetAllPoints()
-        fill:SetColorTexture(0.07, 0.07, 0.14, 0.85)
-        content.background = fill
-    end
+    content.panel = addon.AuctionSkin.Panel(content)
+    content.panel:SetAllPoints(content)
+    content.metricsBand = addon.AuctionSkin.Panel(content)
+    content.metricsBand:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -4)
+    content.metricsBand:SetPoint("TOPRIGHT", content, "TOPRIGHT", -6, -4)
+    content.metricsBand:SetHeight(54)
 
     content.status = fontString(content, "GameFontNormal", "LEFT")
     content.status:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -10)
@@ -689,10 +675,10 @@ local function buildContent(auction)
     content.summary:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -30)
     content.summary:SetPoint("RIGHT", content, "RIGHT", -12, 0)
 
-    content.scanButton = addon.Widgets.goldButton(content, 120, 22, L.SCAN_BUTTON)
+    content.scanButton = addon.AuctionSkin.Button(content, L.SCAN_BUTTON, 120)
     content.scanButton:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -6)
     content.scanButton:SetScript("OnClick", function() addon.Scanner:command(); Sniper.dirty = true end)
-    content.settingsButton = addon.Widgets.goldButton(content, 110, 22, L.SETTINGS_BUTTON)
+    content.settingsButton = addon.AuctionSkin.Button(content, L.SETTINGS_BUTTON, 110)
     content.settingsButton:SetPoint("RIGHT", content.scanButton, "LEFT", -6, 0)
     content.settingsButton:SetScript("OnClick", openSettings)
     content.blacklistButton = addon.BlacklistUI.button(content)
@@ -708,50 +694,31 @@ local function buildContent(auction)
     content.filterHint = content.filterBox.hint
     content.filterClear = content.filterBox.clearButton
 
-    -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
-    local header = CreateFrame("Frame", nil, content)
-    header:SetHeight(16)
-    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -70)
-    header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-    local headerFill = header:CreateTexture(nil, "BACKGROUND")
-    headerFill:SetAllPoints()
-    headerFill:SetColorTexture(0.14, 0.14, 0.24, 0.95)
-    local headerLine = header:CreateTexture(nil, "ARTWORK")
-    headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
-    headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
-    headerLine:SetHeight(1)
-    headerLine:SetColorTexture(0.36, 0.36, 0.38, 0.9)
-    header.background = headerFill
-    header.line = headerLine
-    content.header = header
-    content.headers = { name = fontString(header, "GameFontNormalSmall", "LEFT") }
-    content.headers.name:SetText(L.COL_ITEM)
+    local headerColumns = { { key = "name", label = L.COL_ITEM, width = 150, justify = "LEFT" } }
     for _, column in ipairs(COLUMNS) do
-        if SORTABLE[column.key] then
-            local button = addon.Widgets.frame("Button", nil, header)
-            if button.SetNormalFontObject then button:SetNormalFontObject("GameFontNormalSmall") end
-            local hover = button:CreateTexture(nil, "HIGHLIGHT")
-            hover:SetAllPoints()
-            hover:SetColorTexture(1, 0.82, 0.2, 0.08)
-            button:SetScript("OnClick", function()
-                if Sniper.sortKey == column.key then
+        local sortColumn = column
+        headerColumns[#headerColumns + 1] = { key = column.key, label = L[column.label], width = column.width,
+            justify = "RIGHT", onClick = SORTABLE[column.key] and function()
+                if Sniper.sortKey == sortColumn.key then
                     Sniper.sortDir = -(Sniper.sortDir or -1)
                 else
-                    Sniper.sortKey = column.key
+                    Sniper.sortKey = sortColumn.key
                     Sniper.sortDir = -1
                 end
                 Sniper.offset = 0
                 Sniper.dirty = true
                 Sniper:render()
-            end)
-            content.headers[column.key] = button
-        else
-            content.headers[column.key] = fontString(header, "GameFontNormalSmall", "RIGHT")
-        end
+            end or nil }
     end
+    local header = addon.AuctionSkin.Header(content, headerColumns)
+    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -70)
+    header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
+    content.header = header
+    content.headers = {}
+    for _, column in ipairs(COLUMNS) do content.headers[column.key] = header[column.key] end
     updateHeaderLabels(content)
 
-    content.empty = fontString(content, "GameFontDisable", "CENTER")
+    content.empty = addon.AuctionSkin.EmptyText(content, L.SNIPER_NONE)
     content.empty:SetPoint("TOP", content, "TOP", 0, -(TOP_ROWS + 20))
     content.empty:SetText(L.SNIPER_NONE)
     content.hint = fontString(content, "GameFontDisableSmall", "LEFT")
@@ -760,12 +727,12 @@ local function buildContent(auction)
     content.page = fontString(content, "GameFontHighlightSmall", "RIGHT")
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
-    content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
-    content.scrollTrack:SetColorTexture(0.06, 0.06, 0.12, 0.85)
-    content.scrollTrack:Hide()
-    content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
-    content.scrollThumb:SetColorTexture(0.45, 0.45, 0.45, 0.95)
-    content.scrollThumb:Hide()
+    content.scrollBar = addon.AuctionSkin.ScrollBar(content)
+    content.scrollBar.onValueChanged = function(value)
+        Sniper.offset = value
+        Sniper.dirty = true
+        Sniper:render()
+    end
 
     content:EnableMouseWheel(true)
     content:SetScript("OnMouseWheel", function(_, delta)
