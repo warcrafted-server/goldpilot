@@ -7,6 +7,7 @@ local GREEN, RED, GRAY = { 0.35, 0.9, 0.4 }, { 0.9, 0.45, 0.35 }, { 0.65, 0.65, 
 local GOLD, MUTED, SOFT = { 1, 0.82, 0.2 }, { 0.49, 0.49, 0.49 }, { 0.68, 0.68, 0.68 }
 local UNKNOWN_ICON = "Interface/Icons/INV_Misc_QuestionMark"
 local FILTERS = { "all", "resale", "stock", "personal" }
+local SECTIONS = { "PERSONAL", "STOCK", "GAIN", "LOSS", "OTHER" }
 
 local function combat() return InCombatLockdown and InCombatLockdown() end
 local function visible()
@@ -64,6 +65,13 @@ local function include(item, filter)
     if filter == "stock" then return item.stock > 0 end
     if filter == "resale" then return item.active and (item.bought > 0 or item.resold > 0) end
     return item.active
+end
+local function sectionKey(item)
+    if item.personal then return "personal" end
+    if item.stock > 0 then return "stock" end
+    if item.balance > 0 then return "gain" end
+    if item.balance < 0 then return "loss" end
+    return "other"
 end
 local function detailLines(item, entries, account)
     local L, lines = addon.L, {}
@@ -162,7 +170,11 @@ function TradingUI:refresh()
         if a.last ~= b.last then return a.last > b.last end
         return a.name < b.name
     end)
-    local rows, selected = {}, nil
+    local sections, byKey, selected = {}, {}, nil
+    for _, key in ipairs(SECTIONS) do
+        local section = { key = string.lower(key), title = addon.L["TRADING_SECTION_" .. key], rows = {} }
+        sections[#sections + 1], byKey[section.key] = section, section
+    end
     local query = string.lower(self.search or "")
     for _, item in ipairs(items) do
         if include(item, self.filter) and (query == "" or string.find(string.lower(item.name or ""), query, 1, true)) then
@@ -170,21 +182,53 @@ function TradingUI:refresh()
             if self.filter == "stock" then right, color = string.format(addon.L.TRADING_STOCK_ROW, item.stock), GRAY
             elseif self.filter == "resale" and item.resold > 0 then right, color = signed(item.resaleProfit)
             else right, color = signed(item.balance) end
-            rows[#rows + 1] = { key = item.name, text = item.name, right = right, rightColor = color,
-                icon = itemIcon(item), item = item }
+            local detail = detailLines(item, addon.Ledger.entries(GoldPilotDB, since, char, item.name, 3), self.account)
+            local lines = {}
+            for _, line in ipairs(detail) do
+                if line.right then
+                    lines[#lines + 1] = { kind = "entry", text = line.text, meta = line.right, color = line.color, metaColor = line.rightColor }
+                else
+                    lines[#lines + 1] = { kind = line.size and "head" or "text", text = line.text, color = line.color }
+                end
+            end
+            lines[#lines + 1] = { kind = "text", text = addon.L.TRADING_NOTE }
+            local nativeRow = { key = item.name, name = item.name, title = item.name, meta = right, metaColor = color,
+                icon = itemIcon(item), item = item,
+                detail = function(row)
+                    return { title = row.item.name, lines = lines, buttons = { {
+                        text = row.item.personal and addon.L.TRADING_UNMARK_PERSONAL or addon.L.TRADING_MARK_PERSONAL,
+                        enabled = true,
+                        onClick = function()
+                            if combat() then return end
+                            GoldPilotDB.personal[row.item.name] = row.item.personal and nil or true
+                            self:refresh()
+                        end,
+                    } } }
+                end }
+            local section = byKey[sectionKey(item)]
+            section.rows[#section.rows + 1] = nativeRow
             if self.selectedName == item.name then selected = item end
         end
     end
+    local activeSections, count = {}, 0
+    for _, section in ipairs(sections) do
+        if #section.rows > 0 then section.count = #section.rows; activeSections[#activeSections + 1] = section; count = count + #section.rows end
+    end
     if not selected then
-        if #rows > 0 then
-            selected = rows[1].item
+        if count > 0 then
+            selected = activeSections[1].rows[1].item
             self.selectedName = selected.name
         else
             self.selectedName = nil
         end
     end
-    self.widgets.list.selected = self.selectedName
-    self.widgets.list:setRows(rows)
+    local hasRecords = false
+    for _, year in pairs(GoldPilotDB.ledger or {}) do
+        if #year > 0 then hasRecords = true; break end
+    end
+    self.widgets.list.selectedKey = self.selectedName
+    self.widgets.list:SetModel({ sections = activeSections,
+        empty = { title = hasRecords and addon.L.LEDGER_EMPTY_PERIOD or addon.L.TRADING_EMPTY } })
     local resale, resaleColor = shortSigned(totals.resaleProfit)
     local balance, balanceColor = shortSigned(totals.ledgerBalance)
     self.widgets.metrics:setItems({
@@ -199,52 +243,22 @@ function TradingUI:refresh()
             item.value:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), 13, "")
         end
     end
-    local hasRecords = false
-    for _, year in pairs(GoldPilotDB.ledger or {}) do
-        if #year > 0 then hasRecords = true; break end
-    end
-    if #rows == 0 then
-        self.page.emptyText:SetText(hasRecords and addon.L.LEDGER_EMPTY_PERIOD or addon.L.TRADING_EMPTY)
-        self.page.emptyText:Show()
-    else
-        self.page.emptyText:Hide()
-    end
     self.filterButton:SetText(filterLabel(self.filter))
     self.periodButton:SetText(periodLabel(self.period))
     self.scopeButton:SetText(self.account and addon.L.INVENTORY_SCOPE_ACCOUNT or addon.L.INVENTORY_SCOPE_CHARACTER)
-    self.personalButton:SetEnabled(selected ~= nil)
-    self.personalButton:SetText(selected and selected.personal and addon.L.TRADING_UNMARK_PERSONAL or addon.L.TRADING_MARK_PERSONAL)
-    if selected then
-        self.widgets.detail:setLines(detailLines(selected,
-            addon.Ledger.entries(GoldPilotDB, since, char, selected.name, 3), self.account))
-    else
-        self.widgets.detail:setLines({ { text = addon.L.TRADING_PICK, color = GRAY } })
-    end
     return true
 end
 
 function TradingUI:build(page)
     if self.page == page and page._tradingBuilt then return self:refresh() end
     self.page, page._tradingBuilt = page, true
-    self.widgets = { list = addon.Widgets.list(page, nil, 372), detail = addon.Widgets.detail(page),
-        metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.list:ClearAllPoints()
-    self.widgets.list:SetPoint("TOPLEFT", page, "TOPLEFT", 20, -108)
-    self.widgets.list:SetSize(372, 336)
-    self.widgets.detail:ClearAllPoints()
-    self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -104)
-    self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 62)
-    self.widgets.detail.contentWidth = 298
+    self.widgets = { metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
     self.widgets.metrics.contentWidth = 668
-    local background = addon.Widgets.panel(page, self.widgets.list.GetFrameLevel and self.widgets.list:GetFrameLevel() - 1)
-    background:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -104)
-    background:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 418, 34)
-    page.emptyText = background:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    page.emptyText:SetPoint("CENTER", background, "CENTER", 0, 0)
-    if page.emptyText.SetWidth then page.emptyText:SetWidth(340) end
-    page.emptyText:Hide()
+    self.widgets.list = addon.NativeList.New(page, { top = 104 })
+    self.widgets.detail = self.widgets.list and self.widgets.list.detail
+    if not self.widgets.list then return false end
     self.filterButton = addon.Widgets.selector(page, 150)
     self.filterButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
     self.filterButton:SetOptions(
@@ -303,24 +317,9 @@ function TradingUI:build(page)
     self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
     self.filterHint = self.filterBox.hint
     self.filterClear = self.filterBox.clearButton
-    self.personalButton = addon.Widgets.goldButton(page, 322, 24, "")
-    self.personalButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 424, 34)
-    self.personalButton:SetScript("OnClick", function()
-        if combat() or not self.selectedName then return end
-        GoldPilotDB = GoldPilotDB or {}
-        GoldPilotDB.personal = GoldPilotDB.personal or {}
-        if GoldPilotDB.personal[self.selectedName] then GoldPilotDB.personal[self.selectedName] = nil
-        else GoldPilotDB.personal[self.selectedName] = true end
-        self:refresh()
-    end)
-    self.note = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    self.note:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 424, 8)
-    self.note:SetWidth(320)
-    self.note:SetText(addon.L.TRADING_NOTE)
-    if self.note.SetTextColor then self.note:SetTextColor(0.55, 0.55, 0.55) end
     self.widgets.list.onSelect = function(row)
         if combat() then return end
-        self.selectedName = row.item.name
+        self.selectedName = row.name
         self:refresh()
     end
     return self:refresh()

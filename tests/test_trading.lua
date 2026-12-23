@@ -1,10 +1,11 @@
-local function detailText(panel)
-    local values = {}
-    for _, label in ipairs(panel.labels or {}) do
-        if not label.hidden then values[#values + 1] = label.value end
+local function tradingRows(list)
+    local rows = {}
+    for _, section in ipairs(list.model and list.model.sections or {}) do
+        for _, row in ipairs(section.rows or {}) do rows[#rows + 1] = row end
     end
-    return table.concat(values, " ")
+    return rows
 end
+
 
 return {
     ["trading FIFO parcial, venta externa, orden temporal y deposito excluido"] = function(addon)
@@ -115,35 +116,38 @@ return {
         assert(ui.filterButton:GetText() == addon.L.TRADING_FILTER_ALL)
         assert(ui.periodButton:GetText() == addon.L.LEDGER_PERIOD_30)
         assert(ui.scopeButton:GetText() == addon.L.INVENTORY_SCOPE_ACCOUNT)
-        assert(#ui.widgets.list.data == 5)
+        assert(#tradingRows(ui.widgets.list) == 5)
+        local sectionKeys = {}
+        for _, section in ipairs(ui.widgets.list.model.sections) do sectionKeys[section.key] = true end
+        assert(sectionKeys.gain and sectionKeys.stock)
         assert(ui.widgets.metrics.items[1].value.value == addon.Theme.money(217))
         assert(ui.widgets.metrics.items[2].value.value == addon.Theme.money(50))
         assert(ui.widgets.metrics.items[3].value.value == "+" .. addon.Theme.money(47))
         assert(ui.widgets.metrics.items[4].value.value == addon.Theme.money(30))
         assert(ui.widgets.metrics.items[5].value.value == "+" .. addon.Theme.money(167))
         ui.periodButton:Choose(0)
-        assert(GoldPilotCharDB.ledgerPeriod == 0 and #ui.widgets.list.data == 4)
+        assert(GoldPilotCharDB.ledgerPeriod == 0 and #tradingRows(ui.widgets.list) == 4)
         ui.periodButton:Choose(7)
         assert(GoldPilotCharDB.ledgerPeriod == 7 and ui.periodButton:GetText() == addon.L.LEDGER_PERIOD_7)
-        assert(#ui.widgets.list.data == 4 and ui.widgets.metrics.items[1].value.value == addon.Theme.money(157))
+        assert(#tradingRows(ui.widgets.list) == 4 and ui.widgets.metrics.items[1].value.value == addon.Theme.money(157))
         ui.periodButton:Choose(30)
-        assert(GoldPilotCharDB.ledgerPeriod == 30 and #ui.widgets.list.data == 5)
+        assert(GoldPilotCharDB.ledgerPeriod == 30 and #tradingRows(ui.widgets.list) == 5)
         ui.scopeButton:Choose(false)
         assert(GoldPilotCharDB.ledgerAccount == false and ui.scopeButton:GetText() == addon.L.INVENTORY_SCOPE_CHARACTER)
-        assert(#ui.widgets.list.data == 4 and ui.widgets.metrics.items[1].value.value == addon.Theme.money(136))
+        assert(#tradingRows(ui.widgets.list) == 4 and ui.widgets.metrics.items[1].value.value == addon.Theme.money(136))
         local names = {}
-        for _, row in ipairs(ui.widgets.list.data) do names[row.item.name] = true end
+        for _, row in ipairs(tradingRows(ui.widgets.list)) do names[row.item.name] = true end
         assert(not names.AltOnly and names.Mixed)
         ui.scopeButton:Choose(true)
-        assert(#ui.widgets.list.data == 5)
+        assert(#tradingRows(ui.widgets.list) == 5)
         ui.filterButton:Choose("resale")
-        assert(GoldPilotCharDB.tradingFilter == "resale" and #ui.widgets.list.data == 2)
+        assert(GoldPilotCharDB.tradingFilter == "resale" and #tradingRows(ui.widgets.list) == 2)
         ui.filterButton:Choose("stock")
-        assert(GoldPilotCharDB.tradingFilter == "stock" and #ui.widgets.list.data == 1)
-        assert(ui.widgets.list.data[1].item.name == "Bought")
-        assert(ui.widgets.list.data[1].right == string.format(addon.L.TRADING_STOCK_ROW, 3))
+        assert(GoldPilotCharDB.tradingFilter == "stock" and #tradingRows(ui.widgets.list) == 1)
+        assert(tradingRows(ui.widgets.list)[1].item.name == "Bought")
+        assert(tradingRows(ui.widgets.list)[1].meta == string.format(addon.L.TRADING_STOCK_ROW, 3))
         ui.filterButton:Choose("personal")
-        assert(GoldPilotCharDB.tradingFilter == "personal" and #ui.widgets.list.data == 0)
+        assert(GoldPilotCharDB.tradingFilter == "personal" and #tradingRows(ui.widgets.list) == 0)
         GoldPilotCharDB.tradingFilter = "all"
         ui:refresh()
         GoldPilotDB, GoldPilotCharDB = previousDB, previousChar
@@ -163,13 +167,15 @@ return {
         addon.Main.tabsBar:select("trading")
         local ui, list = addon.TradingUI, addon.TradingUI.widgets.list
         local function selectItem(name)
-            for _, row in ipairs(list.rows) do
-                if row.data and row.data.item.name == name then row.scripts.OnClick(row); return end
+            for _, row in ipairs(tradingRows(list)) do
+                if row.item.name == name then ui.selectedName = name; ui:refresh(); return row end
             end
             error("No se encontro " .. name)
         end
-        selectItem("Mixed")
-        local text = detailText(ui.widgets.detail)
+        local row = selectItem("Mixed")
+        local detail, textParts = row.detail(row), {}
+        for _, line in ipairs(detail.lines) do textParts[#textParts + 1] = line.text end
+        local text = table.concat(textParts, " ")
         assert(text:find(addon.L.LEDGER_SALES, 1, true) and text:find(addon.L.LEDGER_PURCHASES, 1, true), text)
         assert(text:find(string.format(addon.L.TRADING_RESOLD, 2), 1, true), text)
         assert(text:find(addon.L.LEDGER_RETURNED, 1, true) and text:find(addon.L.LEDGER_BY_CHARACTER, 1, true), text)
@@ -178,14 +184,18 @@ return {
         assert(not text:find(string.format(addon.L.LEDGER_PURCHASE, 2), 1, true))
         assert(ui.selectedName == "Mixed")
         ui.scopeButton:Choose(false)
-        text = detailText(ui.widgets.detail)
+        row = selectItem("Mixed"); detail, textParts = row.detail(row), {}
+        for _, line in ipairs(detail.lines) do textParts[#textParts + 1] = line.text end
+        text = table.concat(textParts, " ")
         assert(ui.selectedName == "Mixed" and not text:find(addon.L.LEDGER_BY_CHARACTER, 1, true))
-        selectItem("Sold")
-        text = detailText(ui.widgets.detail)
+        row = selectItem("Sold"); detail, textParts = row.detail(row), {}
+        for _, line in ipairs(detail.lines) do textParts[#textParts + 1] = line.text end
+        text = table.concat(textParts, " ")
         assert(text:find(addon.L.LEDGER_SALES, 1, true) and not text:find(addon.L.LEDGER_PURCHASES, 1, true))
         assert(text:find(string.format(addon.L.TRADING_OTHER, 1), 1, true), text)
-        selectItem("Bought")
-        text = detailText(ui.widgets.detail)
+        row = selectItem("Bought"); detail, textParts = row.detail(row), {}
+        for _, line in ipairs(detail.lines) do textParts[#textParts + 1] = line.text end
+        text = table.concat(textParts, " ")
         assert(text:find(addon.L.LEDGER_PURCHASES, 1, true) and not text:find(addon.L.LEDGER_SALES, 1, true))
         assert(text:find(string.format(addon.L.TRADING_UNSOLD, 3), 1, true), text)
         GoldPilotDB, GoldPilotCharDB = previousDB, previousChar
@@ -198,11 +208,11 @@ return {
         addon.Main:show()
         addon.Main.tabsBar:select("trading")
         local ui = addon.TradingUI
-        assert(#ui.widgets.list.data == 0)
-        assert(addon.Main.pages.trading.emptyText.value == addon.L.LEDGER_EMPTY_PERIOD)
+        assert(#tradingRows(ui.widgets.list) == 0)
+        assert(ui.widgets.list.model.empty.title == addon.L.LEDGER_EMPTY_PERIOD)
         GoldPilotDB.ledger[1970] = {}
         ui:refresh()
-        assert(ui.selectedName == nil and addon.Main.pages.trading.emptyText.value == addon.L.TRADING_EMPTY)
+        assert(ui.selectedName == nil and ui.widgets.list.model.empty.title == addon.L.TRADING_EMPTY)
         GoldPilotDB, GoldPilotCharDB = previousDB, previousChar
     end,
     ["trading UI aparta un objeto personal y no cambia nada en combate"] = function(addon, mock)
@@ -215,24 +225,26 @@ return {
         addon.Main:show()
         addon.Main.tabsBar:select("trading")
         local ui, list = addon.TradingUI, addon.TradingUI.widgets.list
-        assert(#list.data == 1)
-        for _, frame in ipairs(list.rows) do
-            if frame.data and frame.data.item.name == "Ore" then frame.scripts.OnClick(frame); break end
-        end
-        ui.personalButton.scripts.OnClick(ui.personalButton)
-        assert(GoldPilotDB.personal.Ore == true and #list.data == 0)
+        assert(#tradingRows(list) == 1)
+        ui.selectedName = "Ore"
+        ui:refresh()
+        local row = tradingRows(list)[1]
+        local detail = row.detail(row)
+        assert(detail.buttons[1].text == addon.L.TRADING_MARK_PERSONAL)
+        row.detail(row).buttons[1].onClick()
+        assert(GoldPilotDB.personal.Ore == true and #tradingRows(list) == 0)
         assert(ui.widgets.metrics.items[2].value.value == addon.Theme.money(0))
         GoldPilotCharDB.tradingFilter = "personal"
         ui:refresh()
-        assert(#list.data == 1 and list.data[1].item.name == "Ore")
-        local count = #list.data
+        assert(#tradingRows(list) == 1 and tradingRows(list)[1].item.name == "Ore")
+        local count = #tradingRows(list)
         mock.combat = true
         assert(not ui:refresh())
         ui.filterButton:Choose("all")
         ui.periodButton:Choose(7)
         ui.scopeButton:Choose(false)
         assert(GoldPilotCharDB.tradingFilter == "personal" and GoldPilotCharDB.ledgerPeriod == 30)
-        assert(GoldPilotCharDB.ledgerAccount == true and #list.data == count)
+        assert(GoldPilotCharDB.ledgerAccount == true and #tradingRows(list) == count)
         mock.combat = false
         GoldPilotDB, GoldPilotCharDB = previousDB, previousChar
     end,

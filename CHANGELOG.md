@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.68.0] - 2026-12-23
+
+Versión menor: nueva presentación de la pestaña Comercio con la lista nativa.
+
+### Cambiado
+- Comercio usa secciones plegables y una ficha de detalle con el botón de uso personal y la nota de cálculo. Se conservan los filtros, el periodo, el ámbito, la búsqueda, la selección, los mensajes de vacío y el bloqueo en combate.
+
 ## [0.67.0] - 2026-12-23
 
 Versión menor: nueva presentación de la pestaña Inventario con la lista nativa.
