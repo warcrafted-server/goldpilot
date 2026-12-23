@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.71.2] - 2026-12-23
+
+Versión de parche: corrige un error de Lua.
+
+### Corregido
+- El tooltip del selector de compras de Fabricar daba un error de Lua al pasar el ratón: `GameTooltip:SetText` de este cliente recibía el ajuste de línea en el lugar de la opacidad.
+
 ## [0.71.1] - 2026-12-23
 
 Versión de parche: ajuste visual y de etiquetas.

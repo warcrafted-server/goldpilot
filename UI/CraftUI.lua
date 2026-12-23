@@ -625,13 +625,13 @@ function CraftUI:build(page)
     self.batchButton = addon.Widgets.selector(page, 148)
     self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 274, -102)
     self.batchButton.tooltip = addon.L.CRAFT_BATCH_TIP
-    self.batchButton:SetScript("OnEnter", function(button)
+    self.batchButton:HookScript("OnEnter", function(button)
         if not GameTooltip then return end
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        GameTooltip:SetText(button.tooltip, 1, 1, 1, true)
+        GameTooltip:SetText(button.tooltip, 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
-    self.batchButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    self.batchButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     self.batchButton:SetOptions(function()
         return { { value = 1, label = batchLabel(1) }, { value = 5, label = batchLabel(5) },
             { value = "gray", label = batchLabel("gray") } }
