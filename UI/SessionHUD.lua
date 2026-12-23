@@ -3,7 +3,7 @@ local _, addon = ...
 addon.SessionHUD = {}
 local HUD = addon.SessionHUD
 
-local WIDTH, HEIGHT, INTERVAL = 150, 46, 5
+local MIN_WIDTH, HEIGHT, INTERVAL = 90, 40, 5
 
 local function inCombat()
     return InCombatLockdown and InCombatLockdown()
@@ -71,7 +71,7 @@ local function build()
     local saved = GoldPilotCharDB.hud
     local frame = addon.Widgets.frame("Frame", nil, UIParent, "BackdropTemplate")
     HUD.frame = frame
-    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetSize(MIN_WIDTH, HEIGHT)
     frame:SetPoint("CENTER", UIParent, "CENTER", tonumber(saved.x) or 0, tonumber(saved.y) or -220)
     frame:SetFrameStrata("MEDIUM")
     frame:SetMovable(true)
@@ -102,15 +102,12 @@ local function build()
         if frame.SetBackdropBorderColor then frame:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
     end
 
-    frame.rateText = text(frame, "GameFontNormalLarge")
-    frame.rateText:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -9)
-    if frame.rateText.SetWidth then frame.rateText:SetWidth(WIDTH - 20) end
+    frame.rateText = text(frame, "GameFontNormal")
+    frame.rateText:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -7)
     frame.totalText = text(frame, "GameFontHighlightSmall")
-    frame.totalText:SetPoint("TOPLEFT", frame.rateText, "BOTTOMLEFT", 0, -4)
-    if frame.totalText.SetWidth then frame.totalText:SetWidth(WIDTH - 20) end
+    frame.totalText:SetPoint("TOPLEFT", frame.rateText, "BOTTOMLEFT", 0, -3)
     frame.noteText = text(frame, "GameFontDisableSmall")
     frame.noteText:SetPoint("TOPLEFT", frame.totalText, "BOTTOMLEFT", 0, -2)
-    if frame.noteText.SetWidth then frame.noteText:SetWidth(WIDTH - 20) end
 
     -- Sin aspa: clic derecho lo oculta (vuelve con /gpilot hud o en Ajustes > Iconos).
     frame:SetScript("OnMouseUp", function(_, button)
@@ -172,7 +169,12 @@ function HUD:refresh()
     -- Los objetos sin precio solo se cuentan en el tooltip: el cuadro queda de dos líneas.
     frame.noteText:SetText("")
     frame.noteText:Hide()
-    frame:SetHeight(HEIGHT)
+    -- El ancho sigue al texto: con uno fijo, las cantidades grandes salían cortadas.
+    local width = MIN_WIDTH
+    for _, label in ipairs({ frame.rateText, frame.totalText }) do
+        if label.GetStringWidth then width = math.max(width, math.ceil(label:GetStringWidth() or 0) + 20) end
+    end
+    frame:SetSize(width, HEIGHT)
     frame:Show()
     self:schedule()
     return true

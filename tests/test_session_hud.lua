@@ -25,7 +25,7 @@ return {
         assert(addon.SessionHUD:refresh())
         local frame = addon.SessionHUD.frame
         assert(frame and not frame.hidden)
-        assert(frame.width == 150 and frame.height == 46)
+        assert(frame.width >= 90 and frame.height == 40)
         assert(frame.x == 0 and frame.y == -220)
         local total = 100000 + 2 * 950
         assert(frame.rateText.value == string.format(addon.L.HUD_RATE,

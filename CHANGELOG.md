@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.7] - 2026-12-23
+
+Versión de parche: aspecto y corrección.
+
+### Cambiado
+- El cuadro de oro por hora es más pequeño.
+
+### Corregido
+- Las cantidades grandes salían cortadas en el cuadro de oro por hora.
+
 ## [0.80.6] - 2026-12-23
 
 Versión de parche: aspecto.
