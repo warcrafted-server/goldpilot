@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.69.0] - 2026-12-23
+
+Versión menor: nueva presentación de la pestañ Zonas con la lista nativa.
+
+### Cambiado
+- Zonas usa secciones plegables y ficha de detalle en las vistas de zonas y sesiones. Se conservan selectores, rutas, métricas, selección y bloqueo en combate.
+
+
 ## [0.68.0] - 2026-12-23
 
 Versión menor: nueva presentación de la pestaña Comercio con la lista nativa.

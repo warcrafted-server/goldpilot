@@ -160,7 +160,16 @@ function ZonesUI:zoneDetail(row)
         end
     end
     self:routeLines(lines, row.mapID)
-    return lines
+    local native = {}
+    for _, line in ipairs(lines) do
+        if line.size == 14 then native[#native + 1] = { kind = "head", text = line.text }
+        elseif line.right then native[#native + 1] = { kind = "entry", text = line.text, meta = line.right, metaColor = line.rightColor }
+        elseif line.size == 11 or line.size == 12 then native[#native + 1] = { kind = line.gap and "head" or "text", text = line.text }
+        else native[#native + 1] = { kind = "entry", text = line.text } end
+    end
+    return { title = addon.RoutePlan.mapName(row.mapID), lines = native,
+        buttons = { { text = self:routeMatches() and L.ZONES_CLEAR_ROUTE or L.ZONES_CREATE_ROUTE,
+            onClick = function() if not combat() then self:toggleRoute() end end } } }
 end
 
 function ZonesUI:sessionDetail(entry, now)
@@ -188,7 +197,14 @@ function ZonesUI:sessionDetail(entry, now)
     if value.unpriced > 0 then
         lines[#lines + 1] = { text = string.format(L.ZONES_UNPRICED, value.unpriced), color = GRAY, size = 11 }
     end
-    return lines
+    local native = {}
+    for _, line in ipairs(lines) do
+        if line.size == 14 then native[#native + 1] = { kind = "head", text = line.text }
+        elseif line.right then native[#native + 1] = { kind = "entry", text = line.text, meta = line.right, metaColor = line.rightColor }
+        elseif line.size == 11 then native[#native + 1] = { kind = "text", text = line.text }
+        else native[#native + 1] = { kind = "entry", text = line.text } end
+    end
+    return { title = shortDate(session) .. " · " .. mainZone(session), lines = native }
 end
 
 function ZonesUI:zoneRows(now)
@@ -282,76 +298,54 @@ end
 
 function ZonesUI:refresh()
     if combat() or not visible() or not self.page or addon.Main.activeTab ~= "zones" then return false end
-    GoldPilotDB = GoldPilotDB or {}
-    GoldPilotCharDB = GoldPilotCharDB or {}
+    GoldPilotDB, GoldPilotCharDB = GoldPilotDB or {}, GoldPilotCharDB or {}
     if GoldPilotCharDB.zonesView == nil then GoldPilotCharDB.zonesView = "zones" end
     if GoldPilotCharDB.routeKind == nil then GoldPilotCharDB.routeKind = "all" end
     self.view = GoldPilotCharDB.zonesView == "sessions" and "sessions" or "zones"
     local routeKind = GoldPilotCharDB.routeKind
     self.kind = (routeKind == "herb" or routeKind == "ore") and routeKind or "all"
-    local now = currentTime()
+    local now, model = currentTime(), { sections = {} }
     self.viewButton:SetText(viewLabel(self.view))
     self.kindButton:SetText(kindLabel(self.kind))
     self.routeButton:SetText(self:routeMatches() and addon.L.ZONES_CLEAR_ROUTE or addon.L.ZONES_CREATE_ROUTE)
     if self.view == "sessions" then
-        self.kindButton:Hide()
-        self.routeButton:Hide()
-        local rows, entries = self:sessionRows(now)
-        local selected
-        for _, entry in ipairs(entries) do
-            if entry.session == self.selectedSession then selected = entry end
-        end
-        if not selected then
-            selected = entries[1]
-            self.selectedSession = selected and selected.session or nil
-        end
-        self.widgets.list.selected = nil
+        self.kindButton:Hide(); self.routeButton:Hide()
+        local rows = self:sessionRows(now)
+        local current, saved = {}, {}
         for _, row in ipairs(rows) do
-            if row.entry == selected then self.widgets.list.selected = row.key end
+            if row.entry.current then current[#current + 1] = row else saved[#saved + 1] = row end
         end
-        self.widgets.list:setRows(rows)
-        local _, zones = self:zoneRows(now)
-        self:metrics(zones, now)
-        if #rows == 0 then
-            self.page.emptyText:SetText(addon.L.ZONES_NO_SESSIONS)
-            self.page.emptyText:Show()
-            self.widgets.detail:setLines({ { text = addon.L.ZONES_NO_SESSIONS, color = GRAY } })
-        else
-            self.page.emptyText:Hide()
-            if selected then
-                self.widgets.detail:setLines(self:sessionDetail(selected, now))
-            else
-                self.widgets.detail:setLines({ { text = addon.L.ZONES_PICK_SESSION, color = GRAY } })
-            end
-        end
-        return true
-    end
-    self.kindButton:Show()
-    self.routeButton:Show()
-    local rows, zones = self:zoneRows(now)
-    local selected
-    for _, row in ipairs(rows) do
-        if row.mapID == self.selectedMap then selected = row end
-    end
-    if not selected then
-        selected = rows[1]
-        self.selectedMap = selected and selected.mapID or nil
-    end
-    self.widgets.list.selected = self.selectedMap
-    self.widgets.list:setRows(rows)
-    self:metrics(zones, now)
-    if #rows == 0 then
-        self.page.emptyText:SetText(addon.L.ZONES_EMPTY)
-        self.page.emptyText:Show()
-        self.widgets.detail:setLines({ { text = addon.L.ZONES_EMPTY, color = GRAY } })
+        model.sections = { { key = "ongoing", title = addon.L.ZONES_SECTION_ONGOING, rows = current },
+            { key = "saved", title = addon.L.ZONES_SECTION_SAVED, rows = saved } }
+        local selected
+        for _, row in ipairs(rows) do if row.entry.session == self.selectedSession then selected = row end end
+        if not selected then selected = rows[1]; self.selectedSession = selected and selected.entry.session or nil end
+        self.list.selectedKey = selected and selected.key or nil
+        for _, row in ipairs(rows) do row.detail = function(r) return self:sessionDetail(r.entry, now) end end
+        if #rows == 0 then model.empty = { title = addon.L.ZONES_NO_SESSIONS } end
+        local _, zones = self:zoneRows(now); self:metrics(zones, now)
     else
-        self.page.emptyText:Hide()
-        if selected then
-            self.widgets.detail:setLines(self:zoneDetail(selected))
-        else
-            self.widgets.detail:setLines({ { text = addon.L.ZONES_PICK, color = GRAY } })
+        self.kindButton:Show(); self.routeButton:Show()
+        local rows, zones = self:zoneRows(now)
+        local here, measured, unmeasured = {}, {}, {}
+        for _, row in ipairs(rows) do
+            row.title = row.text; row.meta = row.right; row.metaColor = row.rightColor
+            row.detail = function(r) return self:zoneDetail(r) end
+            if row.here then here[#here + 1] = row
+            elseif row.zone and row.zone.active >= MEASURED and row.zone.rate then measured[#measured + 1] = row
+            else unmeasured[#unmeasured + 1] = row end
         end
+        model.sections = { { key = "here", title = addon.L.ZONES_SECTION_HERE, rows = here },
+            { key = "measured", title = addon.L.ZONES_SECTION_MEASURED, rows = measured },
+            { key = "unmeasured", title = addon.L.ZONES_SECTION_UNMEASURED, rows = unmeasured } }
+        local selected
+        for _, row in ipairs(rows) do if row.mapID == self.selectedMap then selected = row end end
+        if not selected then selected = rows[1]; self.selectedMap = selected and selected.mapID or nil end
+        self.list.selectedKey = selected and selected.key or nil
+        if #rows == 0 then model.empty = { title = addon.L.ZONES_EMPTY } end
+        self:metrics(zones, now)
     end
+    self.list:SetModel(model)
     return true
 end
 
@@ -381,77 +375,31 @@ end
 function ZonesUI:build(page)
     if self.page == page and page._zonesBuilt then return self:refresh() end
     self.page, page._zonesBuilt = page, true
-    self.widgets = { list = addon.Widgets.list(page, nil, 372), detail = addon.Widgets.detail(page),
-        metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.list:ClearAllPoints()
-    self.widgets.list:SetPoint("TOPLEFT", page, "TOPLEFT", 20, -108)
-    self.widgets.list:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 20, 20)
-    self.widgets.list:SetWidth(372)
-    self.widgets.detail:ClearAllPoints()
-    self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -104)
-    self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 16)
-    self.widgets.detail.contentWidth = 298
+    self.list = addon.NativeList.New(page, { top = 104 })
+    if not self.list then return false end
+    self.widgets = { list = self.list, detail = self.list.detail, metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
     self.widgets.metrics.contentWidth = 668
-    local list = self.widgets.list
-    local background = addon.Widgets.panel(page, list.GetFrameLevel and list:GetFrameLevel() - 1)
-    background:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -104)
-    background:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 418, 16)
-    page.emptyText = background:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    page.emptyText:SetPoint("CENTER", background, "CENTER", 0, 0)
-    if page.emptyText.SetWidth then page.emptyText:SetWidth(340) end
-    page.emptyText:Hide()
     self.viewButton = addon.Widgets.selector(page, 150)
     self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
-    self.viewButton:SetOptions(
-        function()
-            local options = {}
-            for _, value in ipairs(VIEWS) do
-                options[#options + 1] = { value = value, label = viewLabel(value) }
-            end
-            return options
-        end,
-        function(value) return self.view == value end,
-        function(value)
-            if combat() then return end
-            GoldPilotCharDB = GoldPilotCharDB or {}
-            GoldPilotCharDB.zonesView = value
-            self:refresh()
-        end)
+    self.viewButton:SetOptions(function()
+        local options = {}; for _, value in ipairs(VIEWS) do options[#options + 1] = { value = value, label = viewLabel(value) } end
+        return options
+    end, function(value) return self.view == value end, function(value)
+        if not combat() then GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.zonesView = value; self:refresh() end
+    end)
     self.kindButton = addon.Widgets.selector(page, 170)
     self.kindButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
-    self.kindButton:SetOptions(
-        function()
-            local options = {}
-            for _, value in ipairs(KINDS) do
-                options[#options + 1] = { value = value, label = kindLabel(value) }
-            end
-            return options
-        end,
-        function(value) return self.kind == value end,
-        function(value)
-            if combat() then return end
-            GoldPilotCharDB = GoldPilotCharDB or {}
-            GoldPilotCharDB.routeKind = value
-            self:refresh()
-        end)
-    self.routeButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-    self.routeButton:SetSize(150, 24)
-    self.routeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)
-    self.routeButton:SetScript("OnClick", function()
-        if combat() then return end
-        self:toggleRoute()
+    self.kindButton:SetOptions(function()
+        local options = {}; for _, value in ipairs(KINDS) do options[#options + 1] = { value = value, label = kindLabel(value) } end
+        return options
+    end, function(value) return self.kind == value end, function(value)
+        if not combat() then GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.routeKind = value; self:refresh() end
     end)
-    self.widgets.list.onSelect = function(row)
-        if combat() then return end
-        if self.view == "sessions" then
-            self.selectedSession = row.entry and row.entry.session or nil
-        else
-            self.selectedMap = row.mapID
-        end
-        self:refresh()
-    end
+    self.routeButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    self.routeButton:SetSize(150, 24); self.routeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)
+    self.routeButton:SetScript("OnClick", function() if not combat() then self:toggleRoute() end end)
     return self:refresh()
 end
 

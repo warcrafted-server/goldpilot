@@ -1,12 +1,16 @@
 local function detailText(panel)
-    local values = {}
-    for _, label in ipairs(panel.labels or {}) do
-        if not label.hidden and label.value then values[#values + 1] = label.value end
-    end
-    for _, label in pairs(panel.values or {}) do
-        if not label.hidden and label.value then values[#values + 1] = label.value end
-    end
+    local values, data = {}, panel.shown or {}
+    values[#values + 1] = data.title or ""
+    for _, line in ipairs(data.lines or {}) do values[#values + 1] = line.text or ""; values[#values + 1] = line.meta or "" end
     return table.concat(values, " ")
+end
+
+local function flattenRows(ui)
+    local result = {}
+    for _, section in ipairs(ui.list.model.sections or {}) do
+        for _, row in ipairs(section.rows or {}) do result[#result + 1] = row end
+    end
+    return result
 end
 
 local function priced(value)
@@ -58,7 +62,8 @@ return {
         setup(addon, mock)
         addon.Main:show()
         addon.Main.tabsBar:select("zones")
-        local ui, rows = addon.ZonesUI, addon.ZonesUI.widgets.list.data
+        local ui = addon.ZonesUI
+        local rows = flattenRows(ui)
         assert(GoldPilotCharDB.zonesView == "zones" and GoldPilotCharDB.routeKind == "all")
         assert(#rows == 3)
         assert(rows[1].mapID == 10 and rows[1].here and rows[1].text:find(addon.L.ZONES_HERE, 1, true))
@@ -76,10 +81,10 @@ return {
         assert(metrics[2].value.value == "2")
         assert(metrics[3].value.value == "41")
         assert(metrics[4].value.value == "6")
-        assert(detailText(ui.widgets.detail):find(addon.L.ZONES_MEASURED, 1, true))
+        assert(detailText(ui.list):find(addon.L.ZONES_MEASURED, 1, true))
         ui.selectedMap = 30
         ui:refresh()
-        assert(detailText(ui.widgets.detail):find(addon.L.ZONES_NO_DATA, 1, true))
+        assert(detailText(ui.list):find(addon.L.ZONES_NO_DATA, 1, true))
         ui.kindButton:Choose("herb")
         assert(GoldPilotCharDB.routeKind == "herb" and ui.kindButton:GetText() == addon.L.ZONES_KIND_HERB)
         ui.kindButton:Choose("ore")
@@ -114,7 +119,7 @@ return {
         assert(calls == 1 and addon.RoutePlan.active == plan)
         assert(addon.RouteFollow.plan == plan and addon.RouteFollow.next == 1)
         assert(ui.routeButton:GetText() == addon.L.ZONES_CLEAR_ROUTE)
-        local text = detailText(ui.widgets.detail)
+        local text = detailText(ui.list)
         assert(text:find(addon.L.ZONES_ROUTE, 1, true))
         assert(text:find(string.format(addon.L.ZONES_ROUTE_STOPS, 3), 1, true))
         assert(text:find(string.format(addon.L.ZONES_ROUTE_YARDS, 1200), 1, true))
@@ -136,7 +141,7 @@ return {
         assert(calls == 2 and addon.RoutePlan.active == nil and opened == 0)
         assert(ui.lastPlan and ui.lastPlan.route == nil)
         assert(ui.routeButton:GetText() == addon.L.ZONES_CREATE_ROUTE)
-        text = detailText(ui.widgets.detail)
+        text = detailText(ui.list)
         assert(text:find(addon.L.ZONES_NO_ROUTE, 1, true))
         assert(text:find(addon.L.ZONES_NO_SKILL, 1, true))
         addon.RouteMap.open = originalOpen
@@ -151,19 +156,18 @@ return {
         local ui = addon.ZonesUI
         GoldPilotCharDB.zonesView = "sessions"
         ui:refresh()
-        local rows = ui.widgets.list.data
+        local rows = flattenRows(ui)
         assert(#rows == 3)
         assert(rows[1].text:find(addon.L.ZONES_ONGOING, 1, true))
         assert(rows[2].entry.session.stop == 200 and rows[3].entry.session.stop == 80)
         assert(ui.viewButton:GetText() == addon.L.ZONES_VIEW_SESSIONS)
-        ui.widgets.list.rows[2].scripts.OnClick(ui.widgets.list.rows[2])
-        local text = detailText(ui.widgets.detail)
+        ui.list.rows.used[2].scripts.OnClick(ui.list.rows.used[2])
+        local text = detailText(ui.list)
         assert(text:find(addon.L.ZONES_SESSION_CHAR, 1, true) and text:find("Ana", 1, true))
         assert(text:find(addon.Theme.money(2400), 1, true))
         GoldPilotDB.sessions, GoldPilotCharDB.session = {}, nil
         ui:refresh()
-        assert(#ui.widgets.list.data == 0
-            and addon.Main.pages.zones.emptyText.value == addon.L.ZONES_NO_SESSIONS)
+        assert(#flattenRows(ui) == 0 and ui.list.model.empty.title == addon.L.ZONES_NO_SESSIONS)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
     ["zonas no refresca ni cambia controles en combate"] = function(addon, mock)
@@ -172,14 +176,14 @@ return {
         addon.Main:show()
         addon.Main.tabsBar:select("zones")
         local ui = addon.ZonesUI
-        local count = #ui.widgets.list.data
+        local count = #flattenRows(ui)
         mock.combat = true
         assert(not ui:refresh())
         ui.viewButton:Choose("sessions")
         ui.kindButton:Choose("herb")
         ui.routeButton.scripts.OnClick(ui.routeButton)
         assert(GoldPilotCharDB.zonesView == "zones" and GoldPilotCharDB.routeKind == "all")
-        assert(addon.RoutePlan.active == nil and #ui.widgets.list.data == count)
+        assert(addon.RoutePlan.active == nil and #flattenRows(ui) == count)
         mock.combat = false
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
