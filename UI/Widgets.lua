@@ -992,8 +992,16 @@ end
 -- sin tarjeta, degradado ni línea dorada.
 function Widgets.metrics(parent, values)
     local strip = frame("Frame", nil, parent)
+    strip:SetFrameLevel((parent.GetFrameLevel and parent:GetFrameLevel() or 0) + 1)
     strip:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 16, 16)
     strip:SetSize(664, 50)
+    strip.panel = addon.Native and addon.Native.Panel(strip, "list")
+    if strip.panel then
+        strip.panel:SetPoint("TOPLEFT", strip, "TOPLEFT", -6, 0)
+        strip.panel:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 6, 0)
+        if strip.panel.SetFrameLevel then strip.panel:SetFrameLevel(math.max(0, strip:GetFrameLevel() - 1)) end
+    end
+    strip.dividers = {}
     strip.items = {}
     local function card(index)
         local item = frame("Frame", nil, strip)
@@ -1009,19 +1017,33 @@ function Widgets.metrics(parent, values)
     function strip:setItems(items)
         if inCombat() then return false end
         items = items or {}
-        local gap, total = 8, self.contentWidth or 664
-        local width = (total - gap * math.max(0, #items - 1)) / math.max(1, #items)
+        local total = self.contentWidth or 664
+        local width = total / math.max(1, #items)
         for i, data in ipairs(items) do
             local item = self.items[i] or card(i)
             item:SetSize(width, 50)
             item:ClearAllPoints()
-            item:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (width + gap), 0)
+            item:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * width, 0)
             item.value:SetText(data.value or "")
             item.label:SetText(data.label or "")
             if item.value.SetTextColor then item.value:SetTextColor(unpack(data.color or { 1, 1, 1 })) end
             item:Show()
         end
         for i = #items + 1, #self.items do self.items[i]:Hide() end
+        for i = 1, #items - 1 do
+            local divider = self.dividers[i]
+            if not divider then
+                divider = self:CreateTexture(nil, "ARTWORK")
+                divider:SetWidth(1)
+                divider:SetColorTexture(0.35, 0.29, 0.20, 0.8)
+                self.dividers[i] = divider
+            end
+            divider:ClearAllPoints()
+            divider:SetPoint("TOP", self, "TOP", i * width, -7)
+            divider:SetPoint("BOTTOM", self, "BOTTOM", i * width, 7)
+            divider:Show()
+        end
+        for i = math.max(1, #items), #self.dividers do self.dividers[i]:Hide() end
         return true
     end
     strip:setItems(values)

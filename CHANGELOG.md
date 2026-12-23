@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.78.0] - 2026-12-23
+
+Versión menor: mejoras visuales y todas las profesiones en Fabricar.
+
+### Añadido
+- Fabricar permite consultar las recetas y los planos pendientes de todas las profesiones.
+
+### Cambiado
+- Las cifras de cabecera y Ajustes adoptan paneles y cabeceras nativas.
+- La referencia al depósito se muestra completa bajo el selector de duración.
+
 ## [0.77.1] - 2026-12-23
 
 Versión de parche: correcciones vistas en el juego.

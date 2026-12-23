@@ -360,6 +360,7 @@ addon.LocaleRegister("enUS", {
     CRAFT_EMPTY = "Open a profession so GoldPilot can save your recipes.",
     CRAFT_PICK = "Pick a recipe.",
     CRAFT_NO_PROFESSION = "No profession",
+    CRAFT_PROFESSIONS_ALL = "All professions",
     CRAFT_PROFESSION = "%s %d/%d",
     CRAFT_NO_PRICE = "no price",
     CRAFT_SKILL_UP = "Gives a skill-up",

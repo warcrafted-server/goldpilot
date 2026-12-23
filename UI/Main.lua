@@ -74,8 +74,8 @@ end
 
 local function buildGeneralSettings(page, root, sync)
     page.settingPanels = page.settingPanels or {}
-    local function column(left, right)
-        local panel = addon.AuctionSkin.Panel(root)
+    local function column(left, right, kind)
+        local panel = addon.Native.Panel(root, kind)
         if panel.SetFrameLevel and root.GetFrameLevel then panel:SetFrameLevel(root:GetFrameLevel()) end
         page.settingPanels[#page.settingPanels + 1] = panel
         panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -52)
@@ -85,23 +85,19 @@ local function buildGeneralSettings(page, root, sync)
     local function fill(panel, sections, x)
         local y = -16
         for _, section in ipairs(sections) do
-            local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y)
-            title:SetText(addon.L["SETTING_" .. string.upper(section)])
-            local rule = panel:CreateTexture(nil, "ARTWORK")
-            rule:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-            rule:SetPoint("RIGHT", panel, "RIGHT", -14, 0)
-            rule:SetHeight(1)
-            rule:SetColorTexture(0.45, 0.45, 0.45, 0.65)
-            y = y - 24
+            local header = addon.Native.Header(panel)
+            header:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, y)
+            header:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
+            header:SetData(addon.L["SETTING_" .. string.upper(section)])
+            y = y - addon.Native.HEADER_HEIGHT - 4
             for _, definition in ipairs(addon.Settings.list(section)) do
-                local box = addon.Widgets.checkbox(root, addon.L[definition.label],
+                local box = addon.Widgets.checkbox(panel, addon.L[definition.label],
                     addon.Settings.get(definition.key) == true, function(checked)
                         if inCombat() then return end
                         addon.Settings.set(definition.key, checked)
                         sync()
                     end)
-                box:SetPoint("TOPLEFT", root, "TOPLEFT", x, y - 52)
+                box:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
                 page.checkboxes[definition.key] = box
                 y = y - 32
             end
@@ -130,8 +126,8 @@ local function buildGeneralSettings(page, root, sync)
             else leftSections[#leftSections + 1] = section end
         end
     end
-    fill(column(14, 440), leftSections, 24)
-    fill(column(448, 884), rightSections, 458)
+    fill(column(14, 440, "list"), leftSections, 14)
+    fill(column(448, 884, "detail"), rightSections, 14)
 end
 
 -- Cada ajuste numérico ocupa una fila: nombre y ayuda arriba, deslizador por pasos y casilla abajo.
@@ -194,7 +190,7 @@ end
 
 local function buildDurationSetting(page, panel, definition, y)
     local row = CreateFrame("Frame", nil, panel)
-    row:SetSize(330, 52)
+    row:SetSize(330, 66)
     row:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, y)
 
     local label = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -205,9 +201,9 @@ local function buildDurationSetting(page, panel, definition, y)
     selector:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -22)
 
     local rate = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    rate:SetPoint("LEFT", selector, "RIGHT", 10, 0)
-    rate:SetWidth(130)
-    rate:SetWordWrap(false)
+    rate:SetPoint("TOPLEFT", selector, "BOTTOMLEFT", 0, -4)
+    rate:SetWidth(300)
+    rate:SetWordWrap(true)
     if rate.SetJustifyH then rate:SetJustifyH("LEFT") end
 
     local function refresh()
@@ -240,29 +236,29 @@ local function buildDurationSetting(page, panel, definition, y)
         end)
     refresh()
     page.rows[definition.key] = { definition = definition, selector = selector, rate = rate, refresh = refresh }
-    return y - 52
+    return y - 68
 end
 
 local function buildAuctionSettings(page, root, sync)
     page.settingPanels = page.settingPanels or {}
-    local function column(left, right)
-        local panel = addon.AuctionSkin.Panel(root)
+    local function column(left, right, kind)
+        local panel = addon.Native.Panel(root, kind)
         if panel.SetFrameLevel and root.GetFrameLevel then panel:SetFrameLevel(root:GetFrameLevel()) end
         page.settingPanels[#page.settingPanels + 1] = panel
         panel:SetPoint("TOPLEFT", root, "TOPLEFT", left, -52)
         panel:SetPoint("BOTTOMRIGHT", root, "BOTTOMLEFT", right, 16)
         return panel
     end
-    local leftPanel, rightPanel = column(14, 440), column(448, 884)
-    local title = leftPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOPLEFT", leftPanel, "TOPLEFT", 14, -14)
-    title:SetText(addon.L.SETTING_AUCTION)
-    local rule = leftPanel:CreateTexture(nil, "ARTWORK")
-    rule:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-    rule:SetPoint("RIGHT", leftPanel, "RIGHT", -14, 0)
-    rule:SetHeight(1)
-    rule:SetColorTexture(0.45, 0.45, 0.45, 0.65)
-    local leftY, rightY = -34, -34
+    local leftPanel, rightPanel = column(14, 440, "list"), column(448, 884, "detail")
+    local leftHeader = addon.Native.Header(leftPanel)
+    leftHeader:SetPoint("TOPLEFT", leftPanel, "TOPLEFT", 10, -14)
+    leftHeader:SetPoint("RIGHT", leftPanel, "RIGHT", -10, 0)
+    leftHeader:SetData(addon.L.SETTING_AUCTION)
+    local rightHeader = addon.Native.Header(rightPanel)
+    rightHeader:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 10, -14)
+    rightHeader:SetPoint("RIGHT", rightPanel, "RIGHT", -10, 0)
+    rightHeader:SetData(addon.L.SETTING_PRICES)
+    local leftY, rightY = -44, -44
     for _, definition in ipairs(addon.Settings.list("auction")) do
         if definition.choices then
             rightY = buildDurationSetting(page, rightPanel, definition, rightY)
@@ -290,9 +286,7 @@ local function buildSettingsPageButtons(page)
     }
     local offset = 76 -- a la derecha del logo de la ventana
     for _, entry in ipairs(buttons) do
-        local button = addon.Widgets.frame("Button", nil, page, "UIPanelButtonTemplate")
-        button:SetSize(96, 24)
-        button:SetText(entry.label)
+        local button = addon.Widgets.subTab(page, 96, entry.label)
         button.caption = entry.label
         button:SetPoint("TOPLEFT", page, "TOPLEFT", offset, -12)
         button:SetScript("OnClick", function() page.selectPage(entry.name) end)
@@ -305,7 +299,7 @@ local function paintSettingsPageButtons(page, name)
     if not page or not page.pageButtons then return end
     for pageName, button in pairs(page.pageButtons) do
         local active = pageName == name
-        button:SetEnabled(not active)
+        button:setActive(active)
     end
 end
 

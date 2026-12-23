@@ -98,10 +98,10 @@ return {
         addon.Main:show()
         addon.Main.tabsBar.buttons[6].scripts.OnClick(addon.Main.tabsBar.buttons[6])
         local page = addon.Main.pages.settings
-        assert(#page.settingPanels == 4 and page.settingPanels[1].background and page.settingPanels[1].nineSlice,
-            "ajustes usan paneles de la casa de subastas")
-        assert(page.pageButtons.general.template == "UIPanelButtonTemplate"
-            and page.pageButtons.auction.template == "UIPanelButtonTemplate")
+        assert(#page.settingPanels == 4 and page.settingPanels[1].bg and page.settingPanels[1].bg.hidden,
+            "ajustes usan paneles nativos")
+        assert(page.pageButtons.general.line and page.pageButtons.auction.line
+            and page.pageButtons.general.active == true and page.pageButtons.auction.active == false)
         local minimap, tooltipSetting = page.checkboxes.minimap, page.checkboxes.tooltip
         assert(minimap.template == "UICheckButtonTemplate" and tooltipSetting.template == "UICheckButtonTemplate")
         minimap:SetChecked(false)
@@ -112,7 +112,7 @@ return {
         assert(GoldPilotDB.settings.tooltip == false)
         local waypoint = page.checkboxes.routeWaypoint
         assert(waypoint and waypoint.label.value == addon.L.SETTING_WAYPOINT)
-        assert(page.checkboxes["tooltipFields.vendor"] and page.checkboxes["tooltipFields.vendor"].x >= 76)
+        assert(page.checkboxes["tooltipFields.vendor"] and page.checkboxes["tooltipFields.vendor"].x >= 10)
         assert(page.checkboxes.appPrices and page.checkboxes.appPrices.label.value == addon.L.SETTING_APP_PRICES)
         assert(page.checkboxes.appPrices:GetChecked() == true)
         assert(waypoint:GetChecked() == true)
@@ -141,6 +141,8 @@ return {
         local metrics = addon.Widgets.metrics(parent, { { value = "10g", label = "Total", color = { 0.4, 0.9, 0.4 } } })
         local item = metrics.items[1]
         assert(item.value.value == "10g" and item.label.value == "Total")
+        assert(metrics.panel and metrics.panel.bg and metrics.panel.level < metrics.level,
+            "las cifras van dentro de un panel nativo detrás del texto")
         assert(item.fill == nil and item.border == nil and item.topLine == nil and item.gold == nil,
             "cabecera nativa sin tarjeta, degradado ni línea dorada")
         assert(item.value.justify == "CENTER" and item.label.justify == "CENTER")

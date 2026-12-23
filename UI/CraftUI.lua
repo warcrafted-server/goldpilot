@@ -176,8 +176,9 @@ function CraftUI:rows(profession)
                 local right, rightColor = L.CRAFT_NO_PRICE, GRAY
                 if item.status == "ok" and item.profit ~= nil then right, rightColor = signed(item.profit) end
                 local tag = missingTag(item.acquireVia)
-                local row = { key = item.id, title = text, text = text, icon = productIcon(item), item = item,
-                    meta = right, right = right, metaColor = rightColor, rightColor = rightColor, subtitle = tag }
+                local row = { key = item.rowKey or item.id, title = text, text = text, icon = productIcon(item), item = item,
+                    meta = right, right = right, metaColor = rightColor, rightColor = rightColor,
+                    subtitle = item.professionName and (item.professionName .. " · " .. tag) or tag }
                 rows[#rows + 1] = row
             end
         end
@@ -200,8 +201,9 @@ function CraftUI:rows(profession)
             if warning then
                 right = right .. " !"
             end
-            local row = { key = item.id, title = text, text = text, icon = productIcon(item),
+            local row = { key = item.rowKey or item.id, title = text, text = text, icon = productIcon(item),
                 meta = meta, warning = warning and "!" or nil, right = right, metaColor = color, rightColor = color, item = item }
+            if item.professionName then row.subtitle = item.professionName end
             local tint = item.skillUp and DIFFICULTY_COLORS[tonumber(item.difficulty) or 1]
             if tint then
                 local atlas = ({ [0] = "Professions-Icon-Skill-High", [1] = "Professions-Icon-Skill-Medium",
@@ -368,12 +370,12 @@ function CraftUI:setMetrics(profession)
         end
     end
     local recommended = 0
-    local skill = tonumber(profession and profession.skill) or 0
     for _, item in ipairs(self.missingList or {}) do
         if item.status == "ok" then
             local profit = tonumber(item.profit) or 0
             local gray = tonumber(item.gray) or 0
             local req = tonumber(item.req) or 0
+            local skill = tonumber(item.professionSkill) or tonumber(profession and profession.skill) or 0
             if profit > 0 or (gray > skill and req <= skill + 25) then recommended = recommended + 1 end
         end
     end
@@ -413,10 +415,11 @@ function CraftUI:refresh()
         return true
     end
     local key = GoldPilotCharDB.craftProfession
-    if not built[key] then key = keys[1]; GoldPilotCharDB.craftProfession = key end
+    if key ~= "all" and not built[key] then key = keys[1]; GoldPilotCharDB.craftProfession = key end
     local profession = built[key]
     self.professionKeys = keys
     local professionOptions = {}
+    professionOptions[#professionOptions + 1] = { value = "all", label = L.CRAFT_PROFESSIONS_ALL }
     for _, professionKey in ipairs(keys) do
         local entry = built[professionKey]
         professionOptions[#professionOptions + 1] = { value = professionKey, label = string.format(L.CRAFT_PROFESSION,
@@ -424,10 +427,31 @@ function CraftUI:refresh()
     end
     self.professionOptions = professionOptions
     self.professionKey = key
-    self.professionButton:SetText(string.format(L.CRAFT_PROFESSION, tostring(profession.name or key),
-        tonumber(profession.skill) or 0, tonumber(profession.max) or 0))
-    self.missingList = addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
-        characterName(), key, currentTime(), nil) or {}
+    if key == "all" then
+        self.professionButton:SetText(L.CRAFT_PROFESSIONS_ALL)
+        profession = { list = {}, skill = 0 }
+        self.missingList = {}
+        for _, professionKey in ipairs(keys) do
+            local entry = built[professionKey]
+            for _, item in ipairs(entry.list or {}) do
+                item.professionName = entry.name
+                item.rowKey = tostring(professionKey) .. ":" .. tostring(item.id)
+                profession.list[#profession.list + 1] = item
+            end
+            local missing = addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
+                characterName(), professionKey, currentTime(), nil) or {}
+            for _, item in ipairs(missing) do
+                item.professionName, item.professionSkill = entry.name, tonumber(entry.skill) or 0
+                item.rowKey = tostring(professionKey) .. ":" .. tostring(item.id)
+                self.missingList[#self.missingList + 1] = item
+            end
+        end
+    else
+        self.professionButton:SetText(string.format(L.CRAFT_PROFESSION, tostring(profession.name or key),
+            tonumber(profession.skill) or 0, tonumber(profession.max) or 0))
+        self.missingList = addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
+            characterName(), key, currentTime(), nil) or {}
+    end
     local rows = self:rows(profession)
     local selected
     for _, row in ipairs(rows) do if row.key == self.selectedID then selected = row end end
@@ -556,8 +580,14 @@ function CraftUI:refreshPrices()
     local built, keys = self:professions()
     if not built or not keys or #keys == 0 then return end
     local key = GoldPilotCharDB and GoldPilotCharDB.craftProfession
-    local profession = built[key] or built[keys[1]]
-    if not profession then return end
+    local professions = {}
+    if key == "all" then
+        for _, professionKey in ipairs(keys) do professions[#professions + 1] = built[professionKey] end
+    else
+        local profession = built[key] or built[keys[1]]
+        if not profession then return end
+        professions[1] = profession
+    end
     local ids, seen = {}, {}
     local function add(itemID)
         itemID = tonumber(itemID)
@@ -573,9 +603,11 @@ function CraftUI:refreshPrices()
             if reagent.sub then addReagents(reagent.sub.reagents, reagent.sub.missing) end
         end
     end
-    for _, item in ipairs(profession.list or {}) do
-        add(item.output)
-        addReagents(item.reagents, item.missing)
+    for _, profession in ipairs(professions) do
+        for _, item in ipairs(profession.list or {}) do
+            add(item.output)
+            addReagents(item.reagents, item.missing)
+        end
     end
     local queued = 0
     for _, itemID in ipairs(ids) do

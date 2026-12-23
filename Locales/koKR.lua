@@ -361,6 +361,7 @@ addon.LocaleRegister("koKR", {
     CRAFT_EMPTY = "Open a profession so GoldPilot can save your recipes.",
     CRAFT_PICK = "Pick a recipe.",
     CRAFT_NO_PROFESSION = "No profession",
+    CRAFT_PROFESSIONS_ALL = "모든 전문 기술",
     CRAFT_PROFESSION = "%s %d/%d",
     CRAFT_NO_PRICE = "no price",
     CRAFT_SKILL_UP = "Gives a skill-up",

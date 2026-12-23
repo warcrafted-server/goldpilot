@@ -82,6 +82,34 @@ return {
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
 
+    ["fabricar une todas las profesiones en la primera opciÃ³n"] = function(addon, mock)
+        local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        setup(addon, mock)
+        mock.items[501] = { name = "Anillo oxidado", class = 4, subclass = 1, sell = 0 }
+        GoldPilotDB.prices[addon.AuctionHouse.houseKey()][501] = priced(100)
+        GoldPilotDB.chars.Ana.recipes["164"] = { name = "HerrerÃ­a", skill = 100, max = 225, t = 1, list = {
+            [20] = { n = "Anillo", o = 501, q = 1, d = 2, u = true, t = 300,
+                r = { { q = 1, ids = { 4234 } } } },
+        } }
+        addon.Main:show()
+        addon.Main.tabsBar:select("craft")
+        local ui, L = addon.CraftUI, addon.L
+        assert(ui.professionOptions[1].value == "all" and ui.professionOptions[1].label == L.CRAFT_PROFESSIONS_ALL)
+        ui.professionButton:Choose("all")
+        assert(GoldPilotCharDB.craftProfession == "all" and ui.professionButton:GetText() == L.CRAFT_PROFESSIONS_ALL)
+        assert(#ui.widgets.list.data == 4 and ui.widgets.metrics.items[1].value.value == "1",
+            "la vista conjunta muestra las recetas y suma las cifras")
+        local professions = {}
+        for _, row in ipairs(ui.widgets.list.data) do
+            professions[row.item.professionName] = true
+            assert(row.subtitle and row.key:find(":", 1, true), "la fila indica su profesiÃ³n y tiene clave Ãºnica")
+        end
+        local count = 0
+        for _ in pairs(professions) do count = count + 1 end
+        assert(count == 2, "aparecen las dos profesiones")
+        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+    end,
+
     ["fabricar: selector de venta solo vendedor y detalle por secciones"] = function(addon, mock)
         local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
         setup(addon, mock)
