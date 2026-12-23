@@ -197,6 +197,7 @@ return {
                 } },
                 { key = "dos", title = "Dos", color = { 1, 0.8, 0.25 }, rows = {
                     { key = "b", title = "Fila B", meta = "+20", icon = "Interface/Icons/b",
+                        marker = { color = { 1, 0.5, 0.25 }, atlas = "missing-skill-atlas", tooltip = "Habilidad" },
                         detail = { title = "Detalle B", lines = { { kind = "text", text = "Texto B" } } } },
                 } },
             },
@@ -205,6 +206,10 @@ return {
         widget:SetModel(model)
         assert(widget.selectedKey == "a" and widget.detail.title.value == "Detalle A")
         assert(#widget.rows.used == 2 and #widget.headers.used == 2)
+        local markerRow
+        for _, row in ipairs(widget.rows.used) do if row.key == "b" then markerRow = row end end
+        assert(markerRow.marker.texture == "Interface\\Buttons\\Arrow-Up-Up" and markerRow.marker.vertexColor[1] == 1
+            and markerRow.markerTooltip == "Habilidad", "el marcador opcional usa flecha teñida y tooltip")
         assert(widget.detail.buttons[1].hidden == false and widget.detail.buttons[1].value == "Hacer")
         widget.detail.buttons[1].scripts.OnClick(widget.detail.buttons[1])
         assert(clicked == 1)

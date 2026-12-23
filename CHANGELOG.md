@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.71.0] - 2026-12-23
+
+Versión menor: nueva presentación de Fabricar con la lista nativa y un marcador de subida de habilidad.
+
+### Añadido
+- La lista nativa admite un marcador opcional con flecha, color y ayuda contextual.
+
+### Cambiado
+- Fabricar usa secciones plegables, filas grises, una ficha con secciones y botones estándar del juego. Se conservan los filtros, el cálculo, GP Compras, los precios, las rutas y el bloqueo en combate.
+
 ## [0.70.0] - 2026-12-23
 
 Versión menor: se retiran funciones de profesiones de GoldPilot antes de 1.0.0, un cambio incompatible que corresponde a una versión menor.

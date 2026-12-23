@@ -4,7 +4,7 @@ local _, addon = ...
 --
 -- model = { summary = {...}?, sections = { { key?, title, count?, color?, collapsed?, rows = { row } } }, empty = { title, body, hint } }
 -- collapsed es como empieza la sección; después manda lo que elija el jugador.
--- row = { key, title, subtitle?, meta?, metaColor?, badge?, icon?, dim?, color?, detail = table | function }
+-- row = { key, title, subtitle?, meta?, metaColor?, badge?, icon?, dim?, color?, marker?, detail = table | function }
 -- detail = { icon?, title, subtitle?, hint?, lines? | blocks?, buttons = { { text, onClick, enabled? } } }
 -- lines = { { kind = "head"|"text"|"entry"|"scene"|"icons"|"bar"|"card", ... } } (entry: ver N.Entry; el resto: ver Graphics)
 -- blocks = { { label?, scene?, bars?, text?, icons?, cards?, steps?, lines?, after? } } en ese orden; after es texto final.
@@ -173,10 +173,12 @@ end
 
 local function rowTooltip(row)
     local data = row.data
-    if not data or not data.subtitle or data.subtitle == "" or not GameTooltip or inCombat() then return end
+    local markerTooltip = row.markerTooltip
+    if not data or (not markerTooltip and (not data.subtitle or data.subtitle == "")) or not GameTooltip or inCombat() then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(data.title or "", 1, 0.82, 0)
-    GameTooltip:AddLine(data.subtitle, 1, 1, 1, true)
+    if markerTooltip then GameTooltip:AddLine(markerTooltip, 1, 1, 1, true) end
+    if data.subtitle and data.subtitle ~= "" then GameTooltip:AddLine(data.subtitle, 1, 1, 1, true) end
     GameTooltip:Show()
 end
 
@@ -215,6 +217,7 @@ function NativeList.New(parent, opts)
     widget.rows = pool(function()
         local row = N.Row(listContent, function(r)
             widget.selectedKey = r.key
+            if widget.onSelect then widget.onSelect(r.data) end
             widget:SetModel(widget.model)
         end)
         row:SetScript("OnEnter", rowTooltip)
@@ -388,6 +391,22 @@ function NativeList.New(parent, opts)
                         row.icon:SetDesaturated(data.dim == true)
                         row.label:SetText(data.title or "")
                         row.meta:SetText(data.meta or data.badge or "")
+                        row.warning:SetText(data.warning or "")
+                        local marker = data.marker
+                        if marker then
+                            if marker.atlas and N.HasAtlas(marker.atlas) then
+                                row.marker:SetAtlas(marker.atlas)
+                            else
+                                row.marker:SetTexture(marker.texture or "Interface\\Buttons\\Arrow-Up-Up")
+                            end
+                            local mc = marker.color or WHITE
+                            row.marker:SetVertexColor(mc[1], mc[2], mc[3])
+                            row.marker:Show()
+                            row.markerTooltip = marker.tooltip
+                        else
+                            row.marker:Hide()
+                            row.markerTooltip = nil
+                        end
                         local c = data.color or (data.dim and GREY) or N.ROW_COLOR
                         row.label:SetTextColor(c[1], c[2], c[3])
                         local mc = data.metaColor or c

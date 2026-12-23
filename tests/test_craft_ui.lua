@@ -1,5 +1,10 @@
 local function detailText(panel)
     local values = {}
+    local detail = panel.shown
+    for _, line in ipairs(detail and detail.lines or {}) do
+        if line.text then values[#values + 1] = line.text end
+        if line.meta then values[#values + 1] = line.meta end
+    end
     for _, label in ipairs(panel.labels or {}) do
         if not label.hidden and label.value then values[#values + 1] = label.value end
     end
@@ -54,13 +59,14 @@ return {
         local ui = addon.CraftUI
         local rows = ui.widgets.list.data
         assert(#rows == 3 and rows[1].key == 10 and rows[2].key == 11 and rows[3].key == 12)
-        assert(rows[1].tag == "^" and rows[1].color[1] == 1 and rows[1].color[2] == 1, "la capa (amarilla) lleva flecha y color amarillo")
-        assert(rows[2].tag == nil and rows[3].tag == nil or rows[3].tag == "^", "la gris no lleva marca")
-        assert(rows[2].tag == nil)
+        assert(rows[1].marker and rows[1].marker.color[1] == 1 and rows[1].marker.color[2] == 1,
+            "la capa (amarilla) lleva una flecha amarilla")
+        assert(rows[2].marker == nil and rows[3].marker and rows[3].marker.color[1] == 1,
+            "la receta gris no lleva flecha y la naranja sí")
         assert(rows[1].right == addon.Theme.money(2000 * 0.95 - 1600), "ganancia neta con la comisión descontada")
         assert(rows[3].right == addon.L.CRAFT_NO_PRICE)
         assert(ui.professionButton:GetText():find("Peletería 148/225", 1, true))
-        local text = detailText(ui.widgets.detail)
+        local text = detailText(ui.widgets.list)
         assert(text:find(addon.Theme.money(1600), 1, true) and text:find(addon.L.CRAFT_SRC_VENDOR, 1, true))
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
@@ -71,7 +77,7 @@ return {
         GoldPilotDB.chars.Ana.recipes = nil
         addon.Main:show()
         addon.Main.tabsBar:select("craft")
-        assert(addon.CraftUI.page.emptyText:GetText() == addon.L.CRAFT_EMPTY)
+        assert(addon.CraftUI.widgets.list.model.empty.title == addon.L.CRAFT_EMPTY)
         assert(#addon.CraftUI.widgets.list.data == 0)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
@@ -85,7 +91,7 @@ return {
         local ui = addon.CraftUI
         local L = addon.L
         assert(ui.sellButton:GetText() == L.CRAFT_SELL_BEST)
-        local text = detailText(ui.widgets.detail)
+        local text = detailText(ui.widgets.list)
         assert(text:find(L.CRAFT_SECTION_VENDOR, 1, true) and text:find(L.CRAFT_SECTION_AH, 1, true),
             "reactivos separados por vendedor y subasta")
         assert(not text:find(L.CRAFT_REAGENTS, 1, true), "ya no hay una sola sección Reactivos")
@@ -94,7 +100,7 @@ return {
         local cape
         for _, row in ipairs(ui.widgets.list.data) do if row.key == 10 then cape = row end end
         assert(cape and cape.right == "-" .. addon.Theme.money(1600 - 400), "ganancia con ingreso de vendedor")
-        local vendorText = detailText(ui.widgets.detail)
+        local vendorText = detailText(ui.widgets.list)
         assert(vendorText:find(L.CRAFT_INCOME_VENDOR, 1, true))
         assert(vendorText:find(L.CRAFT_SECTION_VENDOR, 1, true) and vendorText:find(L.CRAFT_SECTION_AH, 1, true))
         ui.sellButton:Choose("best")
@@ -168,7 +174,7 @@ return {
         local cape
         for _, row in ipairs(ui.widgets.list.data) do if row.key == 10 then cape = row end end
         assert(cape and cape.right == addon.Theme.money(11) .. " !", "los avisos nuevos añaden ' !' a la cifra")
-        local text = detailText(ui.widgets.detail)
+        local text = detailText(ui.widgets.list)
         assert(text:find(L.CRAFT_CROWDED, 1, true), "aviso de producto saturado")
         assert(text:find(string.format(L.CRAFT_DEPOSIT_RISK, addon.Theme.money(24)), 1, true), "aviso de depósito en riesgo")
         assert(text:find(L.CRAFT_BAIT, 1, true), "aviso de reactivo con anuncio cebo")
@@ -200,7 +206,7 @@ return {
         local ui, L = addon.CraftUI, addon.L
         local rows = ui.widgets.list.data
         assert(#rows == 1 and rows[1].key == 30)
-        local text = detailText(ui.widgets.detail)
+        local text = detailText(ui.widgets.list)
         assert(text:find(L.CRAFT_SECTION_CRAFT, 1, true), "sección Lo fabricas tu")
         assert(text:find(L.CRAFT_USES_CRAFT, 1, true), "aviso del coste de los materiales")
         assert(text:find("Barra de cobre", 1, true) and text:find("Mineral de cobre", 1, true), "reactivo y subreactivo")
@@ -227,9 +233,9 @@ return {
         local ui, L = addon.CraftUI, addon.L
         local button = ui.refreshPricesButton
         assert(button and button:GetText() == L.CRAFT_REFRESH_PRICES)
-        assert(button.width == 164 and button.height == 24)
+        assert(button.width == 164 and button.height == 22)
         assert(button.point[1] == "TOPLEFT" and button.point[3] == "TOPLEFT"
-            and button.point[4] == 582 and button.point[5] == -130)
+            and button.point[4] == 424 and button.point[5] == -102)
         assert(button.enabled == false, "con la subasta cerrada el boton esta desactivado")
         local originalIsOpen, originalEnqueue = addon.AuctionHouse.isOpen, addon.AuctionHouse.enqueue
         local open = true
@@ -283,7 +289,7 @@ return {
             addon.Main:show()
             addon.Main.tabsBar:select("craft")
             local ui, L = addon.CraftUI, addon.L
-            local text = detailText(ui.widgets.detail)
+            local text = detailText(ui.widgets.list)
             assert(text:find(L.CRAFT_RATE, 1, true), "fila de ventas estimadas")
             assert(text:find("~4/d", 1, true), "tasa redondeada por dia")
             assert(text:find(L.CRAFT_DAILY_PROFIT, 1, true), "fila de ganancia diaria")
@@ -305,8 +311,8 @@ return {
         addon.Main.tabsBar:select("craft")
         local ui, L = addon.CraftUI, addon.L
         local metrics = ui.widgets.metrics
-        assert(metrics.point[1] == "TOPLEFT" and metrics.point[4] == 16 and metrics.point[5] == -44)
-        assert(metrics.contentWidth == 728 and #metrics.items == 3)
+        assert(metrics.point[1] == "TOPLEFT" and metrics.point[4] == 76 and metrics.point[5] == -12)
+        assert(metrics.contentWidth == 668 and #metrics.items == 3)
         assert(metrics.items[1].value.value == "1" and metrics.items[1].label.value == L.CRAFT_KPI_PROFITABLE)
         assert(metrics.items[2].value.value == addon.Theme.money(300) and metrics.items[2].label.value == L.CRAFT_KPI_BEST)
         assert(metrics.items[3].value.value == "0" and metrics.items[3].label.value == L.CRAFT_KPI_MISSING)
@@ -325,11 +331,11 @@ return {
             "el buscador también filtra por nombre del objeto")
         ui.searchBox:SetText("no existe")
         ui.searchBox.scripts.OnTextChanged(ui.searchBox)
-        assert(#ui.widgets.list.data == 0 and ui.page.emptyText:GetText() == L.CRAFT_NO_RESULTS)
+        assert(#ui.widgets.list.data == 0 and ui.widgets.list.model.empty.title == L.CRAFT_NO_RESULTS)
         mock.combat = true
         ui.searchBox:SetText("capa")
         ui.searchBox.scripts.OnTextChanged(ui.searchBox)
-        assert(ui.search == "no existe" and ui.page.emptyText:GetText() == L.CRAFT_NO_RESULTS,
+        assert(ui.search == "no existe" and ui.widgets.list.model.empty.title == L.CRAFT_NO_RESULTS,
             "en combate no cambia el filtro")
         mock.combat = false
         ui.searchBox:SetText("")

@@ -48,7 +48,7 @@ local function itemName(itemID)
 end
 
 local function section(lines, label)
-    lines[#lines + 1] = { text = label, color = MUTED, size = 11, gap = 10 }
+    lines[#lines + 1] = { text = label, sectionHead = true }
 end
 
 local function addLine(lines, label, right, rightColor)
@@ -117,16 +117,10 @@ end
 
 local function missingTag(via)
     local L = addon.L
-    if via == "trainer" then
-        return L.CRAFT_TAG_TRAINER, { 1, 0.85, 0.35 }, { 0.22, 0.22, 0.23, 0.95 }
-    end
-    if via == "vendor" then
-        return L.CRAFT_TAG_VENDOR, { 0.55, 0.95, 0.55 }, { 0.10, 0.28, 0.12, 0.95 }
-    end
-    if via == "ah" then
-        return L.CRAFT_TAG_AH, { 0.55, 0.82, 1 }, { 0.08, 0.20, 0.32, 0.95 }
-    end
-    return L.CRAFT_TAG_DROP, { 0.85, 0.65, 1 }, { 0.22, 0.13, 0.32, 0.95 }
+    if via == "trainer" then return L.CRAFT_TAG_TRAINER end
+    if via == "vendor" then return L.CRAFT_TAG_VENDOR end
+    if via == "ah" then return L.CRAFT_TAG_AH end
+    return L.CRAFT_TAG_DROP
 end
 
 local function acquireText(item)
@@ -181,10 +175,9 @@ function CraftUI:rows(profession)
             if matchesSearch(search, item, text) then
                 local right, rightColor = L.CRAFT_NO_PRICE, GRAY
                 if item.status == "ok" and item.profit ~= nil then right, rightColor = signed(item.profit) end
-                local tag, tagColor, tagBg = missingTag(item.acquireVia)
-                local row = { key = item.id, text = text, icon = productIcon(item), item = item,
-                    right = right, rightColor = rightColor, tag = tag, tagColor = tagColor, tagBg = tagBg }
-                if item.canLearnNow == false then row.color = MUTED end
+                local tag = missingTag(item.acquireVia)
+                local row = { key = item.id, title = text, text = text, icon = productIcon(item), item = item,
+                    meta = right, right = right, metaColor = rightColor, rightColor = rightColor, subtitle = tag }
                 rows[#rows + 1] = row
             end
         end
@@ -201,19 +194,20 @@ function CraftUI:rows(profession)
             else
                 right, color = L.CRAFT_NO_PRICE, GRAY
             end
-            if item.crashed or item.inflated or item.thin or item.short or item.limited
-                or item.crowded or item.depositRisk or item.bait then
+            local warning = item.crashed or item.inflated or item.thin or item.short or item.limited
+                or item.crowded or item.depositRisk or item.bait
+            local meta = right
+            if warning then
                 right = right .. " !"
             end
-            local row = { key = item.id, text = text, icon = productIcon(item),
-                right = right, rightColor = color, item = item }
+            local row = { key = item.id, title = text, text = text, icon = productIcon(item),
+                meta = meta, warning = warning and "!" or nil, right = right, metaColor = color, rightColor = color, item = item }
             local tint = item.skillUp and DIFFICULTY_COLORS[tonumber(item.difficulty) or 1]
             if tint then
-                -- Como en la profesión: el color de la dificultad (naranja, amarillo, verde) y una flecha.
-                row.color = tint
-                row.tag, row.tagColor = "^", tint
-                row.tagBg = { tint[1] * 0.3, tint[2] * 0.3, tint[3] * 0.3, 0.95 }
-                row.accent = { tint[1], tint[2], tint[3], 1 }
+                local atlas = ({ [0] = "Professions-Icon-Skill-High", [1] = "Professions-Icon-Skill-Medium",
+                    [2] = "Professions-Icon-Skill-Low" })[tonumber(item.difficulty)]
+                row.marker = { color = tint, atlas = atlas, texture = "Interface\\Buttons\\Arrow-Up-Up",
+                    tooltip = L.CRAFT_SKILL_UP }
             end
             rows[#rows + 1] = row
         end
@@ -223,8 +217,7 @@ end
 
 function CraftUI:detail(item)
     local L, lines = addon.L, {}
-    lines[#lines + 1] = { text = item.name or ("#" .. tostring(item.id)), size = 14, color = GOLD,
-        gap = #lines > 0 and 10 or nil }
+    lines[#lines + 1] = { text = item.name or ("#" .. tostring(item.id)), detailTitle = true }
     local label = difficultyLabel(tonumber(item.difficulty))
     if item.skillUp then
         lines[#lines + 1] = { text = L.CRAFT_SKILL_UP .. (label and (" · " .. label) or ""), color = GREEN, size = 11 }
@@ -275,6 +268,7 @@ function CraftUI:detail(item)
     if item.learned == false then
         local how = acquireText(item)
         if how then
+            section(lines, L.CRAFT_SECTION_WHERE)
             lines[#lines + 1] = { text = how, color = GOLD, size = 11, gap = 10, box = "gold" }
         end
         if item.breakEven then
@@ -317,14 +311,37 @@ function CraftUI:detail(item)
     reagentsOf("vendor", L.CRAFT_SECTION_VENDOR)
     reagentsOf("ah", L.CRAFT_SECTION_AH)
     reagentsOf("craft", L.CRAFT_SECTION_CRAFT)
-    return lines
-end
-
-function CraftUI:setDetailTop(extra)
-    local detail = self.widgets.detail
-    detail:ClearAllPoints()
-    detail:SetPoint("TOPLEFT", self.page, "TOPLEFT", 424, extra and -190 or -162)
-    detail:SetPoint("BOTTOMRIGHT", self.page, "BOTTOMRIGHT", -14, 16)
+    local detail = { title = item.name or ("#" .. tostring(item.id)), lines = {}, buttons = {} }
+    for _, line in ipairs(lines) do
+        if line.detailTitle then
+        elseif line.sectionHead then
+            detail.lines[#detail.lines + 1] = { kind = "head", text = line.text }
+        elseif line.right then
+            detail.lines[#detail.lines + 1] = { kind = "entry", text = line.text, meta = line.right,
+                color = line.color, metaColor = line.rightColor }
+        else
+            detail.lines[#detail.lines + 1] = { kind = "text", text = line.text, color = line.color or SOFT }
+        end
+    end
+    if item.status == "ok" then
+        table.insert(detail.lines, 1, { kind = "head", text = L.CRAFT_SECTION_SUMMARY })
+        local costAt = 2
+        while detail.lines[costAt] and detail.lines[costAt].text ~= L.CRAFT_COST do costAt = costAt + 1 end
+        if detail.lines[costAt] then table.insert(detail.lines, costAt, { kind = "head", text = L.CRAFT_SECTION_COSTS }) end
+        local incomeAt = costAt + 1
+        while detail.lines[incomeAt] and detail.lines[incomeAt].text ~= L.CRAFT_INCOME_AH
+            and detail.lines[incomeAt].text ~= L.CRAFT_INCOME_VENDOR do incomeAt = incomeAt + 1 end
+        if detail.lines[incomeAt] then table.insert(detail.lines, incomeAt, { kind = "head", text = L.CRAFT_SECTION_AUCTION }) end
+        local warningAt = incomeAt + 1
+        if detail.lines[warningAt] then table.insert(detail.lines, warningAt, { kind = "head", text = L.CRAFT_SECTION_WARNINGS }) end
+    end
+    detail.buttons[1] = { text = self.missingMode and item.acquireVia == "ah" and item.plan
+        and L.CRAFT_ADD_PLAN or L.CRAFT_ADD_SHOPPING, onClick = function() self:addToShopping() end,
+        enabled = item.status == "ok" or (self.missingMode and item.acquireVia == "ah" and item.plan ~= nil) }
+    if self.missingMode and waypointLocation(item) then
+        detail.buttons[2] = { text = L.CRAFT_WAYPOINT, onClick = function() self:markWaypoint() end }
+    end
+    return detail
 end
 
 function CraftUI:setMetrics(profession)
@@ -378,13 +395,10 @@ function CraftUI:refresh()
         self.professionOptions = {}
         self.missingList = {}
         self.professionButton:SetText(L.CRAFT_NO_PROFESSION)
-        self.page.emptyText:SetText(L.CRAFT_EMPTY)
-        self.page.emptyText:Show()
-        self.widgets.list:setRows({})
-        self.widgets.detail:setLines({ { text = L.CRAFT_EMPTY, color = GRAY } })
+        self.widgets.list.data = {}
+        self.widgets.list:SetModel({ sections = {}, empty = { title = L.CRAFT_EMPTY } })
         self.shoppingButton:SetText(L.CRAFT_ADD_SHOPPING)
         self.waypointButton:Hide()
-        self:setDetailTop(false)
         self:setMetrics(nil)
         return true
     end
@@ -409,28 +423,45 @@ function CraftUI:refresh()
     for _, row in ipairs(rows) do if row.key == self.selectedID then selected = row end end
     if not selected then selected = rows[1]; self.selectedID = selected and selected.key or nil end
     self.selectedItem = selected and selected.item or nil
-    self.widgets.list.selected = self.selectedID
-    self.widgets.list:setRows(rows)
-    local showWaypoint = self.missingMode and waypointLocation(self.selectedItem) ~= nil
-    if showWaypoint then self.waypointButton:Show() else self.waypointButton:Hide() end
-    self:setDetailTop(showWaypoint)
-    self.shoppingButton:SetText(self.missingMode and self.selectedItem
-        and self.selectedItem.acquireVia == "ah" and self.selectedItem.plan
-        and L.CRAFT_ADD_PLAN or L.CRAFT_ADD_SHOPPING)
-    self:setMetrics(profession)
-    if #rows == 0 then
-        self.selectedItem = nil
-        local empty
-        if (self.search or "") ~= "" then empty = L.CRAFT_NO_RESULTS
-        elseif self.missingMode then empty = L.CRAFT_MISSING_EMPTY
-        else empty = L.CRAFT_EMPTY end
-        self.page.emptyText:SetText(empty)
-        self.page.emptyText:Show()
-        self.widgets.detail:setLines({ { text = L.CRAFT_PICK, color = GRAY } })
-    else
-        self.page.emptyText:Hide()
-        self.widgets.detail:setLines(self:detail(selected.item))
+    self.widgets.list.data = rows
+    self.widgets.list.selectedKey = self.selectedID
+    local sections, grouped = {}, {}
+    local function addSection(key, title, row)
+        if not grouped[key] then
+            grouped[key] = { key = key, title = title, rows = {} }
+            sections[#sections + 1] = grouped[key]
+        end
+        grouped[key].rows[#grouped[key].rows + 1] = row
+        row.detail = function(r) return self:detail(r.item) end
     end
+    if self.missingMode then
+        local labels = { trainer = L.CRAFT_SECTION_TRAINER, vendor = L.CRAFT_SECTION_VENDOR_RECIPE,
+            ah = L.CRAFT_SECTION_AH_RECIPE, drop = L.CRAFT_SECTION_DROP }
+        for _, row in ipairs(rows) do
+            local via = row.item.acquireVia
+            addSection("via:" .. tostring(via), labels[via] or L.CRAFT_SECTION_DROP, row)
+        end
+    else
+        local profitable, noProfit, noPrice = {}, {}, {}
+        for _, row in ipairs(rows) do
+            local item = row.item
+            local target = item.status ~= "ok" and noPrice or (tonumber(item.profit) or 0) > 0 and profitable or noProfit
+            target[#target + 1] = row
+        end
+        sections = {
+            { key = "profitable", title = L.CRAFT_SECTION_PROFITABLE, rows = profitable },
+            { key = "no-profit", title = L.CRAFT_SECTION_NO_PROFIT, rows = noProfit },
+            { key = "no-price", title = L.CRAFT_SECTION_NO_PRICE, rows = noPrice },
+        }
+    end
+    for _, section in ipairs(sections) do
+        for _, row in ipairs(section.rows) do row.detail = function(r) return self:detail(r.item) end end
+    end
+    local model = { sections = sections, empty = { title = (self.search or "") ~= "" and L.CRAFT_NO_RESULTS
+        or (self.missingMode and L.CRAFT_MISSING_EMPTY or L.CRAFT_EMPTY) } }
+    self.widgets.list:SetModel(model)
+    self:setMetrics(profession)
+    if #rows == 0 then self.selectedItem = nil end
     return true
 end
 
@@ -547,108 +578,61 @@ function CraftUI:build(page)
     if self.page == page and page._craftBuilt then return self:refresh() end
     self.page, page._craftBuilt = page, true
     self.missingMode, self.search = false, ""
-    self.widgets = { list = addon.Widgets.list(page, nil, 372), detail = addon.Widgets.detail(page),
-        metrics = addon.Widgets.metrics(page) }
-    local list, detail, metrics = self.widgets.list, self.widgets.detail, self.widgets.metrics
-    list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", page, "TOPLEFT", 20, -104)
-    list:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 20, 20)
-    list:SetWidth(372)
-    detail.contentWidth = 298
-    metrics:ClearAllPoints()
-    metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -44)
-    metrics:SetWidth(728)
-    metrics.contentWidth = 728
-    self:setDetailTop(false)
-    local background = addon.Widgets.panel(page, list.GetFrameLevel and list:GetFrameLevel() - 1)
-    background:SetPoint("TOPLEFT", page, "TOPLEFT", 14, -100)
-    background:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 418, 16)
-    page.emptyText = background:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    page.emptyText:SetPoint("CENTER", background, "CENTER", 0, 0)
-    if page.emptyText.SetWidth then page.emptyText:SetWidth(340) end
-    page.emptyText:Hide()
+    local list = addon.NativeList.New(page, { top = 132 })
+    if not list then return false end
+    self.widgets = { list = list, detail = list.detail, metrics = addon.Widgets.metrics(page) }
+    self.widgets.metrics:ClearAllPoints()
+    self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
+    self.widgets.metrics:SetWidth(668)
+    self.widgets.metrics.contentWidth = 668
     self.professionButton = addon.Widgets.selector(page, 160)
-    self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
-    self.professionButton:SetOptions(
-        function() return self.professionOptions or {} end,
-        function(value) return self.professionKey == value end,
-        function(value)
+    self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -72)
+    self.professionButton:SetOptions(function() return self.professionOptions or {} end,
+        function(value) return self.professionKey == value end, function(value)
             if combat() or not self.professionKeys then return end
-            GoldPilotCharDB = GoldPilotCharDB or {}
-            GoldPilotCharDB.craftProfession = value
-            self.selectedID = nil
-            self:refresh()
+            GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.craftProfession = value
+            self.selectedID = nil; self:refresh()
         end)
-    self.missingButton = addon.Widgets.goldButton(page, 130, 24, addon.L.CRAFT_VIEW_MISSING)
-    self.missingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 244, -12)
-    self.missingButton:SetScript("OnClick", function()
+    self.missingButton = addon.Native.Button(page, addon.L.CRAFT_VIEW_MISSING, 130, function()
         if combat() then return end
-        self.missingMode = not self.missingMode
-        self.selectedID = nil
-        self:refresh()
+        self.missingMode = not self.missingMode; self.selectedID = nil; self:refresh()
     end)
+    self.missingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 244, -72)
     self.searchBox = addon.Widgets.searchBox(page, 210, addon.L.CRAFT_SEARCH, function(text)
         if combat() then return end
-        self.search = text or ""
-        self:refresh()
+        self.search = text or ""; self:refresh()
     end)
-    self.searchBox:SetPoint("TOPLEFT", page, "TOPLEFT", 382, -12)
+    self.searchBox:SetPoint("TOPLEFT", page, "TOPLEFT", 382, -72)
     self.widgets.search = self.searchBox
     self.sellButton = addon.Widgets.selector(page, 190)
-    self.sellButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -100)
-    self.sellButton:SetOptions(
-        function()
-            return {
-                { value = "best", label = addon.L.CRAFT_SELL_BEST },
-                { value = "vendor", label = addon.L.CRAFT_SELL_VENDOR },
-            }
-        end,
-        function(value) return self.sell == value end,
-        function(value)
-            if combat() then return end
-            GoldPilotCharDB = GoldPilotCharDB or {}
-            GoldPilotCharDB.craftSell = value
-            self:refresh()
-        end)
+    self.sellButton:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -102)
+    self.sellButton:SetOptions(function()
+        return { { value = "best", label = addon.L.CRAFT_SELL_BEST }, { value = "vendor", label = addon.L.CRAFT_SELL_VENDOR } }
+    end, function(value) return self.sell == value end, function(value)
+        if combat() then return end
+        GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.craftSell = value; self:refresh()
+    end)
     self.batchButton = addon.Widgets.selector(page, 124)
-    self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 622, -100)
-    self.batchButton:SetOptions(
-        function()
-            local options = {}
-            for _, value in ipairs({ 1, 5, "gray" }) do
-                options[#options + 1] = { value = value, label = batchLabel(value) }
-            end
-            return options
-        end,
-        function(value)
-            return self.batch == value
-        end,
-        function(value)
-            if combat() then return end
-            GoldPilotCharDB = GoldPilotCharDB or {}
-            GoldPilotCharDB.craftBatch = value
-            self:refresh()
-        end)
-    self.shoppingButton = addon.Widgets.goldButton(page, 150, 24, addon.L.CRAFT_ADD_SHOPPING)
-    self.shoppingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -130)
-    self.shoppingButton:SetScript("OnClick", function() self:addToShopping() end)
-    self.refreshPricesButton = addon.Widgets.goldButton(page, 164, 24, addon.L.CRAFT_REFRESH_PRICES)
-    self.refreshPricesButton:SetPoint("TOPLEFT", page, "TOPLEFT", 582, -130)
-    self.refreshPricesButton:SetScript("OnClick", function() self:refreshPrices() end)
-    self.waypointButton = addon.Widgets.goldButton(page, 150, 24, addon.L.CRAFT_WAYPOINT)
-    self.waypointButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -160)
-    self.waypointButton:SetScript("OnClick", function() self:markWaypoint() end)
-    self.waypointButton:Hide()
-    self.sellSelector, self.batchSelector, self.addShoppingButton = self.sellButton, self.batchButton, self.shoppingButton
-    self.addButton, self.quantityButton = self.shoppingButton, self.batchButton
+    self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 274, -102)
+    self.batchButton:SetOptions(function()
+        return { { value = 1, label = batchLabel(1) }, { value = 5, label = batchLabel(5) },
+            { value = "gray", label = batchLabel("gray") } }
+    end, function(value) return self.batch == value end, function(value)
+        if combat() then return end
+        GoldPilotCharDB = GoldPilotCharDB or {}; GoldPilotCharDB.craftBatch = value; self:refresh()
+    end)
+    self.refreshPricesButton = addon.Native.Button(page, addon.L.CRAFT_REFRESH_PRICES, 164,
+        function() self:refreshPrices() end)
+    self.refreshPricesButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -102)
     self.widgets.list.onSelect = function(row)
         if combat() then return end
-        self.selectedID = row.key
-        self:refresh()
+        self.selectedID = row.key; self:refresh()
     end
+    self.shoppingButton, self.waypointButton = self.widgets.detail.buttons[1], self.widgets.detail.buttons[2]
+    self.sellSelector, self.batchSelector, self.addShoppingButton = self.sellButton, self.batchButton, self.shoppingButton
+    self.addButton, self.quantityButton = self.shoppingButton, self.batchButton
     return self:refresh()
 end
-
 addon.Main:registerTab("craft", function(page) CraftUI:build(page) end, addon.L.TAB_CRAFT)
 
 addon.Modules:register("craft-ui", { onEnable = function()
