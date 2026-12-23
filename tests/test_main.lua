@@ -130,15 +130,17 @@ return {
         SlashCmdList.GOLDPILOT("window")
         assert(addon.Main.frame and not addon.Main.frame.hidden)
     end,
-    ["widgets metrics, list y cards aplican degradados, bordes y marcos"] = function(addon, mock)
+    ["widgets metrics usan cabeceras nativas y list y cards aplican degradados, bordes y marcos"] = function(addon, mock)
         mock.combat = false
         local parent = CreateFrame("Frame")
-        local metrics = addon.Widgets.metrics(parent, { { value = "10g", label = "Total" } })
+        local metrics = addon.Widgets.metrics(parent, { { value = "10g", label = "Total", color = { 0.4, 0.9, 0.4 } } })
         local item = metrics.items[1]
-        assert(item.fill.color[1] == 0.16 and item.fill.color[4] == 0.96)
-        assert(item.edge == item.border and item.border.top.color[1] == 0.45 and item.border.top.color[4] == 1)
-        assert(item.topLine.color[1] == 0.83 and item.topLine.height == 2)
-        assert(item.gold == item.topLine and item.goldLine == item.topLine)
+        assert(item.value.value == "10g" and item.label.value == "Total")
+        assert(item.fill == nil and item.border == nil and item.topLine == nil and item.gold == nil,
+            "cabecera nativa sin tarjeta, degradado ni línea dorada")
+        assert(item.value.justify == "CENTER" and item.label.justify == "CENTER")
+        assert(item.value.color[1] == 0.4 and item.value.color[2] == 0.9 and item.label.color == nil,
+            "el valor lleva el color del dato y la etiqueta usa la letra nativa")
 
         local selected
         local list = addon.Widgets.list(parent, function(data) selected = data end, 320)

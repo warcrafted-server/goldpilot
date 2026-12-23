@@ -4,6 +4,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.65.0] - 2026-12-23
+
+Versión menor: añade el kit de widgets nativos y pasa resúmenes, selectores y buscadores al aspecto del juego sin romper compatibilidad.
+
+### Añadido
+- Kit de widgets nativos del juego (`Native`, `NativeList` y `WidgetsNative`) con el recorte de atlas por archivo (`atlasAsFile`) para que el recorte de las ilustraciones y fondos no se desplace en este cliente.
+
+### Cambiado
+- Los selectores desplegables usan `WowStyle1DropdownTemplate` cuando el cliente lo trae, con el selector anterior como respaldo y la misma API para las pestañas.
+- Las cabeceras de resumen usan las letras de las cabeceras nativas, sin degradado marrón ni línea dorada.
+- Todos los buscadores usan `SearchBoxTemplate`, incluida la lista de la compra.
+
 ## [0.64.1] - 2026-12-23
 
 Versión de parche: ajuste visual.

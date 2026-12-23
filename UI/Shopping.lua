@@ -496,49 +496,15 @@ local function buildContent(auction)
     content.blacklistButton = addon.BlacklistUI.button(content)
     content.blacklistButton:SetPoint("RIGHT", content.addButton, "LEFT", -6, 0)
 
-    content.filterBox = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
-    content.filterBox:SetSize(170, 18)
+    content.filterBox = addon.Widgets.searchBox(content, 170, L.INVENTORY_FILTER, function(value)
+        ShoppingUI.filter = value or ""
+        ShoppingUI.offset = 0
+        ShoppingUI.dirty = true
+        ShoppingUI:render()
+    end)
     content.filterBox:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -90)
-    content.filterBox:SetAutoFocus(false)
-    content.filterHint = fontString(content, "GameFontDisableSmall", "LEFT")
-    content.filterHint:SetPoint("LEFT", content.filterBox, "LEFT", 8, 0)
-    content.filterHint:SetText(L.INVENTORY_FILTER)
-    content.filterClear = addon.Widgets.frame("Button", nil, content.filterBox)
-    content.filterClear:SetSize(16, 16)
-    content.filterClear:SetPoint("RIGHT", content.filterBox, "RIGHT", -4, 0)
-    if content.filterClear.SetNormalFontObject then content.filterClear:SetNormalFontObject("GameFontNormalSmall") end
-    content.filterClear:SetText("x")
-    content.filterBox.clearButton = content.filterClear
-    local function updateFilterHint()
-        local box = content.filterBox
-        local empty = (box:GetText() or "") == ""
-        local focused = box.HasFocus and box:HasFocus()
-        content.filterHint:SetShown(empty and not focused)
-        content.filterClear:SetShown(not empty)
-    end
-    content.filterBox:SetScript("OnTextChanged", function(box)
-        ShoppingUI.filter = box:GetText() or ""
-        updateFilterHint()
-        ShoppingUI.offset = 0
-        ShoppingUI.dirty = true
-        ShoppingUI:render()
-    end)
-    content.filterBox:SetScript("OnEditFocusGained", function() content.filterHint:Hide() end)
-    content.filterBox:SetScript("OnEditFocusLost", updateFilterHint)
-    content.filterBox:SetScript("OnEscapePressed", function(box)
-        box:SetText("")
-        if box.ClearFocus then box:ClearFocus() end
-    end)
-    content.filterBox:SetScript("OnEnterPressed", function(box) if box.ClearFocus then box:ClearFocus() end end)
-    content.filterClear:SetScript("OnClick", function()
-        content.filterBox:SetText("")
-        ShoppingUI.filter = ""
-        updateFilterHint()
-        ShoppingUI.offset = 0
-        ShoppingUI.dirty = true
-        ShoppingUI:render()
-    end)
-    updateFilterHint()
+    content.filterHint = content.filterBox.hint
+    content.filterClear = content.filterBox.clearButton
 
     -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
     local header = CreateFrame("Frame", nil, content)

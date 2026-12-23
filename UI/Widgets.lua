@@ -955,7 +955,18 @@ function Widgets.cards(parent, onSelect, width)
     return panel
 end
 
--- Tarjetas de métricas: valor grande y etiqueta debajo.
+local function headerText(parent, value, font)
+    local N = addon.Native
+    if N and type(N.Text) == "function" then
+        local label = N.Text(parent, font)
+        label:SetText(value or "")
+        return label
+    end
+    return text(parent, value, 12, nil, font)
+end
+
+-- Cabeceras de resumen al estilo del juego: valor y etiqueta con las letras de las cabeceras nativas,
+-- sin tarjeta, degradado ni línea dorada.
 function Widgets.metrics(parent, values)
     local strip = frame("Frame", nil, parent)
     strip:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 16, 16)
@@ -963,26 +974,12 @@ function Widgets.metrics(parent, values)
     strip.items = {}
     local function card(index)
         local item = frame("Frame", nil, strip)
-        local fill = item:CreateTexture(nil, "BACKGROUND")
-        fill:SetAllPoints()
-        applyGradient(fill, "VERTICAL",
-            { 0.16, 0.11, 0.06, 0.96 }, { 0.05, 0.035, 0.02, 0.96 })
-        item.fill = fill
-        local border = addBorder4(item, BORDER_DIM, "BORDER")
-        item.edge = border
-        item.border = border
-        local topLine = item:CreateTexture(nil, "ARTWORK")
-        topLine:SetPoint("TOPLEFT", item, "TOPLEFT", 0, 0)
-        topLine:SetPoint("TOPRIGHT", item, "TOPRIGHT", 0, 0)
-        if topLine.SetHeight then topLine:SetHeight(2) end
-        topLine:SetColorTexture(0.83, 0.65, 0.29, 1)
-        item.topLine = topLine
-        item.goldLine = topLine
-        item.gold = topLine
-        item.value = text(item, "", 15, { 1, 1, 1 })
+        item.value = headerText(item, "", "GameFontHighlight")
         item.value:SetPoint("TOP", item, "TOP", 0, -8)
-        item.label = text(item, "", 11, { 0.57, 0.57, 0.57 })
+        if item.value.SetJustifyH then item.value:SetJustifyH("CENTER") end
+        item.label = headerText(item, "", "GameFontNormalSmall")
         item.label:SetPoint("BOTTOM", item, "BOTTOM", 0, 7)
+        if item.label.SetJustifyH then item.label:SetJustifyH("CENTER") end
         strip.items[index] = item
         return item
     end
