@@ -699,8 +699,8 @@ function CraftUI:build(page)
     page.emptyText:SetPoint("CENTER", background, "CENTER", 0, 0)
     if page.emptyText.SetWidth then page.emptyText:SetWidth(340) end
     page.emptyText:Hide()
-    self.professionButton = addon.Widgets.selector(page, 220)
-    self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -12)
+    self.professionButton = addon.Widgets.selector(page, 160)
+    self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
     self.professionButton:SetOptions(
         function() return self.professionOptions or {} end,
         function(value) return self.professionKey == value end,
@@ -711,7 +711,7 @@ function CraftUI:build(page)
             self.selectedID = nil
             self:refresh()
         end)
-    self.viewButton = addon.Widgets.selector(page, 136)
+    self.viewButton = addon.Widgets.selector(page, 120)
     self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 244, -12)
     self.viewButton:SetOptions(
         function()
@@ -731,7 +731,7 @@ function CraftUI:build(page)
             self:refresh()
         end)
     self.missingButton = addon.Widgets.goldButton(page, 130, 24, addon.L.CRAFT_VIEW_MISSING)
-    self.missingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 388, -12)
+    self.missingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 372, -12)
     self.missingButton:SetScript("OnClick", function()
         if combat() then return end
         self.missingMode = not self.missingMode
@@ -743,7 +743,7 @@ function CraftUI:build(page)
         self.search = text or ""
         self:refresh()
     end)
-    self.searchBox:SetPoint("TOPLEFT", page, "TOPLEFT", 526, -12)
+    self.searchBox:SetPoint("TOPLEFT", page, "TOPLEFT", 510, -12)
     self.widgets.search = self.searchBox
     self.sellButton = addon.Widgets.selector(page, 190)
     self.sellButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -100)

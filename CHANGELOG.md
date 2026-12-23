@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.66.3] - 2026-12-23
+
+Versión de parche: ajuste de posición.
+
+### Corregido
+- En Fabricar, el selector de oficio quedaba debajo del retrato de la ventana; la fila de selectores y el buscador se desplazan a la derecha.
+
 ## [0.66.2] - 2026-12-23
 
 Versión de parche: corrige el texto de los selectores.
