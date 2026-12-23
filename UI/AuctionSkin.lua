@@ -1,0 +1,204 @@
+local _, addon = ...
+
+local Skin = {}
+addon.AuctionSkin = Skin
+
+local N = addon.Native
+local INNER = {
+    { "UI-Frame-InnerTopLeft", "TOPLEFT" }, { "UI-Frame-InnerTopRight", "TOPRIGHT" },
+    { "UI-Frame-InnerBotLeftCorner", "BOTTOMLEFT" }, { "UI-Frame-InnerBotRight", "BOTTOMRIGHT" },
+}
+local EDGES = {
+    { "_UI-Frame-InnerTopTile", "TOPLEFT", "TOPRIGHT", "TOPLEFT", "TOPRIGHT", 0, 0 },
+    { "_UI-Frame-InnerBotTile", "BOTTOMLEFT", "BOTTOMRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", 0, 0 },
+    { "!UI-Frame-InnerLeftTile", "TOPLEFT", "BOTTOMLEFT", "TOPLEFT", "BOTTOMLEFT", 0, 0 },
+    { "!UI-Frame-InnerRightTile", "TOPRIGHT", "BOTTOMRIGHT", "TOPRIGHT", "BOTTOMRIGHT", 0, 0 },
+}
+
+local function atlas(texture, name, fallback)
+    if N and N.HasAtlas and N.HasAtlas(name) then
+        texture:SetAtlas(name)
+    else
+        texture:SetColorTexture(unpack(fallback or { 0.06, 0.06, 0.06, 1 }))
+    end
+end
+
+local function frame(kind, parent, template)
+    local ok, result = pcall(CreateFrame, kind, nil, parent, template)
+    if ok and result then return result end
+    return CreateFrame(kind, nil, parent)
+end
+
+function Skin.Panel(parent)
+    local panel = CreateFrame("Frame", nil, parent)
+    local background = panel:CreateTexture(nil, "ARTWORK")
+    background:SetAllPoints(panel)
+    atlas(background, "auctionhouse-background-index")
+    panel.background = background
+    panel.nineSlice = {}
+    for _, piece in ipairs(INNER) do
+        local texture = panel:CreateTexture(nil, "BORDER")
+        texture:SetSize(6, 6)
+        texture:SetPoint(piece[2], panel, piece[2])
+        atlas(texture, piece[1])
+        panel.nineSlice[#panel.nineSlice + 1] = texture
+    end
+    for _, piece in ipairs(EDGES) do
+        local texture = panel:CreateTexture(nil, "BORDER")
+        if piece[1] == "_UI-Frame-InnerTopTile" or piece[1] == "_UI-Frame-InnerBotTile" then
+            texture:SetHeight(3)
+        else
+            texture:SetWidth(3)
+        end
+        texture:SetPoint(piece[2], panel, piece[4], piece[6], piece[7])
+        texture:SetPoint(piece[3], panel, piece[5], piece[6], piece[7])
+        atlas(texture, piece[1])
+        panel.nineSlice[#panel.nineSlice + 1] = texture
+    end
+    return panel
+end
+
+function Skin.Header(parent, columns)
+    local header = CreateFrame("Frame", nil, parent)
+    header:SetHeight(19)
+    header.buttons = {}
+    local previous
+    for index, column in ipairs(columns or {}) do
+        local button = frame("Button", header)
+        button:SetHeight(19)
+        if column.width then button:SetWidth(column.width) end
+        if column.point then
+            button:SetPoint(unpack(column.point))
+        elseif previous then
+            button:SetPoint("LEFT", previous, "RIGHT", 0, 0)
+        else
+            button:SetPoint("LEFT", header, "LEFT", 0, 0)
+        end
+        for _, piece in ipairs({ { "LEFT", 5 }, { "RIGHT", 4 }, { "CENTER", 5 } }) do
+            local texture = button:CreateTexture(nil, "BACKGROUND")
+            texture:SetTexture(131139)
+            if piece[1] == "CENTER" then
+                texture:SetPoint("TOPLEFT", button, "TOPLEFT", 5, 0)
+                texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 0)
+            else
+                texture:SetWidth(piece[2])
+                texture:SetPoint(piece[1], button, piece[1], 0, 0)
+                texture:SetHeight(19)
+            end
+        end
+        local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetTexture(136580)
+        highlight:SetAllPoints(button)
+        button.label = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        button.label:SetText(column.label or "")
+        button.label:SetJustifyH(column.justify or "LEFT")
+        button.label:SetPoint("LEFT", button, "LEFT", 6, 0)
+        button.label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+        button.sortArrow = button:CreateTexture(nil, "OVERLAY")
+        if N and N.HasAtlas and N.HasAtlas("auctionhouse-ui-sortarrow") then
+            button.sortArrow:SetAtlas("auctionhouse-ui-sortarrow")
+        else
+            button.sortArrow:SetColorTexture(0.06, 0.06, 0.06, 1)
+        end
+        button.sortArrow:SetSize(9, 9)
+        button.sortArrow:SetPoint("RIGHT", button, "RIGHT", -3, 0)
+        button.sortArrow:Hide()
+        if column.order == "asc" or column.order == "desc" then
+            button.sortArrow:Show()
+            if column.order == "desc" and button.sortArrow.SetRotation then
+                button.sortArrow:SetRotation(math.pi)
+            end
+        end
+        if column.onClick then button:SetScript("OnClick", function() column.onClick(column.key) end) end
+        button.column = column
+        header.buttons[index] = button
+        if column.key then header[column.key] = button end
+        previous = button
+    end
+    return header
+end
+
+function Skin.Row(parent)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHeight(21)
+    row.selection = row:CreateTexture(nil, "OVERLAY")
+    atlas(row.selection, "auctionhouse-ui-row-select")
+    row.selection:SetAllPoints(row)
+    row.selection:Hide()
+    row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    atlas(row.highlight, "auctionhouse-ui-row-highlight")
+    row.highlight:SetAllPoints(row)
+    row:SetHighlightTexture(row.highlight, "ADD")
+    return row
+end
+
+function Skin.ScrollBar(parent)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetWidth(8)
+    bar.track = bar:CreateTexture(nil, "ARTWORK")
+    bar.track:SetAllPoints(bar)
+    atlas(bar.track, "!minimal-scrollbar-track-middle")
+    bar.trackTop = bar:CreateTexture(nil, "ARTWORK")
+    bar.trackTop:SetSize(8, 8)
+    bar.trackTop:SetPoint("TOP", bar, "TOP")
+    atlas(bar.trackTop, "minimal-scrollbar-track-top")
+    bar.trackBottom = bar:CreateTexture(nil, "ARTWORK")
+    bar.trackBottom:SetSize(8, 8)
+    bar.trackBottom:SetPoint("BOTTOM", bar, "BOTTOM")
+    atlas(bar.trackBottom, "minimal-scrollbar-track-bottom")
+    bar.thumb = bar:CreateTexture(nil, "OVERLAY")
+    bar.thumb:SetSize(8, 24)
+    bar.thumb:SetColorTexture(0.55, 0.55, 0.55, 0.95)
+    bar.thumb:SetPoint("TOP", bar, "TOP", 0, -11)
+    bar.arrows = {}
+    for index, config in ipairs({ { "minimal-scrollbar-arrow-top", "TOP", -1 },
+        { "minimal-scrollbar-arrow-bottom", "BOTTOM", 1 } }) do
+        local arrow = CreateFrame("Button", nil, bar)
+        arrow:SetSize(17, 11)
+        arrow:SetPoint(config[2], bar, config[2])
+        local texture = arrow:CreateTexture(nil, "BACKGROUND")
+        texture:SetAllPoints(arrow)
+        atlas(texture, config[1])
+        bar.arrows[index] = arrow
+        arrow:SetScript("OnClick", function() bar:SetValue(bar:GetValue() + config[3]) end)
+    end
+    function bar:SetRange(total, visible)
+        self.range = math.max(0, (tonumber(total) or 0) - (tonumber(visible) or 0))
+        self.visible = tonumber(visible) or 0
+        self.total = tonumber(total) or 0
+    end
+    function bar:SetValue(value, silent)
+        local previous = self.value or 0
+        self.value = math.max(0, math.min(self.range or 0, tonumber(value) or 0))
+        local height = self:GetHeight()
+        local thumbHeight = self.total and self.total > 0
+            and math.max(12, math.floor(height * self.visible / self.total + 0.5)) or height
+        thumbHeight = math.min(height, thumbHeight)
+        local travel = math.max(0, height - thumbHeight)
+        local offset = (self.range or 0) > 0 and travel * self.value / self.range or 0
+        self.thumb:ClearAllPoints()
+        self.thumb:SetPoint("TOP", self, "TOP", 0, -offset)
+        self.thumb:SetSize(8, thumbHeight)
+        if not silent and previous ~= self.value and type(self.onValueChanged) == "function" then
+            self.onValueChanged(self.value)
+        end
+    end
+    function bar:GetValue() return self.value or 0 end
+    return bar
+end
+
+function Skin.Button(parent, label, width, onClick)
+    local button = frame("Button", parent, "UIPanelButtonTemplate")
+    button:SetSize(width or 110, 22)
+    button:SetText(label or "")
+    if onClick then button:SetScript("OnClick", onClick) end
+    return button
+end
+
+function Skin.EmptyText(parent, text)
+    local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetText(text or "")
+    label:SetTextColor(1, 0.82, 0)
+    label:SetJustifyH("CENTER")
+    return label
+end

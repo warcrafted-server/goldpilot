@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.72.0] - 2026-12-23
+
+Versión menor: kit reutilizable con el aspecto de las listas nativas de la casa de subastas y nueva presentación de Ganancias.
+
+### Añadido
+- `UI/AuctionSkin.lua`: paneles, cabeceras, filas, barras de desplazamiento, botones y avisos vacíos con el aspecto de la casa de subastas.
+
+### Cambiado
+- Ganancias usa panel, cabecera y filas nativas; el periodo se elige con un desplegable y se conservan los datos, agrupación, lista negra, ayuda y tooltips.
+
 ## [0.71.2] - 2026-12-23
 
 Versión de parche: corrige un error de Lua.

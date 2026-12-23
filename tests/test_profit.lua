@@ -260,13 +260,13 @@ return {
         assert(ui.frame.rows[1] and ui.frame.rows[1].entry ~= nil)
         assert(ui.frame.status:GetText():find(addon.L.PROFIT_PERIOD_TODAY, 1, true) ~= nil)
         local labels = {}
-        for _, entry in ipairs(ui.frame.periodButtons) do labels[entry.period] = entry.button.value end
+        for _, entry in ipairs(ui.frame.periodButton.getOptions()) do labels[entry.value] = entry.label end
         assert(labels.week == addon.L.PROFIT_PERIOD_WEEK and labels.month == addon.L.PROFIT_PERIOD_MONTH)
         assert(labels.d7 == addon.L.PROFIT_PERIOD_7 and labels.d30 == addon.L.PROFIT_PERIOD_30)
-        ui.frame.periodButtons[5].button.scripts.OnClick() -- 30 días
+        ui.frame.periodButton:Choose("d30")
         ui:render(ui.frame)
-        assert(ui.frame.periodButtons[5].period == "d30")
-        assert(ui.period == "d30" and ui.frame.status:GetText():find(addon.L.PROFIT_PERIOD_30, 1, true))
+        assert(ui.period == "d30" and ui.frame.periodButton.value == addon.L.PROFIT_PERIOD_30
+            and ui.frame.status:GetText():find(addon.L.PROFIT_PERIOD_30, 1, true))
     end,
 
     ["ganancias: la ventana /gpilot tiene la pestaña con el informe"] = function(addon, mock)
@@ -285,6 +285,8 @@ return {
         ui:render(ui.mainFrame)
         assert(ui.mainFrame.rows[1] and ui.mainFrame.rows[1].entry ~= nil)
         assert(ui.mainFrame.headers.profit.value == addon.L.PROFIT_COL_PROFIT)
+        assert(ui.mainFrame.periodButton and not ui.mainFrame.periodButtons)
+        assert(ui.mainFrame.rows[1].selection ~= nil)
         assert(ui.mainFrame.status:GetText():find(addon.L.PROFIT_PERIOD_TODAY, 1, true) ~= nil)
         -- El selector cambia la tabla a semanas y meses.
         ui.mainFrame.groupButton:Choose("weeks")

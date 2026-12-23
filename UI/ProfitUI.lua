@@ -110,16 +110,10 @@ local function showTooltip(row)
 end
 
 local function createRow(content, index)
-    local row = CreateFrame("Button", nil, content)
+    local row = addon.AuctionSkin.Row(content)
     row:SetHeight(ROW_HEIGHT)
     row:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS + (index - 1) * ROW_HEIGHT))
     row:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-    if index % 2 == 0 then
-        local stripe = row:CreateTexture(nil, "BACKGROUND")
-        stripe:SetAllPoints()
-        stripe:SetColorTexture(0.13, 0.13, 0.23, 0.45)
-    end
-    row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
@@ -141,27 +135,19 @@ local function visibleRows(content)
 end
 
 local function updateScroll(content, total, count, offset)
-    local track, thumb = content.scrollTrack, content.scrollThumb
-    if not track or not thumb then return end
+    local bar = content.scrollBar
+    if not bar then return end
     if total <= count then
-        track:Hide()
-        thumb:Hide()
+        bar:Hide()
         return
     end
-    local trackHeight = math.max(1, count * ROW_HEIGHT)
-    local thumbHeight = math.max(12, math.floor(trackHeight * count / total + 0.5))
-    if thumbHeight > trackHeight then thumbHeight = trackHeight end
-    local maxOffset = math.max(1, total - count)
-    local travel = math.max(0, trackHeight - thumbHeight)
-    local y = math.floor(travel * (offset / maxOffset) + 0.5)
-    if track.ClearAllPoints then track:ClearAllPoints() end
-    track:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
-    track:SetSize(4, trackHeight)
-    track:Show()
-    if thumb.ClearAllPoints then thumb:ClearAllPoints() end
-    thumb:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -(TOP_ROWS + y))
-    thumb:SetSize(4, thumbHeight)
-    thumb:Show()
+    local trackHeight = math.max(24, count * ROW_HEIGHT)
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
+    bar:SetSize(8, trackHeight)
+    bar:SetRange(total, count)
+    bar:SetValue(offset, true)
+    bar:Show()
 end
 
 -- Verde si se gana, rojo si se pierde.
@@ -184,15 +170,8 @@ local function buildContent(parent, name)
     content.offset = 0
     content.rows = {}
     content:Hide()
-    local ok, inset = pcall(CreateFrame, "Frame", nil, content, "InsetFrameTemplate")
-    if ok and inset then
-        inset:SetAllPoints()
-        inset:SetFrameLevel(content:GetFrameLevel())
-    else
-        local fill = content:CreateTexture(nil, "BACKGROUND")
-        fill:SetAllPoints()
-        fill:SetColorTexture(0, 0, 0, 0.45)
-    end
+    content.panel = addon.AuctionSkin.Panel(content)
+    content.panel:SetAllPoints(content)
 
     content.metrics = addon.Widgets.metrics(content, {})
     content.metrics:ClearAllPoints()
@@ -211,24 +190,24 @@ local function buildContent(parent, name)
     content.pending:SetHeight(12)
     content.pending:SetTextColor(0.61, 0.61, 0.61)
 
-    content.periodButtons = {}
-    local previous
-    for _, period in ipairs(PERIODS) do
-        local label = L[period.label]
-        local width = math.max(58, math.min(116, string.len(label or "") * 7 + 22))
-        local button = addon.Widgets.subTab(content, width, label)
-        if previous then button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-        else button:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -64) end
-        button:SetScript("OnClick", function()
+    content.periodButton = addon.Widgets.selector(content, 132)
+    content.periodButton:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -64)
+    content.periodButton:SetOptions(
+        function()
+            local options = {}
+            for _, period in ipairs(PERIODS) do
+                options[#options + 1] = { value = period.value, label = L[period.label] }
+            end
+            return options
+        end,
+        function(value) return ProfitUI.period == value end,
+        function(value)
             if combat() then return end
-            ProfitUI.period = period.value
+            ProfitUI.period = value
             if ProfitUI.frame then ProfitUI.frame.offset = 0 end
             if ProfitUI.mainFrame then ProfitUI.mainFrame.offset = 0 end
             touch()
         end)
-        content.periodButtons[#content.periodButtons + 1] = { period = period.value, button = button }
-        previous = button
-    end
 
     content.groupButton = addon.Widgets.selector(content, 118)
     content.groupButton:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -64)
@@ -253,27 +232,19 @@ local function buildContent(parent, name)
     content.blacklistButton:SetPoint("RIGHT", content.groupButton, "LEFT", -6, 0)
 
     -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
-    local header = CreateFrame("Frame", nil, content)
-    header:SetHeight(18)
+    local headerColumns = { { key = "name", label = L.COL_ITEM, width = 150, justify = "LEFT" } }
+    for _, column in ipairs(COLUMNS) do
+        headerColumns[#headerColumns + 1] = { key = column.key, label = L[column.label], width = column.width,
+            justify = "RIGHT" }
+    end
+    local header = addon.AuctionSkin.Header(content, headerColumns)
     header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS - 18))
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-    local headerFill = header:CreateTexture(nil, "BACKGROUND")
-    headerFill:SetAllPoints()
-    headerFill:SetColorTexture(0.06, 0.06, 0.12, 0.85)
-    local headerLine = header:CreateTexture(nil, "ARTWORK")
-    headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
-    headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
-    headerLine:SetHeight(1)
-    headerLine:SetColorTexture(0.36, 0.36, 0.38, 0.8)
     content.header = header
-    content.headers = { name = fontString(header, "GameFontNormalSmall", "LEFT") }
-    content.headers.name:SetText(L.COL_ITEM)
-    for _, column in ipairs(COLUMNS) do
-        content.headers[column.key] = fontString(header, "GameFontNormalSmall", "RIGHT")
-        content.headers[column.key]:SetText(L[column.label])
-    end
+    content.headers = { name = header.name.label }
+    for _, column in ipairs(COLUMNS) do content.headers[column.key] = header[column.key].label end
 
-    content.empty = fontString(content, "GameFontDisable", "CENTER")
+    content.empty = addon.AuctionSkin.EmptyText(content, L.PROFIT_EMPTY)
     content.empty:SetPoint("TOP", content, "TOP", 0, -(TOP_ROWS + 20))
     content.empty:SetText(L.PROFIT_EMPTY)
     content.hint = fontString(content, "GameFontDisableSmall", "LEFT")
@@ -284,12 +255,14 @@ local function buildContent(parent, name)
     content.page = fontString(content, "GameFontHighlightSmall", "RIGHT")
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
-    content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
-    content.scrollTrack:SetColorTexture(0.06, 0.06, 0.12, 0.85)
-    content.scrollTrack:Hide()
-    content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
-    content.scrollThumb:SetColorTexture(0.45, 0.45, 0.45, 0.95)
-    content.scrollThumb:Hide()
+    content.scrollBar = addon.AuctionSkin.ScrollBar(content)
+    content.scrollTrack, content.scrollThumb = content.scrollBar.track, content.scrollBar.thumb
+    content.scrollBar.onValueChanged = function(value)
+        if combat() then return end
+        content.offset = value
+        content.dirty = true
+        ProfitUI:render(content)
+    end
 
     content:EnableMouseWheel(true)
     content:SetScript("OnMouseWheel", function(_, delta)
@@ -344,13 +317,30 @@ function ProfitUI:render(content)
         { value = roi, label = periodLabel(self.period) },
     })
 
-    for _, entry in ipairs(content.periodButtons) do
-        entry.button:setActive(self.period == entry.period)
-    end
+    content.periodButton:SetText(periodLabel(self.period))
     content.groupButton:SetText(groupLabel(self.group))
 
     local positions, nameRight = layout(content:GetWidth() - 16)
-    placeColumns(content.header, content.headers, positions, nameRight, 0, 18)
+    for key, text in pairs(content.headers) do
+        local button = text:GetParent()
+        local x = positions[key]
+        if key == "name" then
+            button:ClearAllPoints()
+            button:SetPoint("LEFT", content.header, "LEFT", 0, 0)
+            button:SetWidth(math.max(NAME_MIN + 28, content.header:GetWidth() - nameRight))
+            button:Show()
+        elseif x then
+            button:ClearAllPoints()
+            button:SetPoint("RIGHT", content.header, "RIGHT", -x, 0)
+            button:SetWidth((function()
+                for _, column in ipairs(COLUMNS) do if column.key == key then return column.width end end
+                return 1
+            end)())
+            button:Show()
+        else
+            button:Hide()
+        end
+    end
 
     for i = 1, math.max(count, #content.rows) do
         local row = content.rows[i]

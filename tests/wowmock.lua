@@ -106,6 +106,8 @@ function CreateFrame(kind, name, parent, template)
     end
     function frame:CreateFontString()
         local font = {}
+        font.parent = self
+        function font:GetParent() return self.parent end
         function font:SetFont(...) self.font = { ... } end
         function font:SetTextColor(...) self.color = { ... } end
         function font:SetText(value) self.value = value end
