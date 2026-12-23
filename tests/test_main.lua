@@ -98,7 +98,12 @@ return {
         addon.Main:show()
         addon.Main.tabsBar.buttons[6].scripts.OnClick(addon.Main.tabsBar.buttons[6])
         local page = addon.Main.pages.settings
+        assert(#page.settingPanels == 4 and page.settingPanels[1].background and page.settingPanels[1].nineSlice,
+            "ajustes usan paneles de la casa de subastas")
+        assert(page.pageButtons.general.template == "UIPanelButtonTemplate"
+            and page.pageButtons.auction.template == "UIPanelButtonTemplate")
         local minimap, tooltipSetting = page.checkboxes.minimap, page.checkboxes.tooltip
+        assert(minimap.template == "UICheckButtonTemplate" and tooltipSetting.template == "UICheckButtonTemplate")
         minimap:SetChecked(false)
         minimap.scripts.OnClick(minimap)
         assert(GoldPilotDB.settings.minimap.hidden)

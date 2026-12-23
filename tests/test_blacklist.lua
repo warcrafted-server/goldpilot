@@ -31,9 +31,12 @@ return {
         assert(#addon.BlacklistUI.search("p") == 0, "al menos dos letras")
         addon.BlacklistUI:open()
         local frame = addon.BlacklistUI.frame
+        assert(frame.contentPanel.background and frame.contentPanel.nineSlice,
+            "lista negra usa el panel neutro de la casa de subastas")
         frame.search:SetText("polvo")
         frame.search.scripts.OnEnterPressed(frame.search)
         local row = frame.resultRows[1]
+        assert(row.selection and row.highlight, "filas con resaltado nativo de la casa de subastas")
         assert(row.itemID == 5530 and not row.hidden)
         row.button.scripts.OnClick(row.button)
         assert(addon.Vendor.unsellable(5530) and addon.Deals.items[5530] == nil, "añadida y ganga retirada")

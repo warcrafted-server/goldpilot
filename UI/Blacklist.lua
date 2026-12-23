@@ -108,11 +108,10 @@ local function showTooltip(row)
 end
 
 local function createRow(parent, y, onButton)
-    local row = CreateFrame("Button", nil, parent)
+    local row = addon.AuctionSkin.Row(parent)
     row:SetHeight(ROW_HEIGHT)
     row:SetPoint("TOPLEFT", parent, "TOPLEFT", LEFT, y)
     row:SetPoint("RIGHT", parent, "RIGHT", -LEFT, 0)
-    row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
@@ -232,6 +231,9 @@ end
 
 local function build()
     local frame = addon.Widgets.window("GoldPilotBlacklistFrame", L.BLACKLIST_TITLE, WIDTH, HEIGHT)
+    frame.contentPanel = addon.AuctionSkin.Panel(frame)
+    frame.contentPanel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -60)
+    frame.contentPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
     if type(UISpecialFrames) ~= "table" then UISpecialFrames = {} end
     local registered
     for _, name in ipairs(UISpecialFrames) do if name == "GoldPilotBlacklistFrame" then registered = true end end

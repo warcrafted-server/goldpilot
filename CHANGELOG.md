@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.75.0] - 2026-12-23
+
+Versión menor: nueva presentación de Ajustes y Lista negra.
+
+### Cambiado
+- Ajustes y Lista negra usan paneles y controles del juego con fondo neutro.
+
 ## [0.74.0] - 2026-12-23
 
 Versión menor: nueva presentación de GP Compras.
