@@ -283,7 +283,8 @@ function NativeList.New(parent, opts)
     end
 
     function widget:_renderDetail(row)
-        if self.detail.SetCard then self.detail:SetCard(row and row.card or self.card) end
+        if self.detail.SetCard then -- row.card solo cuenta como ilustración si es su nombre: Ahora guarda ahí los datos de la fila.
+        self.detail:SetCard(type(row and row.card) == "string" and row.card or self.card) end
         local d = self.detail
         self.heads:ReleaseAll(); self.paragraphs:ReleaseAll(); self.entries:ReleaseAll()
         for _, p in pairs(self.graphics) do p:ReleaseAll() end

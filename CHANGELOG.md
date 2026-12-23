@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.77.0] - 2026-12-23
+
+Versión menor: fondos propios en las fichas.
+
+### Añadido
+- Ilustraciones propias en las fichas de Ahora, Inventario, Comercio y Zonas.
+
 ## [0.76.1] - 2026-12-23
 
 Versión de parche: herramienta de datos.

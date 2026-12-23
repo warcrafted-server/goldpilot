@@ -362,7 +362,7 @@ function NowUI:build(page)
         GameTooltip:Show()
     end)
     hookScript("OnLeave", function() GameTooltip:Hide() end)
-    self.list = addon.NativeList.New(page, { top = 104 })
+    self.list = addon.NativeList.New(page, { top = 104, card = "now" })
     if not self.list then return false end
     self.widgets.list = self.list
     return self:refresh()

@@ -37,8 +37,8 @@ local INNER = {
 -- su parte de arriba, que es pergamino liso sin dibujo.
 local PLAIN_CARD = "Profession-background-card-leatherworking"
 local PLAIN_SHARE = 0.4
--- Fondos propios (Media/Cards) para las fichas sin oficio. GoldPilot aún no tiene ilustraciones propias.
-local CARD_FILES = {}
+-- Fondos propios (Media/Cards) para las fichas sin oficio; se generan con tools/arte_fondos.py.
+local CARD_FILES = { now = true, inventory = true, trading = true, zones = true }
 local CARD_RATIO = 360 / 484
 local VIGNETTE_ALPHA = 0.45
 -- Medido en capturas: la ilustración de oficio queda en ~(23,13,3) y los fondos propios en ~(40,25,12).

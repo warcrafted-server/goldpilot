@@ -375,7 +375,7 @@ end
 function ZonesUI:build(page)
     if self.page == page and page._zonesBuilt then return self:refresh() end
     self.page, page._zonesBuilt = page, true
-    self.list = addon.NativeList.New(page, { top = 104 })
+    self.list = addon.NativeList.New(page, { top = 104, card = "zones" })
     if not self.list then return false end
     self.widgets = { list = self.list, detail = self.list.detail, metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.metrics:ClearAllPoints()

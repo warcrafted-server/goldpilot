@@ -309,7 +309,7 @@ function InventoryUI:build(page)
     end)
     self.filterBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -72)
     self.filterClear = self.filterBox.clearButton
-    self.list = addon.NativeList.New(page, { top = LIST_TOP })
+    self.list = addon.NativeList.New(page, { top = LIST_TOP, card = "inventory" })
     if not self.list then return false end
     self.widgets.list = self.list
     self.widgets.detail = self.list.detail

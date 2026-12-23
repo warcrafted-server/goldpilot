@@ -448,6 +448,6 @@ return {
                 "color de importe para " .. case.id)
         end
         assert(addon.NowUI.widgets.cards == nil and addon.NowUI.widgets.detail == nil)
-        assert(addon.NowUI.list and addon.NowUI.list.card == nil, "la ficha no lleva fondo ilustrado todavía")
+        assert(addon.NowUI.list and addon.NowUI.list.card == "now", "la ficha de Ahora lleva su fondo")
     end,
 }
