@@ -179,6 +179,7 @@ local function paintProfit(text, value)
 end
 
 local function touch()
+    addon.Refresh.invalidate("profit")
     if ProfitUI.frame then ProfitUI.frame.dirty = true end
     if ProfitUI.mainFrame then ProfitUI.mainFrame.dirty = true end
 end
@@ -321,10 +322,16 @@ end
 
 -- Filas de la tabla según el agrupado, y los totales del periodo elegido.
 function ProfitUI:list()
-    local summary = addon.Profit.period(self.period)
-    if self.group == "weeks" then return addon.Profit.weeks(MONTHS), summary end
-    if self.group == "months" then return addon.Profit.months(MONTHS), summary end
-    return addon.Profit.byItemRange(summary.from, summary.to), summary
+    local key = tostring(self.period) .. ":" .. tostring(self.group)
+    local result = addon.Refresh.cached("profit", key, "profit", function()
+        local summary = addon.Profit.period(self.period)
+        local list
+        if self.group == "weeks" then list = addon.Profit.weeks(MONTHS)
+        elseif self.group == "months" then list = addon.Profit.months(MONTHS)
+        else list = addon.Profit.byItemRange(summary.from, summary.to) end
+        return { list = list, summary = summary }
+    end)
+    return result.list, result.summary
 end
 
 function ProfitUI:render(content)
@@ -476,7 +483,7 @@ addon.Modules:register("profitui", {
     onEnable = function()
         addon.Main:registerTab("profit", function(page) ProfitUI:buildPage(page) end, L.TAB_PROFIT)
         addon.Events:subscribe("profitui", "GOLDPILOT_PROFIT_CHANGED", touch)
-        addon.Events:subscribe("profitui", "GET_ITEM_INFO_RECEIVED", function() touch() end, 0.1)
+        addon.Events:subscribe("profitui", "GOLDPILOT_ITEMS_LOADED", touch)
         -- La pestaña se añade en el fotograma siguiente: así no se toca la barra de pestañas
         -- de Blizzard dentro de su propio evento de apertura.
         addon.Events:subscribe("profitui", "GOLDPILOT_AH_UI_LOADED", function()

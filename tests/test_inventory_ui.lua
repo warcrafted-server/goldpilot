@@ -144,9 +144,11 @@ return {
         assert(widget.selectedKey == nil and ui.selected == nil)
         assert(#visibleButtons(widget) == 0)
         GoldPilotDB.prices = { Alliance = { [10] = { last = { t = 199000, p50 = 1000, min = 900, qty = 5 } } } }
+        addon.Refresh.invalidate("inventory")
         ui:refresh()
         assert(widget.empty.title.value == addon.L.INVENTORY_EMPTY)
         GoldPilotDB.chars = { Player = { bags = { [10] = 2 } } }
+        addon.Refresh.invalidate("inventory")
         ui:refresh()
         assert(#modelRows(widget) == 1 and widget.empty.hidden == true)
         local original = ui.account
@@ -183,6 +185,7 @@ return {
         assert(GoldPilotDB.reserved["100:222"] == 2 and GoldPilotDB.reserved[100] == nil)
         assert(widget.selectedKey == "100:222" and ui.selected.key == "100:222")
         GoldPilotDB.chars.Player.bags["100:222"] = nil
+        addon.Refresh.invalidate("inventory")
         ui:refresh()
         assert(ui.selected == nil and widget.selectedKey == nil)
         assert(#modelRows(widget) == 0 and #widget.model.sections == 0)

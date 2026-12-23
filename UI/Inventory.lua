@@ -164,16 +164,19 @@ local function reserve(ui)
     if IsShiftKeyDown and IsShiftKeyDown() then
         local current = tonumber(GoldPilotDB.reserved[selected.key]) or 0
         GoldPilotDB.reserved[selected.key] = math.min(maxReserve, current + 1)
+        addon.Refresh.invalidate("inventory")
         ui:refresh()
         return
     end
     if selected.reserved then
         GoldPilotDB.reserved[selected.key] = nil
+        addon.Refresh.invalidate("inventory")
         ui:refresh()
         return
     end
     GoldPilotDB.reserved[selected.key] = math.min(maxReserve,
         (tonumber(GoldPilotDB.reserved[selected.key]) or 0) + selected.qty)
+    addon.Refresh.invalidate("inventory")
     ui:refresh()
 end
 
@@ -182,6 +185,7 @@ local function watch(ui)
     GoldPilotDB = GoldPilotDB or {}
     GoldPilotDB.watch = GoldPilotDB.watch or {}
     GoldPilotDB.watch[ui.selected.itemID] = not GoldPilotDB.watch[ui.selected.itemID] or nil
+    addon.Refresh.invalidate("inventory")
     ui:refresh()
 end
 
@@ -210,7 +214,9 @@ function InventoryUI:refresh()
     local key = addon.AuctionHouse.houseKey()
     local scope
     if not self.account then scope = currentCharacter() end
-    local built = addon.Inventory.build(db, key, scope, now())
+    local built = addon.Refresh.cached("inventory", tostring(key) .. ":" .. tostring(scope),
+        self.refreshCause or "manual", function() return addon.Inventory.build(db, key, scope, now()) end)
+    self.refreshCause = nil
     local sections, byKey = {}, {}
     for _, definition in ipairs(SECTIONS) do
         local section = { key = definition.key, title = addon.L[definition.title], rows = {} }
@@ -322,11 +328,15 @@ addon.Main:registerTab("inventory", function(page) InventoryUI:build(page) end)
 
 addon.Modules:register("inventory-ui", {
     onEnable = function()
-        local function refresh() if visible() then InventoryUI:refresh() end end
-        for _, event in ipairs({ "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",
+        local function refresh(event)
+            addon.Refresh.invalidate("inventory")
+            InventoryUI.refreshCause = event
+            if visible() then addon.Refresh.schedule("inventory", event, function() InventoryUI:refresh() end) end
+        end
+        for _, event in ipairs({ "BAG_UPDATE_DELAYED", "GOLDPILOT_ITEMS_LOADED", "GOLDPILOT_PRICES_RECORDED",
+            "GOLDPILOT_SETTING_CHANGED",
             "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_CLOSED" }) do
-            local delay = event == "BAG_UPDATE_DELAYED" and 0.5 or event == "GET_ITEM_INFO_RECEIVED" and 0.1 or nil
-            addon.Events:subscribe("inventory-ui", event, refresh, delay)
+            addon.Events:subscribe("inventory-ui", event, function() refresh(event) end)
         end
     end,
 })

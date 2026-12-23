@@ -310,7 +310,9 @@ function ZonesUI:refresh()
     self.routeButton:SetText(self:routeMatches() and addon.L.ZONES_CLEAR_ROUTE or addon.L.ZONES_CREATE_ROUTE)
     if self.view == "sessions" then
         self.kindButton:Hide(); self.routeButton:Hide()
-        local rows = self:sessionRows(now)
+        local rows = addon.Refresh.cached("zones", "sessions", self.refreshCause or "manual", function()
+            return self:sessionRows(now)
+        end)
         local current, saved = {}, {}
         for _, row in ipairs(rows) do
             if row.entry.current then current[#current + 1] = row else saved[#saved + 1] = row end
@@ -323,10 +325,16 @@ function ZonesUI:refresh()
         self.list.selectedKey = selected and selected.key or nil
         for _, row in ipairs(rows) do row.detail = function(r) return self:sessionDetail(r.entry, now) end end
         if #rows == 0 then model.empty = { title = addon.L.ZONES_NO_SESSIONS } end
-        local _, zones = self:zoneRows(now); self:metrics(zones, now)
+        local result = addon.Refresh.cached("zones", "zones", self.refreshCause or "manual", function()
+            local rows, zones = self:zoneRows(now); return { rows = rows, zones = zones }
+        end)
+        self:metrics(result.zones, now)
     else
         self.kindButton:Show(); self.routeButton:Show()
-        local rows, zones = self:zoneRows(now)
+        local result = addon.Refresh.cached("zones", "zones", self.refreshCause or "manual", function()
+            local rows, zones = self:zoneRows(now); return { rows = rows, zones = zones }
+        end)
+        local rows, zones = result.rows, result.zones
         local here, measured, unmeasured = {}, {}, {}
         for _, row in ipairs(rows) do
             row.title = row.text; row.meta = row.right; row.metaColor = row.rightColor
@@ -346,6 +354,7 @@ function ZonesUI:refresh()
         if #rows == 0 then model.empty = { title = addon.L.ZONES_EMPTY } end
         self:metrics(zones, now)
     end
+    self.refreshCause = nil
     self.list:SetModel(model)
     return true
 end
@@ -405,11 +414,14 @@ end
 addon.Main:registerTab("zones", function(page) ZonesUI:build(page) end, addon.L.TAB_ZONES)
 
 addon.Modules:register("zones-ui", { onEnable = function()
-    local delays = { GET_ITEM_INFO_RECEIVED = 0.1 }
-    for _, event in ipairs({ "GET_ITEM_INFO_RECEIVED", "ZONE_CHANGED_NEW_AREA" }) do
+    for _, event in ipairs({ "GOLDPILOT_ITEMS_LOADED", "ZONE_CHANGED_NEW_AREA" }) do
         addon.Events:subscribe("zones-ui", event, function()
-            if visible() and addon.Main.activeTab == "zones" then ZonesUI:refresh() end
-        end, delays[event])
+            addon.Refresh.invalidate("zones")
+            ZonesUI.refreshCause = event
+            if visible() and addon.Main.activeTab == "zones" then
+                addon.Refresh.schedule("zones", event, function() ZonesUI:refresh() end)
+            end
+        end)
     end
 end })
 

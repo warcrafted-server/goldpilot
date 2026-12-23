@@ -1,6 +1,6 @@
 local _, addon = ...
 
-local ItemData = { cache = {}, requested = {}, auctionableCache = {} }
+local ItemData = { cache = {}, requested = {}, auctionableCache = {}, loaded = {}, loadPending = false }
 addon.ItemData = ItemData
 
 local function pack(...)
@@ -75,20 +75,28 @@ function ItemData.auctionable(itemID)
     return ItemData.auctionableCache[itemID]
 end
 
-function ItemData:received(itemID)
+function ItemData:received(itemID, success)
     itemID = tonumber(itemID)
     if not itemID then return end
     for key in pairs(self.index[itemID] or {}) do self.cache[key] = nil end
     self.index[itemID] = nil
     self.auctionableCache[itemID] = nil
     self.requested[itemID] = nil
+    if success == false or self.loaded[itemID] then return end
+    self.loaded[itemID] = true
+    if self.loadPending then return end
+    self.loadPending = true
+    addon.Timer.after(1, function()
+        ItemData.loadPending = false
+        addon.Events:send("GOLDPILOT_ITEMS_LOADED")
+    end, "item-data-loaded")
 end
 
 addon.Valuation.registerVendor(vendorPrice)
 addon.Modules:register("item-data", {
     onEnable = function()
-        addon.Events:subscribe("item-data", "GET_ITEM_INFO_RECEIVED", function(itemID)
-            ItemData:received(itemID)
+        addon.Events:subscribe("item-data", "GET_ITEM_INFO_RECEIVED", function(itemID, success)
+            ItemData:received(itemID, success)
         end)
     end,
 })

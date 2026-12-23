@@ -1,4 +1,5 @@
 local function setCards(addon, cards)
+    addon.Refresh.invalidate("now")
     addon.Advice.build = function(context)
         addon.NowUI.lastAdviceContext = context
         return { cards = cards, totals = { now = 25, mail = 10, elsewhere = 15 } }

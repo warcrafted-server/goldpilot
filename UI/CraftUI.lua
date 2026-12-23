@@ -157,8 +157,10 @@ end
 
 -- Profesiones guardadas del personaje, por nombre.
 function CraftUI:professions()
-    local built = addon.Crafting.build(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), characterName(), currentTime(),
-        { sellMode = sellModeOf(self.sell) })
+    local built = addon.Refresh.cached("craft", "professions:" .. tostring(sellModeOf(self.sell)), self.refreshCause or "manual", function()
+        return addon.Crafting.build(GoldPilotDB or {}, addon.AuctionHouse.houseKey(), characterName(), currentTime(),
+            { sellMode = sellModeOf(self.sell) })
+    end)
     local keys = {}
     for key in pairs(built) do keys[#keys + 1] = key end
     table.sort(keys, function(a, b) return tostring(built[a].name) < tostring(built[b].name) end)
@@ -402,6 +404,7 @@ function CraftUI:refresh()
     self.sellButton:SetText(self.sell == "vendor" and L.CRAFT_SELL_VENDOR or L.CRAFT_SELL_BEST)
     self.batchButton:SetText(batchLabel(self.batch))
     local built, keys = self:professions()
+    self.refreshCause = nil
     if #keys == 0 then
         self.selectedItem = nil
         self.professionKey = nil
@@ -441,8 +444,11 @@ function CraftUI:refresh()
                 item.rowKey = tostring(professionKey) .. ":" .. tostring(item.id)
                 profession.list[#profession.list + 1] = item
             end
-            local missing = addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
-                characterName(), professionKey, currentTime(), nil) or {}
+            local missing = addon.Refresh.cached("craft", "missing:" .. tostring(professionKey),
+                self.refreshCause or "manual", function()
+                    return addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
+                        characterName(), professionKey, currentTime(), nil) or {}
+                end)
             for _, item in ipairs(missing) do
                 item.professionName, item.professionSkill = entry.name, tonumber(entry.skill) or 0
                 item.professionID = tonumber(professionKey)
@@ -453,8 +459,11 @@ function CraftUI:refresh()
     else
         self.professionButton:SetText(string.format(L.CRAFT_PROFESSION, tostring(profession.name or key),
             tonumber(profession.skill) or 0, tonumber(profession.max) or 0))
-        self.missingList = addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
-            characterName(), key, currentTime(), nil) or {}
+        self.missingList = addon.Refresh.cached("craft", "missing:" .. tostring(key),
+            self.refreshCause or "manual", function()
+                return addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
+                    characterName(), key, currentTime(), nil) or {}
+            end)
     end
     local rows = self:rows(profession)
     local selected
@@ -687,15 +696,19 @@ end
 addon.Main:registerTab("craft", function(page) CraftUI:build(page) end, addon.L.TAB_CRAFT)
 
 addon.Modules:register("craft-ui", { onEnable = function()
-    local function refresh()
-        if visible() and addon.Main.activeTab == "craft" then CraftUI:refresh() end
+    local function refresh(event)
+        addon.Refresh.invalidate("craft")
+        CraftUI.refreshCause = event
+        if visible() and addon.Main.activeTab == "craft" then
+            addon.Refresh.schedule("craft", event, function() CraftUI:refresh() end)
+        end
     end
     for _, event in ipairs({ "GOLDPILOT_RECIPES_CHANGED", "GOLDPILOT_VENDOR_PRICES", "GOLDPILOT_PRICES_RECORDED",
-        "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED" }) do
-        addon.Events:subscribe("craft-ui", event, refresh, 0.5)
+        "GOLDPILOT_SETTING_CHANGED", "GOLDPILOT_ITEMS_LOADED", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED" }) do
+        addon.Events:subscribe("craft-ui", event, function() refresh(event) end)
     end
     for _, event in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
-        addon.Events:subscribe("craft-ui", event, refresh)
+        addon.Events:subscribe("craft-ui", event, function() refresh(event) end)
     end
 end })
 

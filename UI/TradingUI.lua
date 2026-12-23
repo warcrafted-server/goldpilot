@@ -162,8 +162,15 @@ function TradingUI:refresh()
     local since = self.period == 0 and 0 or now() - self.period * 86400
     local char
     if not self.account then char = currentCharacter() end
-    local items, totals = addon.Trading.analyze(allEntries(GoldPilotDB), GoldPilotDB.personal,
-        { since = since, char = char })
+    local refreshCause = self.refreshCause or "manual"
+    local cacheKey = tostring(self.period) .. ":" .. tostring(char)
+    local analysis = addon.Refresh.cached("trading", cacheKey, refreshCause, function()
+        local items, totals = addon.Trading.analyze(allEntries(GoldPilotDB), GoldPilotDB.personal,
+            { since = since, char = char })
+        return { items = items, totals = totals }
+    end)
+    self.refreshCause = nil
+    local items, totals = analysis.items, analysis.totals
     table.sort(items, function(a, b)
         local aa, bb = math.abs(a.balance), math.abs(b.balance)
         if aa ~= bb then return aa > bb end
@@ -182,7 +189,11 @@ function TradingUI:refresh()
             if self.filter == "stock" then right, color = string.format(addon.L.TRADING_STOCK_ROW, item.stock), GRAY
             elseif self.filter == "resale" and item.resold > 0 then right, color = signed(item.resaleProfit)
             else right, color = signed(item.balance) end
-            local detail = detailLines(item, addon.Ledger.entries(GoldPilotDB, since, char, item.name, 3), self.account)
+            local ledgerEntries = addon.Refresh.cached("trading", "ledger:" .. cacheKey .. ":" .. item.name,
+                refreshCause, function()
+                    return addon.Ledger.entries(GoldPilotDB, since, char, item.name, 3)
+                end)
+            local detail = detailLines(item, ledgerEntries, self.account)
             local lines = {}
             for _, line in ipairs(detail) do
                 if line.right then
@@ -201,6 +212,7 @@ function TradingUI:refresh()
                         onClick = function()
                             if combat() then return end
                             GoldPilotDB.personal[row.item.name] = row.item.personal and nil or true
+                            addon.Refresh.invalidate("trading")
                             self:refresh()
                         end,
                     } } }
@@ -326,11 +338,15 @@ end
 addon.Main:registerTab("trading", function(page) TradingUI:build(page) end, addon.L.TAB_TRADING)
 
 addon.Modules:register("trading-ui", { onEnable = function()
-    local delays = { MAIL_INBOX_UPDATE = 1, GET_ITEM_INFO_RECEIVED = 0.1 }
-    for _, event in ipairs({ "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "GET_ITEM_INFO_RECEIVED" }) do
+    for _, event in ipairs({ "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "GOLDPILOT_ITEMS_LOADED",
+        "GOLDPILOT_PROFIT_CHANGED" }) do
         addon.Events:subscribe("trading-ui", event, function()
-            if visible() and addon.Main.activeTab == "trading" then TradingUI:refresh() end
-        end, delays[event] or 1)
+            addon.Refresh.invalidate("trading")
+            TradingUI.refreshCause = event
+            if visible() and addon.Main.activeTab == "trading" then
+                addon.Refresh.schedule("trading", event, function() TradingUI:refresh() end)
+            end
+        end)
     end
 end })
 

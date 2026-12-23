@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.1] - 2026-12-23
+
+Versión de parche: rendimiento.
+
+### Corregido
+- Las pestañas agrupan las notificaciones de objetos cargados y reutilizan cálculos hasta que cambian sus datos.
+- Los eventos seguidos producen un único refresco y el diagnóstico registra los recálculos por pestaña y causa.
+
 ## [0.80.0] - 2026-12-23
 
 Versión menor: corrige la posición de las cifras y los controles en las pestañas principales y unifica las fichas.

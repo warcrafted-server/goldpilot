@@ -166,6 +166,7 @@ return {
         assert(text:find(addon.L.ZONES_SESSION_CHAR, 1, true) and text:find("Ana", 1, true))
         assert(text:find(addon.Theme.money(2400), 1, true))
         GoldPilotDB.sessions, GoldPilotCharDB.session = {}, nil
+        addon.Refresh.invalidate("zones")
         ui:refresh()
         assert(#flattenRows(ui) == 0 and ui.list.model.empty.title == addon.L.ZONES_NO_SESSIONS)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB

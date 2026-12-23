@@ -194,6 +194,7 @@ return {
         assert(#calls == 3 and calls[3][2] == 360 and calls[3][3] == 382, "hasta gris suma 350 más a las 32")
         local before = #calls
         GoldPilotDB.chars.Ana.bags = { [4234] = 400 }
+        addon.Refresh.invalidate("craft")
         ui:refresh()
         ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
         assert(#calls == before and mock.output[#mock.output]:find(L.CRAFT_SHOPPING_NONE, 1, true),

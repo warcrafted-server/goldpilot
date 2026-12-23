@@ -267,9 +267,12 @@ function NowUI:refresh()
         if not ok then ok, _, _, itemQuality = addon.Compat.call("GetItemInfo", link) end
         return ok and itemQuality or nil
     end
-    local built = addon.Advice.build({ db = db, houseKey = addon.AuctionHouse.houseKey(), char = char,
-        now = current, quality = quality, account = GoldPilotCharDB.nowAccount,
-        session = GoldPilotCharDB.session, auctionable = addon.ItemData.auctionable })
+    local built = addon.Refresh.cached("now", "advice:" .. tostring(GoldPilotCharDB.nowAccount), self.refreshCause or "manual", function()
+        return addon.Advice.build({ db = db, houseKey = addon.AuctionHouse.houseKey(), char = char,
+            now = current, quality = quality, account = GoldPilotCharDB.nowAccount,
+            session = GoldPilotCharDB.session, auctionable = addon.ItemData.auctionable })
+    end)
+    self.refreshCause = nil
     local data = {}
     for i, card in ipairs(built.cards or {}) do
         if i > 6 then break end
@@ -347,6 +350,7 @@ function NowUI:build(page)
             if combat() then return end
             GoldPilotCharDB = GoldPilotCharDB or {}
             GoldPilotCharDB.nowAccount = value == true
+            addon.Refresh.invalidate("now")
             self:refresh()
         end)
     local function hookScript(script, handler)
@@ -368,13 +372,18 @@ end
 addon.Main:registerTab("now", function(page) NowUI:build(page) end)
 
 addon.Modules:register("now-ui", { onEnable = function()
-    local delays = { BAG_UPDATE_DELAYED = 0.5, MAIL_INBOX_UPDATE = 1,
-        GET_ITEM_INFO_RECEIVED = 0.1, BANKFRAME_OPENED = 0.5 }
-    for _, event in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "GET_ITEM_INFO_RECEIVED",
+    local function refresh(cause)
+        addon.Refresh.invalidate("now")
+        NowUI.refreshCause = cause
+        if visible() and addon.Main.activeTab == "now" then
+            addon.Refresh.schedule("now", cause, function() NowUI:refresh() end)
+        end
+    end
+    for _, event in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "GOLDPILOT_ITEMS_LOADED",
+        "GOLDPILOT_PRICES_RECORDED", "GOLDPILOT_VENDOR_PRICES",
+        "GOLDPILOT_SETTING_CHANGED",
         "AUCTION_HOUSE_CLOSED", "BANKFRAME_OPENED" }) do
-        addon.Events:subscribe("now-ui", event, function()
-            if visible() and addon.Main.activeTab == "now" then NowUI:refresh() end
-        end, delays[event])
+        addon.Events:subscribe("now-ui", event, function() refresh(event) end)
     end
 end })
 
