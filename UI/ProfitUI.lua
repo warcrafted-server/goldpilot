@@ -233,15 +233,22 @@ local function buildContent(parent, name)
     content.groupButton = addon.Widgets.selector(content, 118)
     content.groupButton:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -64)
     content.groupButton:SetText(groupLabel(ProfitUI.group))
-    content.groupButton:SetScript("OnClick", function()
-        if combat() then return end
-        local index = 1
-        for position, value in ipairs(GROUPS) do if value == ProfitUI.group then index = position end end
-        ProfitUI.group = GROUPS[index % #GROUPS + 1]
-        if ProfitUI.frame then ProfitUI.frame.offset = 0 end
-        if ProfitUI.mainFrame then ProfitUI.mainFrame.offset = 0 end
-        touch()
-    end)
+    content.groupButton:SetOptions(
+        function()
+            local options = {}
+            for _, value in ipairs(GROUPS) do
+                options[#options + 1] = { value = value, label = groupLabel(value) }
+            end
+            return options
+        end,
+        function(value) return ProfitUI.group == value end,
+        function(value)
+            if combat() then return end
+            ProfitUI.group = value
+            if ProfitUI.frame then ProfitUI.frame.offset = 0 end
+            if ProfitUI.mainFrame then ProfitUI.mainFrame.offset = 0 end
+            touch()
+        end)
     content.blacklistButton = addon.BlacklistUI.button(content)
     content.blacklistButton:SetPoint("RIGHT", content.groupButton, "LEFT", -6, 0)
 

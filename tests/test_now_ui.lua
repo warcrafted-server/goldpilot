@@ -106,7 +106,8 @@ return {
         assert(auctionRow.icon.texture == "Interface/Icons/INV_Misc_Coin_01")
         local header = renderedHeader(widget, "auction")
         assert(header.label.value == addon.L.NOW_SECTION_AUCTION and header.count.value == "1")
-        assert(header.label.color[1] == 0.35 and header.label.color[2] == 0.9 and header.label.color[3] == 0.4)
+        assert(widget.model.sections[1].color == nil)
+        assert(header.label.color[1] == 1 and header.label.color[2] == 0.82 and header.label.color[3] == 0)
         assert(addon.NowUI.selected.card.id == "auction")
         vendorRow.scripts.OnClick(vendorRow)
         assert(widget.selectedKey == "vendor||")
@@ -301,7 +302,7 @@ return {
         assert(button.width == 150 and button.height == 24 and button.x == 16 and button.y == -72)
         assert(addon.NowUI.lastAdviceContext.account == false)
         assert(button.scripts.OnEnter and button.scripts.OnLeave)
-        button.scripts.OnClick(button)
+        button:Choose(true)
         assert(GoldPilotCharDB.nowAccount == true and button.value == addon.L.INVENTORY_SCOPE_ACCOUNT)
         assert(addon.NowUI.lastAdviceContext.account == true)
         GoldPilotCharDB = original
@@ -312,7 +313,7 @@ return {
         addon.Main:show()
         local button = addon.NowUI.scopeButton
         mock.combat = true
-        button.scripts.OnClick(button)
+        button:Choose(true)
         assert(GoldPilotCharDB.nowAccount == false)
         assert(button.value == addon.L.INVENTORY_SCOPE_CHARACTER)
         mock.combat = false
@@ -403,7 +404,7 @@ return {
         assert(row.meta == "+" .. addon.Theme.money(700))
         assert(row.icon == "Interface/Icons/INV_Misc_Gear_01")
         local header = renderedHeader(widget, "craft")
-        assert(header.label.color[1] == 0.45 and header.label.color[2] == 0.85 and header.label.color[3] == 1.0)
+        assert(header.label.color[1] == 1 and header.label.color[2] == 0.82 and header.label.color[3] == 0)
         local buttons = visibleButtons(widget)
         assert(#buttons == 1 and buttons[1].value == L.NOW_OPEN_CRAFT)
         assert(buttons[1].kind == "Button" and buttons[1].action)

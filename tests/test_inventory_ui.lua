@@ -7,7 +7,7 @@ return {
         local ui = addon.InventoryUI
         local page = addon.Main.pages.inventory
         assert(page and ui.widgets.list.data[1].itemID == 10)
-        ui.scopeButton.scripts.OnClick(ui.scopeButton)
+        ui.scopeButton:Choose(true)
         assert(#ui.widgets.list.data == 2)
         ui.filterBox:SetText("10")
         ui.filterBox.scripts.OnTextChanged(ui.filterBox)
@@ -33,7 +33,7 @@ return {
         assert(addon.Main.pages.inventory.emptyText.value == addon.L.INVENTORY_EMPTY_PRICES)
         local original = ui.account
         mock.combat = true
-        ui.scopeButton.scripts.OnClick(ui.scopeButton)
+        ui.scopeButton:Choose(true)
         assert(ui.account == original)
         assert(not ui:refresh())
     end,

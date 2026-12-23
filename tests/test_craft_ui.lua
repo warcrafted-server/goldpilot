@@ -62,7 +62,7 @@ return {
         assert(ui.professionButton:GetText():find("Peletería 148/225", 1, true))
         local text = detailText(ui.widgets.detail)
         assert(text:find(addon.Theme.money(1600), 1, true) and text:find(addon.L.CRAFT_SRC_VENDOR, 1, true))
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("skill")
         assert(GoldPilotCharDB.craftView == "skill" and #ui.widgets.list.data == 1 and ui.widgets.list.data[1].key == 10,
             "solo la que sube habilidad: la gris no")
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
@@ -88,7 +88,7 @@ return {
         local rows = ui.widgets.list.data
         assert(rows[1].right == addon.Theme.money(2000 * 0.95 - 1600), "en Más oro sigue mostrando la ganancia")
         assert(not rows[1].right:find(" !", 1, true), "sin avisos no lleva exclamación")
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("skill")
         rows = ui.widgets.list.data
         assert(#rows == 1 and rows[1].key == 10)
         assert(rows[1].right == string.format(addon.L.CRAFT_PER_POINT, addon.Theme.money(math.floor(300 / 0.75))),
@@ -101,8 +101,8 @@ return {
         local expected = string.format(addon.L.CRAFT_PER_POINT, addon.Theme.money(math.floor(300 / 0.75))) .. " !"
         assert(ui.widgets.list.data[1].right == expected, "el aviso añade ' !' a la cifra")
         assert(detailText(ui.widgets.detail):find(addon.L.CRAFT_LIMITED, 1, true), "aviso de stock limitado en el detalle")
-        ui.viewButton.scripts.OnClick(ui.viewButton)
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("plan")
+        ui.viewButton:Choose("gold")
         assert(ui.widgets.list.data[1].right == addon.Theme.money(2000 * 0.95 - 1600) .. " !",
             "el aviso también sale en Más oro")
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
@@ -121,7 +121,7 @@ return {
         assert(text:find(L.CRAFT_SECTION_VENDOR, 1, true) and text:find(L.CRAFT_SECTION_AH, 1, true),
             "reactivos separados por vendedor y subasta")
         assert(not text:find(L.CRAFT_REAGENTS, 1, true), "ya no hay una sola sección Reactivos")
-        ui.sellButton.scripts.OnClick(ui.sellButton)
+        ui.sellButton:Choose("vendor")
         assert(GoldPilotCharDB.craftSell == "vendor" and ui.sellButton:GetText() == L.CRAFT_SELL_VENDOR)
         local cape
         for _, row in ipairs(ui.widgets.list.data) do if row.key == 10 then cape = row end end
@@ -129,7 +129,7 @@ return {
         local vendorText = detailText(ui.widgets.detail)
         assert(vendorText:find(L.CRAFT_INCOME_VENDOR, 1, true))
         assert(vendorText:find(L.CRAFT_SECTION_VENDOR, 1, true) and vendorText:find(L.CRAFT_SECTION_AH, 1, true))
-        ui.sellButton.scripts.OnClick(ui.sellButton)
+        ui.sellButton:Choose("best")
         assert(GoldPilotCharDB.craftSell == "best" and ui.sellButton:GetText() == L.CRAFT_SELL_BEST)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
@@ -162,11 +162,11 @@ return {
             "suma 5 unidades a las 2 que había y conserva el mayor máximo")
         assert(store[4234].bought == 1, "no toca lo ya comprado")
         assert(mock.output[#mock.output]:find(string.format(L.CRAFT_SHOPPING_ADDED, 1), 1, true))
-        ui.batchButton.scripts.OnClick(ui.batchButton)
+        ui.batchButton:Choose(5)
         assert(GoldPilotCharDB.craftBatch == 5 and ui.batchButton:GetText() == L.CRAFT_BATCH_5)
         ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
         assert(#calls == 2 and calls[2][2] == 360 and calls[2][3] == 32, "x5 suma 25 más a las 7")
-        ui.batchButton.scripts.OnClick(ui.batchButton)
+        ui.batchButton:Choose("gray")
         assert(GoldPilotCharDB.craftBatch == "gray" and ui.batchButton:GetText() == L.CRAFT_BATCH_GRAY)
         ui.shoppingButton.scripts.OnClick(ui.shoppingButton)
         assert(#calls == 3 and calls[3][2] == 360 and calls[3][3] == 382, "hasta gris suma 350 más a las 32")
@@ -258,18 +258,18 @@ return {
         addon.Main.tabsBar:select("craft")
         local ui, L = addon.CraftUI, addon.L
         assert(ui.viewButton:GetText() == L.CRAFT_VIEW_GOLD)
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("skill")
         assert(GoldPilotCharDB.craftView == "skill" and ui.viewButton:GetText() == L.CRAFT_VIEW_SKILL)
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("plan")
         assert(GoldPilotCharDB.craftView == "plan" and ui.viewButton:GetText() == L.CRAFT_VIEW_PLAN)
         assert(ui.batchButton:GetText() == L.CRAFT_TARGET_5)
-        ui.batchButton.scripts.OnClick(ui.batchButton)
+        ui.batchButton:Choose(10)
         assert(GoldPilotCharDB.craftPlanTarget == 10 and ui.batchButton:GetText() == L.CRAFT_TARGET_10)
-        ui.batchButton.scripts.OnClick(ui.batchButton)
+        ui.batchButton:Choose("max")
         assert(GoldPilotCharDB.craftPlanTarget == "max" and ui.batchButton:GetText() == L.CRAFT_TARGET_MAX)
-        ui.batchButton.scripts.OnClick(ui.batchButton)
+        ui.batchButton:Choose(5)
         assert(GoldPilotCharDB.craftPlanTarget == 5 and ui.batchButton:GetText() == L.CRAFT_TARGET_5)
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("gold")
         assert(GoldPilotCharDB.craftView == "gold" and ui.viewButton:GetText() == L.CRAFT_VIEW_GOLD)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
@@ -280,8 +280,8 @@ return {
         addon.Main:show()
         addon.Main.tabsBar:select("craft")
         local ui, L = addon.CraftUI, addon.L
-        ui.viewButton.scripts.OnClick(ui.viewButton)
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("skill")
+        ui.viewButton:Choose("plan")
         local rows = ui.widgets.list.data
         assert(#rows == 1 and rows[1].key == 10 and rows[1].text == "Capa de montañero")
         assert(rows[1].right == string.format(L.CRAFT_PLAN_STEP, 7, 148, 153), "x7 · 148-153")
@@ -292,9 +292,9 @@ return {
         assert(text:find(L.CRAFT_PLAN_REAGENTS, 1, true) and text:find("35 × Cuero pesado", 1, true),
             "reactivos del plan con sus unidades")
         assert(not text:find(string.format(L.CRAFT_PLAN_BLOCKED, 153), 1, true), "no avisa si llega al objetivo")
-        ui.batchButton.scripts.OnClick(ui.batchButton)
+        ui.batchButton:Choose(10)
         assert(ui.widgets.list.data[1].right == string.format(L.CRAFT_PLAN_STEP, 14, 148, 158), "+10 llega a 158")
-        ui.batchButton.scripts.OnClick(ui.batchButton)
+        ui.batchButton:Choose("max")
         assert(GoldPilotCharDB.craftPlanTarget == "max")
         rows = ui.widgets.list.data
         assert(#rows == 1 and rows[1].right == string.format(L.CRAFT_PLAN_STEP, 70, 148, 200),
@@ -631,7 +631,7 @@ return {
         assert(ui.includeUnlearned == false and ui.plan.blocked == true and #ui.widgets.list.data == 1)
         ui.missingButton.scripts.OnClick(ui.missingButton)
         assert(ui.missingMode == true and ui.includeUnlearnedButton.hidden == true)
-        ui.viewButton.scripts.OnClick(ui.viewButton)
+        ui.viewButton:Choose("gold")
         assert(ui.missingMode == false and GoldPilotCharDB.craftView == "gold"
             and ui.viewButton:GetText() == L.CRAFT_VIEW_GOLD, "el selector de vista sale de Por conseguir y cicla")
         addon.RecipesCatalog = originalCatalog

@@ -238,12 +238,32 @@ return {
             assert(fallback.goldpilotTemplate == nil and fallback.template == nil and fallback.width == 150 and fallback.height == 24)
             fallback:SetText("Hora")
             assert(fallback:GetText() == "Hora")
+            local current, changes = "uno", 0
+            fallback:SetOptions(
+                function()
+                    return {
+                        { value = "uno", label = "Uno" },
+                        { value = "dos", label = "Dos" },
+                        { value = "tres", label = "Tres" },
+                    }
+                end,
+                function(value) return value == current end,
+                function(value) current = value; changes = changes + 1 end)
+            fallback.scripts.OnClick(fallback)
+            assert(current == "dos" and changes == 1, "el respaldo pasa a la siguiente opción")
+            fallback.scripts.OnClick(fallback)
+            assert(current == "tres" and changes == 2)
+            fallback.scripts.OnClick(fallback)
+            assert(current == "uno" and changes == 3, "el respaldo da la vuelta a la lista")
+            fallback:Choose("dos")
+            assert(current == "dos" and changes == 4)
 
             MenuUtil = {}
             CreateFrame = function(kind, name, parentFrame, template)
                 local frame = originalCreateFrame(kind, name, parentFrame, template)
                 if kind == "DropdownButton" and template == "WowStyle1DropdownTemplate" then
                     function frame:SetupMenu(generator) self.menuGenerator = generator end
+                    function frame:GenerateMenu() self.generated = (self.generated or 0) + 1 end
                     function frame:OverrideText(text) self.overridden = text end
                 end
                 return frame
@@ -253,10 +273,27 @@ return {
             assert(native.width == 180 and native.height == 24 and type(native.SetupMenu) == "function")
             native:SetText("Todos")
             assert(native:GetText() == "Todos" and native.overridden == "Todos")
-            local clicked = 0
-            native:SetScript("OnClick", function() clicked = clicked + 1 end)
-            native.scripts.OnClick(native)
-            assert(clicked == 1, "el OnClick de las pestañas sigue funcionando")
+            local selected, chosen = "a", nil
+            native:SetOptions(
+                function()
+                    return { { value = "a", label = "A" }, { value = "b", label = "B" } }
+                end,
+                function(value) return value == selected end,
+                function(value) chosen = value; selected = value end)
+            assert(type(native.menuGenerator) == "function", "SetOptions registra el menú")
+            local root = { items = {} }
+            function root:CreateRadio(label, isSelected, onSelect)
+                local item = { label = label, isSelected = isSelected, onSelect = onSelect }
+                self.items[#self.items + 1] = item
+                return item
+            end
+            native.menuGenerator(native, root)
+            assert(#root.items == 2 and root.items[1].label == "A" and root.items[2].label == "B",
+                "SetOptions crea una opción por elemento")
+            assert(root.items[1].isSelected() == true and root.items[2].isSelected() == false)
+            root.items[2].onSelect()
+            assert(chosen == "b" and selected == "b", "elegir una opción llama a onSelect")
+            assert(native.generated == 1, "tras elegir regenera el menú")
             native:SetText(nil)
             assert(native:GetText() == "" and native.overridden == "")
 

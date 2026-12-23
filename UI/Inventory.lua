@@ -231,7 +231,19 @@ function InventoryUI:build(page)
     page.emptyText:Hide()
     self.scopeButton = addon.Widgets.selector(page, 150)
     self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
-    self.scopeButton:SetScript("OnClick", function() if not inCombat() then self.account = not self.account; self:refresh() end end)
+    self.scopeButton:SetOptions(
+        function()
+            return {
+                { value = false, label = addon.L.INVENTORY_SCOPE_CHARACTER },
+                { value = true, label = addon.L.INVENTORY_SCOPE_ACCOUNT },
+            }
+        end,
+        function(value) return self.account == value end,
+        function(value)
+            if inCombat() then return end
+            self.account = value == true
+            self:refresh()
+        end)
     self.hideCheckbox = addon.Widgets.checkbox(page, addon.L.INVENTORY_HIDE_RESERVED, self.hideReserved, function(value)
         if not inCombat() then self.hideReserved = value; self:refresh() end
     end)

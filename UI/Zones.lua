@@ -404,23 +404,38 @@ function ZonesUI:build(page)
     page.emptyText:Hide()
     self.viewButton = addon.Widgets.selector(page, 150)
     self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
-    self.viewButton:SetScript("OnClick", function()
-        if combat() then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        local index = GoldPilotCharDB.zonesView == "sessions" and 2 or 1
-        GoldPilotCharDB.zonesView = VIEWS[index % #VIEWS + 1]
-        self:refresh()
-    end)
+    self.viewButton:SetOptions(
+        function()
+            local options = {}
+            for _, value in ipairs(VIEWS) do
+                options[#options + 1] = { value = value, label = viewLabel(value) }
+            end
+            return options
+        end,
+        function(value) return self.view == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.zonesView = value
+            self:refresh()
+        end)
     self.kindButton = addon.Widgets.selector(page, 170)
     self.kindButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
-    self.kindButton:SetScript("OnClick", function()
-        if combat() then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        local current = GoldPilotCharDB.routeKind
-        local index = current == "herb" and 2 or current == "ore" and 3 or 1
-        GoldPilotCharDB.routeKind = KINDS[index % #KINDS + 1]
-        self:refresh()
-    end)
+    self.kindButton:SetOptions(
+        function()
+            local options = {}
+            for _, value in ipairs(KINDS) do
+                options[#options + 1] = { value = value, label = kindLabel(value) }
+            end
+            return options
+        end,
+        function(value) return self.kind == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.routeKind = value
+            self:refresh()
+        end)
     self.routeButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
     self.routeButton:SetSize(150, 24)
     self.routeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -72)

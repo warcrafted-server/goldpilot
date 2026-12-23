@@ -20,15 +20,15 @@ local ICONS = {
 local AMOUNT_COLORS = { green = { 0.39, 0.9, 0.46 }, gold = { 1, 0.82, 0.4 } }
 
 local SECTIONS = {
-    { key = "auction", title = "NOW_SECTION_AUCTION", ids = { auction = true }, color = COLORS.auction },
-    { key = "vendor", title = "NOW_SECTION_VENDOR", ids = { vendor = true }, color = COLORS.vendor },
-    { key = "mail", title = "NOW_SECTION_MAIL", ids = { mail = true, mail_other = true }, color = COLORS.mail },
-    { key = "elsewhere", title = "NOW_SECTION_ELSEWHERE", ids = { elsewhere = true }, color = COLORS.elsewhere },
-    { key = "trend", title = "NOW_SECTION_TREND", ids = { trend_up = true, trend_down = true }, color = COLORS.trend_up },
-    { key = "timing", title = "NOW_SECTION_TIMING", ids = { sell_now = true, sell_wait = true }, color = COLORS.sell_wait },
-    { key = "zone", title = "NOW_SECTION_ZONE", ids = { zone = true }, color = COLORS.zone },
-    { key = "craft", title = "NOW_SECTION_CRAFT", ids = { craft = true }, color = COLORS.craft },
-    { key = "refresh", title = "NOW_SECTION_REFRESH", ids = { refresh = true }, color = COLORS.refresh },
+    { key = "auction", title = "NOW_SECTION_AUCTION", ids = { auction = true } },
+    { key = "vendor", title = "NOW_SECTION_VENDOR", ids = { vendor = true } },
+    { key = "mail", title = "NOW_SECTION_MAIL", ids = { mail = true, mail_other = true } },
+    { key = "elsewhere", title = "NOW_SECTION_ELSEWHERE", ids = { elsewhere = true } },
+    { key = "trend", title = "NOW_SECTION_TREND", ids = { trend_up = true, trend_down = true } },
+    { key = "timing", title = "NOW_SECTION_TIMING", ids = { sell_now = true, sell_wait = true } },
+    { key = "zone", title = "NOW_SECTION_ZONE", ids = { zone = true } },
+    { key = "craft", title = "NOW_SECTION_CRAFT", ids = { craft = true } },
+    { key = "refresh", title = "NOW_SECTION_REFRESH", ids = { refresh = true } },
 }
 local SECTION_OF = {}
 for _, section in ipairs(SECTIONS) do
@@ -281,7 +281,7 @@ function NowUI:refresh()
     end
     local sections, byKey = {}, {}
     for _, definition in ipairs(SECTIONS) do
-        local section = { key = definition.key, title = addon.L[definition.title], color = definition.color, rows = {} }
+        local section = { key = definition.key, title = addon.L[definition.title], rows = {} }
         sections[#sections + 1] = section
         byKey[definition.key] = section
     end
@@ -337,18 +337,30 @@ function NowUI:build(page)
     self.marketWarning:SetJustifyH("LEFT")
     self.marketWarning:SetTextColor(0.8, 0.48, 0.24)
     self.marketWarning:Hide()
-    self.scopeButton:SetScript("OnClick", function()
-        if combat() then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.nowAccount = GoldPilotCharDB.nowAccount ~= true
-        self:refresh()
-    end)
-    self.scopeButton:SetScript("OnEnter", function(button)
+    self.scopeButton:SetOptions(
+        function()
+            return {
+                { value = false, label = addon.L.INVENTORY_SCOPE_CHARACTER },
+                { value = true, label = addon.L.INVENTORY_SCOPE_ACCOUNT },
+            }
+        end,
+        function(value) return (GoldPilotCharDB and GoldPilotCharDB.nowAccount == true) == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.nowAccount = value == true
+            self:refresh()
+        end)
+    local function hookScript(script, handler)
+        if self.scopeButton.HookScript then self.scopeButton:HookScript(script, handler)
+        else self.scopeButton:SetScript(script, handler) end
+    end
+    hookScript("OnEnter", function(button)
         GameTooltip:SetOwner(button, "ANCHOR_TOP")
         GameTooltip:AddLine(addon.L.NOW_SCOPE_HELP, 1, 1, 1, true)
         GameTooltip:Show()
     end)
-    self.scopeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    hookScript("OnLeave", function() GameTooltip:Hide() end)
     self.list = addon.NativeList.New(page, { top = 104 })
     if not self.list then return false end
     self.widgets.list = self.list

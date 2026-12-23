@@ -213,17 +213,23 @@ local function buildDurationSetting(page, panel, definition, y)
             rate:SetText(addon.L.SETTING_DEPOSIT_RATE_NONE)
         end
     end
-    selector:SetScript("OnClick", function()
-        if inCombat() then return end
-        local choices = definition.choices
-        local current = tonumber(addon.Settings.get(definition.key)) or definition.default
-        local nextValue = choices[1]
-        for index, choice in ipairs(choices) do
-            if choice == current then nextValue = choices[index % #choices + 1]; break end
-        end
-        addon.Settings.set(definition.key, nextValue)
-        refresh()
-    end)
+    selector:SetOptions(
+        function()
+            local options = {}
+            for _, choice in ipairs(definition.choices) do
+                options[#options + 1] = { value = choice, label = addon.DepositRates.label(choice) }
+            end
+            return options
+        end,
+        function(value)
+            local current = tonumber(addon.Settings.get(definition.key)) or definition.default
+            return math.floor(current + 0.5) == value
+        end,
+        function(value)
+            if inCombat() then return end
+            addon.Settings.set(definition.key, value)
+            refresh()
+        end)
     refresh()
     page.rows[definition.key] = { definition = definition, selector = selector, rate = rate, refresh = refresh }
     return y - 52

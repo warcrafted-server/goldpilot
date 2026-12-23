@@ -287,10 +287,10 @@ return {
         assert(ui.mainFrame.headers.profit.value == addon.L.PROFIT_COL_PROFIT)
         assert(ui.mainFrame.status:GetText():find(addon.L.PROFIT_PERIOD_TODAY, 1, true) ~= nil)
         -- El selector cambia la tabla a semanas y meses.
-        ui.mainFrame.groupButton.scripts.OnClick(ui.mainFrame.groupButton)
+        ui.mainFrame.groupButton:Choose("weeks")
         ui:render(ui.mainFrame)
         assert(ui.group == "weeks" and ui.mainFrame.rows[1].entry.label ~= nil)
-        ui.mainFrame.groupButton.scripts.OnClick(ui.mainFrame.groupButton)
+        ui.mainFrame.groupButton:Choose("months")
         ui:render(ui.mainFrame)
         assert(ui.group == "months" and ui.mainFrame.rows[1].entry.label ~= nil)
         assert(ui.mainFrame.groupButton.value == addon.L.PROFIT_GROUP_MONTHS)

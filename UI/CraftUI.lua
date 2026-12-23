@@ -83,12 +83,6 @@ local function viewOf(saved)
     return "gold"
 end
 
-local function nextView(view)
-    if view == "gold" then return "skill" end
-    if view == "skill" then return "plan" end
-    return "gold"
-end
-
 local function viewLabel(view)
     local L = addon.L
     if view == "skill" then return L.CRAFT_VIEW_SKILL end
@@ -490,6 +484,8 @@ function CraftUI:refresh()
         self.selectedItem = nil
         self.plan = nil
         self.professionKey = nil
+        self.professionKeys = keys
+        self.professionOptions = {}
         self.missingList = {}
         self.professionButton:SetText(L.CRAFT_NO_PROFESSION)
         self.page.emptyText:SetText(L.CRAFT_EMPTY)
@@ -507,6 +503,13 @@ function CraftUI:refresh()
     if not built[key] then key = keys[1]; GoldPilotCharDB.craftProfession = key end
     local profession = built[key]
     self.professionKeys = keys
+    local professionOptions = {}
+    for _, professionKey in ipairs(keys) do
+        local entry = built[professionKey]
+        professionOptions[#professionOptions + 1] = { value = professionKey, label = string.format(L.CRAFT_PROFESSION,
+            tostring(entry.name or professionKey), tonumber(entry.skill) or 0, tonumber(entry.max) or 0) }
+    end
+    self.professionOptions = professionOptions
     self.professionKey = key
     self.professionButton:SetText(string.format(L.CRAFT_PROFESSION, tostring(profession.name or key),
         tonumber(profession.skill) or 0, tonumber(profession.max) or 0))
@@ -698,27 +701,35 @@ function CraftUI:build(page)
     page.emptyText:Hide()
     self.professionButton = addon.Widgets.selector(page, 220)
     self.professionButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -12)
-    self.professionButton:SetScript("OnClick", function()
-        if combat() or not self.professionKeys then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        local current = 1
-        for index, key in ipairs(self.professionKeys) do
-            if key == GoldPilotCharDB.craftProfession then current = index end
-        end
-        GoldPilotCharDB.craftProfession = self.professionKeys[current % #self.professionKeys + 1]
-        self.selectedID = nil
-        self:refresh()
-    end)
+    self.professionButton:SetOptions(
+        function() return self.professionOptions or {} end,
+        function(value) return self.professionKey == value end,
+        function(value)
+            if combat() or not self.professionKeys then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.craftProfession = value
+            self.selectedID = nil
+            self:refresh()
+        end)
     self.viewButton = addon.Widgets.selector(page, 136)
     self.viewButton:SetPoint("TOPLEFT", page, "TOPLEFT", 244, -12)
-    self.viewButton:SetScript("OnClick", function()
-        if combat() then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        self.missingMode = false
-        GoldPilotCharDB.craftView = nextView(viewOf(GoldPilotCharDB.craftView))
-        self.selectedID = nil
-        self:refresh()
-    end)
+    self.viewButton:SetOptions(
+        function()
+            local options = {}
+            for _, value in ipairs({ "gold", "skill", "plan" }) do
+                options[#options + 1] = { value = value, label = viewLabel(value) }
+            end
+            return options
+        end,
+        function(value) return self.view == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            self.missingMode = false
+            GoldPilotCharDB.craftView = value
+            self.selectedID = nil
+            self:refresh()
+        end)
     self.missingButton = addon.Widgets.goldButton(page, 130, 24, addon.L.CRAFT_VIEW_MISSING)
     self.missingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 388, -12)
     self.missingButton:SetScript("OnClick", function()
@@ -736,30 +747,50 @@ function CraftUI:build(page)
     self.widgets.search = self.searchBox
     self.sellButton = addon.Widgets.selector(page, 190)
     self.sellButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -100)
-    self.sellButton:SetScript("OnClick", function()
-        if combat() then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.craftSell = sellModeOf(GoldPilotCharDB.craftSell) == "vendor" and "best" or "vendor"
-        self:refresh()
-    end)
+    self.sellButton:SetOptions(
+        function()
+            return {
+                { value = "best", label = addon.L.CRAFT_SELL_BEST },
+                { value = "vendor", label = addon.L.CRAFT_SELL_VENDOR },
+            }
+        end,
+        function(value) return self.sell == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.craftSell = value
+            self:refresh()
+        end)
     self.batchButton = addon.Widgets.selector(page, 124)
     self.batchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 622, -100)
-    self.batchButton:SetScript("OnClick", function()
-        if combat() then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        if viewOf(GoldPilotCharDB.craftView) == "plan" then
-            local current = planTargetOf(GoldPilotCharDB.craftPlanTarget)
-            if current == 5 then GoldPilotCharDB.craftPlanTarget = 10
-            elseif current == 10 then GoldPilotCharDB.craftPlanTarget = "max"
-            else GoldPilotCharDB.craftPlanTarget = 5 end
-        else
-            local current = batchOf(GoldPilotCharDB.craftBatch)
-            if current == 1 then GoldPilotCharDB.craftBatch = 5
-            elseif current == 5 then GoldPilotCharDB.craftBatch = "gray"
-            else GoldPilotCharDB.craftBatch = 1 end
-        end
-        self:refresh()
-    end)
+    self.batchButton:SetOptions(
+        function()
+            local options = {}
+            if self.view == "plan" then
+                for _, value in ipairs({ 5, 10, "max" }) do
+                    options[#options + 1] = { value = value, label = planTargetLabel(value) }
+                end
+            else
+                for _, value in ipairs({ 1, 5, "gray" }) do
+                    options[#options + 1] = { value = value, label = batchLabel(value) }
+                end
+            end
+            return options
+        end,
+        function(value)
+            if self.view == "plan" then return self.planTarget == value end
+            return self.batch == value
+        end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            if viewOf(GoldPilotCharDB.craftView) == "plan" then
+                GoldPilotCharDB.craftPlanTarget = value
+            else
+                GoldPilotCharDB.craftBatch = value
+            end
+            self:refresh()
+        end)
     self.shoppingButton = addon.Widgets.goldButton(page, 150, 24, addon.L.CRAFT_ADD_SHOPPING)
     self.shoppingButton:SetPoint("TOPLEFT", page, "TOPLEFT", 424, -130)
     self.shoppingButton:SetScript("OnClick", function() self:addToShopping() end)

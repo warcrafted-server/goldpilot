@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.66.1] - 2026-12-23
+
+Versión de parche: corrige los selectores desplegables y quita los colores propios de las cabeceras de sección de Ahora.
+
+### Corregido
+- Los selectores de GoldPilot vuelven a funcionar en el juego: muestran el texto actual, abren un menú con sus opciones y elegir una aplica el cambio igual que antes.
+- Las cabeceras de sección de la pestaña Ahora usan el dorado estándar del juego, sin color propio.
+
+### Cambiado
+- Los selectores usan `SetOptions` con el menú desplegable nativo en el cliente con plantilla y el respaldo mantiene el ciclo al hacer clic.
+
 ## [0.66.0] - 2026-12-23
 
 Versión menor: nueva presentación de la pestaña Ahora con el kit nativo y piezas nuevas del kit.

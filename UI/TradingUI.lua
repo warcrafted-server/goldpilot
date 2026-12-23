@@ -247,33 +247,54 @@ function TradingUI:build(page)
     page.emptyText:Hide()
     self.filterButton = addon.Widgets.selector(page, 150)
     self.filterButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
-    self.filterButton:SetScript("OnClick", function()
-        if combat() then return end
-        local index = 1
-        for i, key in ipairs(FILTERS) do if key == self.filter then index = i end end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.tradingFilter = FILTERS[index % #FILTERS + 1]
-        self:refresh()
-    end)
+    self.filterButton:SetOptions(
+        function()
+            local options = {}
+            for _, key in ipairs(FILTERS) do
+                options[#options + 1] = { value = key, label = filterLabel(key) }
+            end
+            return options
+        end,
+        function(value) return self.filter == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.tradingFilter = value
+            self:refresh()
+        end)
     self.periodButton = addon.Widgets.selector(page, 150)
     self.periodButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -72)
-    self.periodButton:SetScript("OnClick", function()
-        if combat() then return end
-        local periods = { 7, 30, 0 }
-        local current = GoldPilotCharDB and tonumber(GoldPilotCharDB.ledgerPeriod) or 30
-        local index = current == 7 and 1 or current == 30 and 2 or 3
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.ledgerPeriod = periods[index % #periods + 1]
-        self:refresh()
-    end)
+    self.periodButton:SetOptions(
+        function()
+            local options = {}
+            for _, value in ipairs({ 7, 30, 0 }) do
+                options[#options + 1] = { value = value, label = periodLabel(value) }
+            end
+            return options
+        end,
+        function(value) return self.period == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.ledgerPeriod = value
+            self:refresh()
+        end)
     self.scopeButton = addon.Widgets.selector(page, 150)
     self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 336, -72)
-    self.scopeButton:SetScript("OnClick", function()
-        if combat() then return end
-        GoldPilotCharDB = GoldPilotCharDB or {}
-        GoldPilotCharDB.ledgerAccount = GoldPilotCharDB.ledgerAccount ~= true
-        self:refresh()
-    end)
+    self.scopeButton:SetOptions(
+        function()
+            return {
+                { value = false, label = addon.L.INVENTORY_SCOPE_CHARACTER },
+                { value = true, label = addon.L.INVENTORY_SCOPE_ACCOUNT },
+            }
+        end,
+        function(value) return self.account == value end,
+        function(value)
+            if combat() then return end
+            GoldPilotCharDB = GoldPilotCharDB or {}
+            GoldPilotCharDB.ledgerAccount = value == true
+            self:refresh()
+        end)
     self.filterBox = addon.Widgets.searchBox(page, 190, addon.L.INVENTORY_FILTER, function(value)
         if combat() then return end
         self.search = value or ""

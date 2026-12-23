@@ -410,6 +410,29 @@ function Widgets.selector(parent, width)
     arrow:SetTexture("Interface/ChatFrame/ChatFrameExpandArrow")
     hoverGlow(button)
     if button.SetNormalFontObject then button:SetNormalFontObject("GameFontNormal") end
+    function button:Choose(value)
+        if inCombat() then return end
+        if type(self.onSelect) == "function" then self.onSelect(value) end
+    end
+    function button:SetOptions(getOptions, isSelected, onSelect)
+        self.getOptions, self.isSelected, self.onSelect = getOptions, isSelected, onSelect
+        self:SetScript("OnClick", function(selector)
+            if inCombat() then return end
+            local options = type(selector.getOptions) == "function" and selector.getOptions()
+                or selector.getOptions or {}
+            if #options == 0 then return end
+            local index = 0
+            for position, option in ipairs(options) do
+                if type(selector.isSelected) == "function" and selector.isSelected(option.value) then
+                    index = position
+                    break
+                end
+            end
+            local nextOption = options[index % #options + 1]
+            if nextOption then selector:Choose(nextOption.value) end
+        end)
+        return self
+    end
     return button
 end
 

@@ -80,11 +80,11 @@ return {
         ui.selectedMap = 30
         ui:refresh()
         assert(detailText(ui.widgets.detail):find(addon.L.ZONES_NO_DATA, 1, true))
-        ui.kindButton.scripts.OnClick(ui.kindButton)
+        ui.kindButton:Choose("herb")
         assert(GoldPilotCharDB.routeKind == "herb" and ui.kindButton:GetText() == addon.L.ZONES_KIND_HERB)
-        ui.kindButton.scripts.OnClick(ui.kindButton)
+        ui.kindButton:Choose("ore")
         assert(GoldPilotCharDB.routeKind == "ore" and ui.kindButton:GetText() == addon.L.ZONES_KIND_ORE)
-        ui.kindButton.scripts.OnClick(ui.kindButton)
+        ui.kindButton:Choose("all")
         assert(GoldPilotCharDB.routeKind == "all" and ui.kindButton:GetText() == addon.L.ZONES_KIND_ALL)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
@@ -175,8 +175,8 @@ return {
         local count = #ui.widgets.list.data
         mock.combat = true
         assert(not ui:refresh())
-        ui.viewButton.scripts.OnClick(ui.viewButton)
-        ui.kindButton.scripts.OnClick(ui.kindButton)
+        ui.viewButton:Choose("sessions")
+        ui.kindButton:Choose("herb")
         ui.routeButton.scripts.OnClick(ui.routeButton)
         assert(GoldPilotCharDB.zonesView == "zones" and GoldPilotCharDB.routeKind == "all")
         assert(addon.RoutePlan.active == nil and #ui.widgets.list.data == count)

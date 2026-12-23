@@ -1,10 +1,14 @@
 local _, addon = ...
 
 -- Sustituye al selector propio cuando el cliente trae el desplegable nativo. Mantiene la API que
--- usan las pestañas (SetText, GetText y un OnClick que cicla las opciones).
+-- usan las pestañas (SetText, GetText y SetOptions con su menú de opciones).
 local Widgets = addon.Widgets
 local baseSelector = Widgets.selector
 local TEMPLATE = "WowStyle1DropdownTemplate"
+
+local function inCombat()
+    return InCombatLockdown and InCombatLockdown()
+end
 
 local function tryCreateFrame(kind, name, parent, template)
     if type(CreateFrame) ~= "function" then return nil end
@@ -48,6 +52,30 @@ local function createNativeSelector(parent, width)
     end
     function button:GetText()
         return self.text or ""
+    end
+    function button:Choose(value)
+        if inCombat() then return end
+        if type(self.onSelect) == "function" then self.onSelect(value) end
+        if type(self.GenerateMenu) == "function" then pcall(self.GenerateMenu, self) end
+    end
+    function button:SetOptions(getOptions, isSelected, onSelect)
+        self.getOptions, self.isSelected, self.onSelect = getOptions, isSelected, onSelect
+        self:SetupMenu(function(_, root)
+            local options = type(getOptions) == "function" and getOptions() or getOptions or {}
+            for _, option in ipairs(options) do
+                local value = option.value
+                local label = option.label
+                if label == nil then label = tostring(value == nil and "" or value) end
+                root:CreateRadio(label,
+                    function()
+                        return type(isSelected) == "function" and isSelected(value) == true
+                    end,
+                    function()
+                        if not inCombat() then self:Choose(value) end
+                    end)
+            end
+        end)
+        return self
     end
     return button
 end
