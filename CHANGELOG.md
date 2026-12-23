@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.66.2] - 2026-12-23
+
+Versión de parche: corrige el texto de los selectores.
+
+### Corregido
+- Los desplegables mostraban la casilla vacía tras elegir una opción: el selector ya no pisa `SetText` y el texto sale de la opción marcada, como en AllLearn.
+
 ## [0.66.1] - 2026-12-23
 
 Versión de parche: corrige los selectores desplegables y quita los colores propios de las cabeceras de sección de Ahora.

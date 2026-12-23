@@ -271,8 +271,6 @@ return {
             local native = Widgets.selector(parent, 180)
             assert(native.goldpilotTemplate == "WowStyle1DropdownTemplate")
             assert(native.width == 180 and native.height == 24 and type(native.SetupMenu) == "function")
-            native:SetText("Todos")
-            assert(native:GetText() == "Todos" and native.overridden == "Todos")
             local selected, chosen = "a", nil
             native:SetOptions(
                 function()
@@ -294,8 +292,6 @@ return {
             root.items[2].onSelect()
             assert(chosen == "b" and selected == "b", "elegir una opción llama a onSelect")
             assert(native.generated == 1, "tras elegir regenera el menú")
-            native:SetText(nil)
-            assert(native:GetText() == "" and native.overridden == "")
 
             CreateFrame = originalCreateFrame
             mock.missingTemplates = { WowStyle1DropdownTemplate = true }

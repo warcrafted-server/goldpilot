@@ -1,7 +1,7 @@
 local _, addon = ...
 
 -- Sustituye al selector propio cuando el cliente trae el desplegable nativo. Mantiene la API que
--- usan las pestañas (SetText, GetText y SetOptions con su menú de opciones).
+-- usan las pestañas (SetOptions con su menú de opciones; el texto del botón sale de la opción marcada, igual que en AllLearn).
 local Widgets = addon.Widgets
 local baseSelector = Widgets.selector
 local TEMPLATE = "WowStyle1DropdownTemplate"
@@ -37,22 +37,6 @@ local function createNativeSelector(parent, width)
         if type(button.SetHeight) == "function" then pcall(button.SetHeight, button, 24) end
     end
     button.width = width
-    button.text = ""
-    function button:SetText(value)
-        value = value == nil and "" or tostring(value)
-        self.text = value
-        if type(self.OverrideText) == "function" then
-            pcall(self.OverrideText, self, value)
-        elseif type(self.SetDefaultText) == "function" then
-            pcall(self.SetDefaultText, self, value)
-        elseif self.Text and type(self.Text.SetText) == "function" then
-            self.Text:SetText(value)
-        end
-        return self
-    end
-    function button:GetText()
-        return self.text or ""
-    end
     function button:Choose(value)
         if inCombat() then return end
         if type(self.onSelect) == "function" then self.onSelect(value) end
