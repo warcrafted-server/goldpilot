@@ -87,25 +87,11 @@ local function showTooltip(row)
 end
 
 local function createRow(content, index)
-    local row = CreateFrame("Button", nil, content)
+    local row = addon.AuctionSkin.Row(content)
     row.index = index
     row:SetHeight(ROW_HEIGHT)
     row:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS + (index - 1) * ROW_HEIGHT))
     row:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-    row.bg = row:CreateTexture(nil, "BACKGROUND")
-    row.bg:SetAllPoints()
-    row.bg:SetColorTexture(0.16, 0.11, 0.06, 0.45)
-    row.bg:Hide()
-    row.band = row:CreateTexture(nil, "ARTWORK")
-    row.band:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-    row.band:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-    if row.band.SetWidth then row.band:SetWidth(3) end
-    row.band:SetColorTexture(0.30, 0.85, 0.40, 1)
-    row.band:Hide()
-    local hover = row:CreateTexture(nil, "HIGHLIGHT")
-    hover:SetAllPoints()
-    hover:SetColorTexture(1, 0.82, 0.2, 0.08)
-    row.hover = hover
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
@@ -113,10 +99,11 @@ local function createRow(content, index)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.texts = { name = fontString(row, "GameFontHighlight", "LEFT") }
     for _, column in ipairs(COLUMNS) do row.texts[column.key] = fontString(row, "GameFontHighlightSmall", "RIGHT") end
-    row.buy = addon.Widgets.frame("Button", nil, row, "UIPanelButtonTemplate")
-    row.buy:SetSize(BUY_WIDTH - 6, 20)
+    row.buy = addon.AuctionSkin.Button(row, "", BUY_WIDTH - 6, function(self)
+        addon.Sniper:buy(self:GetParent().entry, IsShiftKeyDown())
+    end)
+    row.buy:SetHeight(20)
     row.buy:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    row.buy:SetScript("OnClick", function(self) addon.Sniper:buy(self:GetParent().entry, IsShiftKeyDown()) end)
     row.stateText = fontString(row, "GameFontHighlightSmall", "RIGHT")
     row.stateText:SetSize(BUY_WIDTH - 6, 20)
     row.stateText:SetPoint("RIGHT", row, "RIGHT", -2, 0)
@@ -138,27 +125,19 @@ local function visibleRows(content)
 end
 
 local function updateScroll(content, total, count, offset)
-    local track, thumb = content.scrollTrack, content.scrollThumb
-    if not track or not thumb then return end
+    local bar = content.scrollBar
+    if not bar then return end
     if total <= count then
-        track:Hide()
-        thumb:Hide()
+        bar:Hide()
         return
     end
-    local trackHeight = math.max(1, (content:GetHeight() or 0) - TOP_ROWS - BOTTOM_SPACE)
-    local thumbHeight = math.max(12, math.floor(trackHeight * count / total + 0.5))
-    if thumbHeight > trackHeight then thumbHeight = trackHeight end
-    local maxOffset = math.max(1, total - count)
-    local travel = math.max(0, trackHeight - thumbHeight)
-    local y = math.floor(travel * (offset / maxOffset) + 0.5)
-    if track.ClearAllPoints then track:ClearAllPoints() end
-    track:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
-    track:SetSize(4, trackHeight)
-    track:Show()
-    if thumb.ClearAllPoints then thumb:ClearAllPoints() end
-    thumb:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -(TOP_ROWS + y))
-    thumb:SetSize(4, thumbHeight)
-    thumb:Show()
+    local trackHeight = math.max(24, count * ROW_HEIGHT)
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -TOP_ROWS)
+    bar:SetSize(8, trackHeight)
+    bar:SetRange(total, count)
+    bar:SetValue(offset, true)
+    bar:Show()
 end
 
 -- ---------------------------------------------------------------------------
@@ -368,7 +347,24 @@ function ShoppingUI:render()
     content.status:SetText(string.format(L.SHOP_STATUS, #source, offered))
 
     local positions, nameRight = layout(content:GetWidth() - 16)
-    placeColumns(content.header, content.headers, positions, nameRight, 0, 16)
+    for key, button in pairs(content.headers) do
+        local x = positions[key]
+        button:ClearAllPoints()
+        if key == "name" then
+            button:SetPoint("LEFT", content.header, "LEFT", 0, 0)
+            button:SetWidth(math.max(NAME_MIN + 28, content.header:GetWidth() - nameRight))
+            button:Show()
+        elseif x then
+            button:SetPoint("RIGHT", content.header, "RIGHT", -x, 0)
+            button:SetWidth((function()
+                for _, column in ipairs(COLUMNS) do if column.key == key then return column.width end end
+                return 1
+            end)())
+            button:Show()
+        else
+            button:Hide()
+        end
+    end
 
     local ids = {}
     for i = 1, math.max(count, #self.rows) do
@@ -389,34 +385,17 @@ function ShoppingUI:render()
             row.texts.min:SetText(entry.min and money(entry.min) or "—")
             row.texts.cost:SetText(entry.buyQty > 0 and money(entry.buyCost) or "")
             if entry.buyQty > 0 then
-                row.bg:SetColorTexture(0.09, 0.16, 0.10, 0.55)
-                row.bg:Show()
-                row.band:Show()
                 row.buy:Show()
                 row.stateText:Hide()
                 local label, clickable = addon.Sniper.buyLabel(entry)
                 row.buy:SetText(label)
                 row.buy:SetEnabled(clickable)
             elseif entry.wanted == 0 then
-                row.band:Hide()
-                if row.index % 2 == 0 then
-                    row.bg:SetColorTexture(0.16, 0.11, 0.06, 0.45)
-                    row.bg:Show()
-                else
-                    row.bg:Hide()
-                end
                 row.buy:Show()
                 row.stateText:Hide()
                 row.buy:SetText(L.SHOP_DONE)
                 row.buy:SetEnabled(false)
             else
-                row.band:Hide()
-                if row.index % 2 == 0 then
-                    row.bg:SetColorTexture(0.16, 0.11, 0.06, 0.45)
-                    row.bg:Show()
-                else
-                    row.bg:Hide()
-                end
                 row.buy:Hide()
                 row.buy:SetEnabled(false)
                 row.stateText:Show()
@@ -464,20 +443,13 @@ end
 local function buildContent(auction)
     local content = CreateFrame("Frame", "GoldPilotShoppingContentFrame", auction)
     content:Hide()
-    local ok, inset = pcall(CreateFrame, "Frame", nil, content, "InsetFrameTemplate")
-    if ok and inset then
-        inset:SetAllPoints()
-        inset:SetFrameLevel(content:GetFrameLevel())
-        local fill = inset:CreateTexture(nil, "BACKGROUND")
-        fill:SetAllPoints()
-        fill:SetColorTexture(0.05, 0.035, 0.02, 0.85)
-        content.background = fill
-    else
-        local fill = content:CreateTexture(nil, "BACKGROUND")
-        fill:SetAllPoints()
-        fill:SetColorTexture(0.05, 0.035, 0.02, 0.85)
-        content.background = fill
-    end
+    content.panel = addon.AuctionSkin.Panel(content)
+    content.panel:SetAllPoints(content)
+
+    content.metricsBand = addon.AuctionSkin.Panel(content)
+    content.metricsBand:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -4)
+    content.metricsBand:SetPoint("TOPRIGHT", content, "TOPRIGHT", -6, -4)
+    content.metricsBand:SetHeight(54)
 
     content.metrics = addon.Widgets.metrics(content, {})
     content.metrics:ClearAllPoints()
@@ -487,11 +459,8 @@ local function buildContent(auction)
     content.status:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -66)
     content.status:SetPoint("RIGHT", content, "RIGHT", -236, 0)
 
-    content.addButton = addon.Widgets.frame("Button", nil, content, "UIPanelButtonTemplate")
-    content.addButton:SetSize(110, 22)
+    content.addButton = addon.AuctionSkin.Button(content, L.SHOP_ADD, 110, pickCursor)
     content.addButton:SetPoint("TOPRIGHT", content, "TOPRIGHT", -8, -62)
-    content.addButton:SetText(L.SHOP_ADD)
-    content.addButton:SetScript("OnClick", pickCursor)
     content.addButton:SetScript("OnReceiveDrag", pickCursor)
     content.blacklistButton = addon.BlacklistUI.button(content)
     content.blacklistButton:SetPoint("RIGHT", content.addButton, "LEFT", -6, 0)
@@ -506,30 +475,19 @@ local function buildContent(auction)
     content.filterHint = content.filterBox.hint
     content.filterClear = content.filterBox.clearButton
 
-    -- Cabecera con los mismos anclajes que las filas, para que las columnas coincidan.
-    local header = CreateFrame("Frame", nil, content)
-    header:SetHeight(16)
+    local headerColumns = { { key = "name", label = L.COL_ITEM, width = 150, justify = "LEFT" } }
+    for _, column in ipairs(COLUMNS) do
+        headerColumns[#headerColumns + 1] = { key = column.key, label = L[column.label], width = column.width,
+            justify = "RIGHT" }
+    end
+    local header = addon.AuctionSkin.Header(content, headerColumns)
     header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -114)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
-    local headerFill = header:CreateTexture(nil, "BACKGROUND")
-    headerFill:SetAllPoints()
-    headerFill:SetColorTexture(0.16, 0.11, 0.06, 0.95)
-    local headerLine = header:CreateTexture(nil, "ARTWORK")
-    headerLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
-    headerLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
-    headerLine:SetHeight(1)
-    headerLine:SetColorTexture(0.52, 0.40, 0.24, 0.8)
-    header.background = headerFill
-    header.line = headerLine
     content.header = header
-    content.headers = { name = fontString(header, "GameFontNormalSmall", "LEFT") }
-    content.headers.name:SetText(L.COL_ITEM)
-    for _, column in ipairs(COLUMNS) do
-        content.headers[column.key] = fontString(header, "GameFontNormalSmall", "RIGHT")
-        content.headers[column.key]:SetText(L[column.label])
-    end
+    content.headers = { name = header.name }
+    for _, column in ipairs(COLUMNS) do content.headers[column.key] = header[column.key] end
 
-    content.empty = fontString(content, "GameFontDisable", "CENTER")
+    content.empty = addon.AuctionSkin.EmptyText(content, L.SHOP_EMPTY)
     content.empty:SetPoint("TOP", content, "TOP", 0, -(TOP_ROWS + 20))
     content.empty:SetText(L.SHOP_EMPTY)
     content.hint = fontString(content, "GameFontDisableSmall", "LEFT")
@@ -538,12 +496,12 @@ local function buildContent(auction)
     content.page = fontString(content, "GameFontHighlightSmall", "RIGHT")
     content.page:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -12, 10)
 
-    content.scrollTrack = content:CreateTexture(nil, "OVERLAY")
-    content.scrollTrack:SetColorTexture(0.05, 0.035, 0.02, 0.85)
-    content.scrollTrack:Hide()
-    content.scrollThumb = content:CreateTexture(nil, "OVERLAY")
-    content.scrollThumb:SetColorTexture(0.45, 0.35, 0.22, 0.95)
-    content.scrollThumb:Hide()
+    content.scrollBar = addon.AuctionSkin.ScrollBar(content)
+    content.scrollBar.onValueChanged = function(value)
+        ShoppingUI.offset = value
+        ShoppingUI.dirty = true
+        ShoppingUI:render()
+    end
 
     content:EnableMouseWheel(true)
     content:SetScript("OnMouseWheel", function(_, delta)
