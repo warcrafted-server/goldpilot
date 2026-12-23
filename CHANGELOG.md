@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.6] - 2026-12-23
+
+Versión de parche: aspecto.
+
+### Cambiado
+- Icono nuevo, pintado al estilo de los iconos del juego.
+
 ## [0.80.5] - 2026-12-23
 
 Versión de parche: aspecto.
