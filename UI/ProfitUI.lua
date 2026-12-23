@@ -170,11 +170,13 @@ local function buildContent(parent, name)
     content.offset = 0
     content.rows = {}
     content:Hide()
-    content.panel = addon.AuctionSkin.Panel(content)
+    local native = name == nil
+    local panel = native and addon.Native.Panel(content, "list") or addon.AuctionSkin.Panel(content)
+    content.panel = panel
     content.panel:SetAllPoints(content)
 
     -- Franja con el fondo de las listas nativas para que las cifras no floten sobre el vacío.
-    content.metricsBand = addon.AuctionSkin.Panel(content)
+    content.metricsBand = native and addon.Native.Panel(content, "list") or addon.AuctionSkin.Panel(content)
     content.metricsBand:SetPoint("TOPLEFT", content, "TOPLEFT", 6, -4)
     content.metricsBand:SetPoint("TOPRIGHT", content, "TOPRIGHT", -6, -4)
     content.metricsBand:SetHeight(54)

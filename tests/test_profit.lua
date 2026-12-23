@@ -258,6 +258,8 @@ return {
         assert(not addon.Tabs.anyShown(), "es pasiva: no arranca la vigilancia")
         ui:render(ui.frame)
         assert(ui.frame.rows[1] and ui.frame.rows[1].entry ~= nil)
+        assert(ui.frame.panel.background and ui.frame.metricsBand.background,
+            "la pestaña de ganancias de la subasta mantiene los paneles AuctionSkin")
         assert(ui.frame.status:GetText():find(addon.L.PROFIT_PERIOD_TODAY, 1, true) ~= nil)
         local labels = {}
         for _, entry in ipairs(ui.frame.periodButton.getOptions()) do labels[entry.value] = entry.label end
@@ -284,6 +286,10 @@ return {
         assert(ui.mainFrame and not ui.mainFrame.hidden)
         ui:render(ui.mainFrame)
         assert(ui.mainFrame.rows[1] and ui.mainFrame.rows[1].entry ~= nil)
+        assert(ui.mainFrame.panel.bg and ui.mainFrame.metricsBand.bg,
+            "la ventana principal usa paneles nativos marrones")
+        assert(ui.mainFrame.headers.name.wordWrap == false and ui.mainFrame.headers.profit.wordWrap == false,
+            "cabeceras del informe en una línea")
         assert(ui.mainFrame.headers.profit.value == addon.L.PROFIT_COL_PROFIT)
         assert(ui.mainFrame.periodButton and not ui.mainFrame.periodButtons)
         assert(ui.mainFrame.rows[1].selection ~= nil)

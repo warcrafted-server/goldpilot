@@ -15,6 +15,8 @@ return {
         assert(#header.buttons == 2 and header.name.column.key == "name")
         assert(header.price.sortArrow:IsShown())
         assert(header.price.label:GetText() == "Precio")
+        assert(header.price.label.wordWrap == false, "el rótulo de la cabecera se mantiene en una línea")
+        assert(header.price.label.point[4] == -16, "el rótulo deja sitio para la flecha")
 
         local row = addon.AuctionSkin.Row(parent)
         assert(row:GetHeight() == 21 and row.selection.color[1] == 0.06 and row.highlight.color[1] == 0.06)

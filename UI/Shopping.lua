@@ -352,12 +352,12 @@ function ShoppingUI:render()
         button:ClearAllPoints()
         if key == "name" then
             button:SetPoint("LEFT", content.header, "LEFT", 0, 0)
-            button:SetWidth(math.max(NAME_MIN + 28, content.header:GetWidth() - nameRight))
+            button:SetWidth(math.max(NAME_MIN + 28, content.header:GetWidth() - nameRight + 3))
             button:Show()
         elseif x then
-            button:SetPoint("RIGHT", content.header, "RIGHT", -x, 0)
+            button:SetPoint("RIGHT", content.header, "RIGHT", -(x - 3), 0)
             button:SetWidth((function()
-                for _, column in ipairs(COLUMNS) do if column.key == key then return column.width end end
+                for _, column in ipairs(COLUMNS) do if column.key == key then return column.width + 6 end end
                 return 1
             end)())
             button:Show()
@@ -480,7 +480,10 @@ local function buildContent(auction)
         headerColumns[#headerColumns + 1] = { key = column.key, label = L[column.label], width = column.width,
             justify = "RIGHT" }
     end
+    headerColumns[#headerColumns + 1] = { key = "action", label = "", width = BUY_WIDTH + 5 }
     local header = addon.AuctionSkin.Header(content, headerColumns)
+    header.action:ClearAllPoints()
+    header.action:SetPoint("TOPRIGHT", header, "TOPRIGHT", 0, 0)
     header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -114)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     content.header = header

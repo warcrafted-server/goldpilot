@@ -53,6 +53,11 @@ end
 return {
     ["fabricar lista las recetas por ganancia, marca la habilidad y deja sin precio al final"] = function(addon, mock)
         local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
+        local originalTexture = C_Texture
+        C_Texture = { GetAtlasInfo = function(name)
+            return { file = 1234, leftTexCoord = 0, rightTexCoord = 1,
+                topTexCoord = 0, bottomTexCoord = 1, width = 64, height = 32 }
+        end }
         setup(addon, mock)
         addon.Main:show()
         addon.Main.tabsBar:select("craft")
@@ -66,9 +71,14 @@ return {
         assert(rows[1].right == addon.Theme.money(2000 * 0.95 - 1600), "ganancia neta con la comisión descontada")
         assert(rows[3].right == addon.L.CRAFT_NO_PRICE)
         assert(ui.professionButton:GetText():find("Peletería 148/225", 1, true))
+        assert(ui.widgets.list.data[1].card == "Profession-background-card-leatherworking",
+            "la receta usa la ilustración del oficio")
+        ui.widgets.list:_renderDetail(ui.widgets.list.data[1])
+        assert(ui.widgets.detail.card == "Profession-background-card-leatherworking",
+            "la ficha muestra la ilustración del oficio")
         local text = detailText(ui.widgets.list)
         assert(text:find(addon.Theme.money(1600), 1, true) and text:find(addon.L.CRAFT_SRC_VENDOR, 1, true))
-        GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
+        GoldPilotDB, GoldPilotCharDB, C_Texture = originalDB, originalCharDB, originalTexture
     end,
 
     ["fabricar sin recetas guardadas explica qué hacer"] = function(addon, mock)

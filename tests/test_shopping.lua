@@ -148,6 +148,8 @@ return {
         assert(content.panel and content.metricsBand and content.header.name.column.key == "name"
             and content.scrollBar and content.empty:GetText() == addon.L.SHOP_EMPTY,
             "usa el kit visual de la casa de subastas")
+        assert(content.headers.name.width >= 150 and content.headers.max.label.wordWrap == false
+            and content.headers.wanted.label.wordWrap == false, "cabeceras en una línea con objeto expandido")
         assert(content.background == nil and content.scrollTrack == nil, "sin inset ni barra propia")
 
         addon.Scanner.house().byItem[2592] = { 125, 10 }

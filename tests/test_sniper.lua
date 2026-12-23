@@ -119,6 +119,10 @@ return {
         assert(addon.Sniper.frame:IsShown(), "al pulsar la pestaña se ve el contenido")
         assert(addon.Sniper.frame.panel and addon.Sniper.frame.metricsBand, "fondo y resumen usan paneles AuctionSkin")
         assert(addon.Sniper.frame.header.name and addon.Sniper.frame.scrollBar, "cabecera y barra usan AuctionSkin")
+        assert(addon.Sniper.frame.headers.margin.label.wordWrap == false
+            and addon.Sniper.frame.headers.vendor.label.wordWrap == false, "rótulos en una línea")
+        assert(addon.Sniper.frame.headers.margin.width >= 64 and addon.Sniper.frame.headers.vendor.width >= 72,
+            "las columnas caben en español")
         assert(not addon.Sniper.frame.background, "sin fondo propio")
         addon.Sniper:render()
         assert(#addon.Sniper.rows > 0 and addon.Sniper.rows[1].deal ~= nil, "filas con gangas")

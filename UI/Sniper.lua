@@ -344,12 +344,12 @@ end
 
 -- Columnas numéricas, de derecha a izquierda; las de prioridad 2 se ocultan si no caben.
 local COLUMNS = {
-    { key = "margin", label = "COL_MARGIN", width = 46, priority = 1 },
+    { key = "margin", label = "COL_MARGIN", width = 64, priority = 1 },
     { key = "profit", label = "COL_PROFIT", width = 82, priority = 1 },
     { key = "cost", label = "COL_COST", width = 84, priority = 2 },
-    { key = "vendor", label = "COL_VENDOR", width = 80, priority = 2 },
-    { key = "price", label = "COL_PRICE", width = 80, priority = 1 },
-    { key = "qty", label = "COL_QTY", width = 40, priority = 1 },
+    { key = "vendor", label = "COL_VENDOR", width = 72, priority = 2 },
+    { key = "price", label = "COL_PRICE", width = 90, priority = 1 },
+    { key = "qty", label = "COL_QTY", width = 52, priority = 1 },
 }
 local BUY_WIDTH, NAME_MIN = 108, 150
 local SORT_FIELDS = { qty = "buyQty", price = "min", profit = "buyProfit" }
@@ -587,14 +587,17 @@ function Sniper:render()
     header.name.label:SetPoint("RIGHT", header.name, "RIGHT", -6, 0)
     header.name:ClearAllPoints()
     header.name:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 0)
-    header.name:SetPoint("TOPRIGHT", header, "TOPRIGHT", -nameRight, 0)
+    header.name:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(nameRight - 3), 0)
+    header.action:ClearAllPoints()
+    header.action:SetPoint("TOPRIGHT", header, "TOPRIGHT", 0, 0)
+    header.action:SetWidth(BUY_WIDTH + 5)
     for _, column in ipairs(COLUMNS) do
         local button = content.headers[column.key]
         local x = positions[column.key]
         button:ClearAllPoints()
         if x then
-            button:SetPoint("TOPRIGHT", header, "TOPRIGHT", -x, 0)
-            button:SetWidth(column.width)
+            button:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(x - 3), 0)
+            button:SetWidth(column.width + 6)
             button:Show()
         else
             button:Hide()
@@ -710,6 +713,7 @@ local function buildContent(auction)
                 Sniper:render()
             end or nil }
     end
+    headerColumns[#headerColumns + 1] = { key = "action", label = "", width = BUY_WIDTH + 5 }
     local header = addon.AuctionSkin.Header(content, headerColumns)
     header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -70)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)

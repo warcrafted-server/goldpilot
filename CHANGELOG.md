@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.79.0] - 2026-12-23
+
+Versión menor: correcciones visuales en Ganancias, cabeceras de subasta e ilustración de Fabricar.
+
+### Cambiado
+- Ganancias de la ventana principal usa paneles nativos marrones.
+
+### Corregido
+- Las cabeceras de la subasta mantienen sus rótulos en una línea, dejan sitio a la flecha y llenan el ancho disponible.
+- Fabricar muestra la ilustración del oficio de cada receta seleccionada.
+
 ## [0.78.1] - 2026-12-23
 
 Versión de parche: fondos.

@@ -545,7 +545,7 @@ addon.LocaleRegister("esES", {
     COL_ITEM = "Objeto",
     COL_QTY = "Uds.",
     COL_PRICE = "Precio/ud.",
-    COL_VENDOR = "Vendedor/ud.",
+    COL_VENDOR = "Vend./ud.",
     COL_COST = "Coste",
     COL_PROFIT = "Ganas",
     COL_MARGIN = "Margen",

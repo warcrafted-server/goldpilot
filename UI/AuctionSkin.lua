@@ -100,7 +100,8 @@ function Skin.Header(parent, columns)
         button.label:SetText(column.label or "")
         button.label:SetJustifyH(column.justify or "LEFT")
         button.label:SetPoint("LEFT", button, "LEFT", 6, 0)
-        button.label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+        if button.label.SetWordWrap then button.label:SetWordWrap(false) end
+        button.label:SetPoint("RIGHT", button, "RIGHT", -16, 0)
         button.sortArrow = button:CreateTexture(nil, "OVERLAY")
         if N and N.HasAtlas and N.HasAtlas("auctionhouse-ui-sortarrow") then
             button.sortArrow:SetAtlas("auctionhouse-ui-sortarrow")
