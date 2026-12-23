@@ -18,7 +18,7 @@ TAM_PNG = (720, 968)  # 360:484
 TAM_TGA = (512, 512)
 # El dibujo se funde con el marrón de las fichas de oficio para que no compita con el texto.
 FONDO = (26, 16, 8, 255)
-FUERZA = 0.4
+FUERZA = 0.25
 
 
 def guardar_tga_rgba_sin_rle(imagen: Image.Image, destino: Path) -> None:

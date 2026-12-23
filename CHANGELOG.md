@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.78.1] - 2026-12-23
+
+Versión de parche: fondos.
+
+### Corregido
+- Las ilustraciones de las fichas quedan más atenuadas, como las de profesiones.
+
 ## [0.78.0] - 2026-12-23
 
 Versión menor: mejoras visuales y todas las profesiones en Fabricar.
