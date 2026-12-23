@@ -1,5 +1,5 @@
 -- Catálogo oficial de recetas, vendedores e instructores generado desde wowdata.
--- Generado: 2026-12-23 | Origen: db2, forever, juego (sin datos de terceros/Questie)
+-- Generado: 2026-12-23 | Origen: db2, forever, juego, limitado (sin datos de terceros/Questie)
 -- Recetas: 2103 | Reactivos de vendedor: 114
 local _, addon = ...
 

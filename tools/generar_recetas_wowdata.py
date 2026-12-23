@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera Data/RecipesCatalog.lua desde wowdata (solo origen oficial db2/forever/juego).
+"""Genera Data/RecipesCatalog.lua desde wowdata (solo origen oficial db2/forever/juego/limitado).
 
 Extrae recetas de fabricación con sus 4 umbrales de habilidad, reactivos, vendedores de
 recetas (con UiMapID y coordenadas), instructores y precios oficiales de reactivos de
@@ -12,7 +12,7 @@ import sqlite3
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB = r"C:\Users\msanc\Documents\Projectes\Wow\wowdata\datos\wow.sqlite"
-ALLOWED_ORIGINS = ("db2", "forever", "juego")
+ALLOWED_ORIGINS = ("db2", "forever", "juego", "limitado")
 CRAFT_PROFESSIONS = (40, 129, 164, 165, 171, 185, 186, 197, 202, 333)
 
 
@@ -328,7 +328,7 @@ def format_vendor(v):
 def render_catalog(data, fecha):
     lines = [
         "-- Catálogo oficial de recetas, vendedores e instructores generado desde wowdata.",
-        "-- Generado: %s | Origen: db2, forever, juego (sin datos de terceros/Questie)" % fecha,
+        "-- Generado: %s | Origen: db2, forever, juego, limitado (sin datos de terceros/Questie)" % fecha,
         "-- Recetas: %d | Reactivos de vendedor: %d" % (data["totalRecipes"], len(data["vendorReagents"])),
         "local _, addon = ...",
         "",
