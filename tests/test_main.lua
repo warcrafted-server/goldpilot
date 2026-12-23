@@ -232,6 +232,80 @@ return {
         assert(search:HasFocus() == false and search.border.top.color[1] == 0.45
             and search.placeholder.hidden == false)
     end,
+    ["lista usa los atlas del juego y el respaldo sigue igual sin ellos"] = function(addon, mock)
+        mock.combat = false
+        local previousTexture = C_Texture
+        local ok, err = pcall(function()
+            C_Texture = { GetAtlasInfo = function(name)
+                if name == "Professions_Recipe_Hover" or name == "Professions_Recipe_Active" then
+                    return { width = 32, height = 32 }
+                end
+            end }
+            local parent = CreateFrame("Frame")
+            local selected
+            local list = addon.Widgets.list(parent, function(data) selected = data end, 320)
+            list:setRows({
+                { text = "Uno" },
+                { text = "Dos", color = { 1, 0.5, 0 } },
+                { text = "Tres", icon = "Interface/Icons/x", accent = { 0.2, 0.4, 0.6 } },
+            })
+            local first, second = list.rows[1], list.rows[2]
+            assert(first.highlight.atlas == "Professions_Recipe_Hover")
+            assert(first.divider.hidden == true)
+            assert(first.band.hidden == true)
+            assert(first.text.color[1] == 0.89 and first.text.color[2] == 0.86 and first.text.color[3] == 0.84)
+            assert(second.text.color[1] == 1 and second.text.color[2] == 0.5)
+            first.scripts.OnClick(first)
+            assert(selected and selected.text == "Uno")
+            assert(first.background.atlas == "Professions_Recipe_Active" and first.band.hidden == true)
+            assert(list.rows[3].band.hidden == true)
+        end)
+        C_Texture = previousTexture
+        if not ok then error(err) end
+    end,
+    ["searchBox usa SearchBoxTemplate con Instructions y ClearButton si existe"] = function(addon, mock)
+        mock.combat = false
+        local previousCreateFrame, previousTexture = CreateFrame, C_Texture
+        local ok, err = pcall(function()
+            CreateFrame = function(kind, name, parent, template)
+                local frame = previousCreateFrame(kind, name, parent, template)
+                if template == "SearchBoxTemplate" then
+                    frame.Instructions = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+                    frame.ClearButton = previousCreateFrame("Button", nil, frame)
+                end
+                return frame
+            end
+            local parent = CreateFrame("Frame")
+            local changes = {}
+            local search = addon.Widgets.searchBox(parent, 220, "Buscar", function(value)
+                changes[#changes + 1] = value
+            end)
+            assert(search.template == "SearchBoxTemplate")
+            assert(search.width == 220 and search.height == 20)
+            assert(search.fill == nil and search.border == nil)
+            assert(search.placeholder == search.Instructions and search.hint == search.Instructions)
+            assert(search.placeholder.value == "Buscar" and not search.placeholder.hidden)
+            assert(search.edit == search and search.editBox == search)
+            assert(search.clear == search.ClearButton and search.clearButton == search.ClearButton)
+            search.scripts.OnEditFocusGained(search)
+            assert(search.placeholder.hidden == true)
+            search:SetText("oro")
+            search.scripts.OnTextChanged(search)
+            assert(#changes == 1 and changes[1] == "oro")
+            assert(search.placeholder.hidden == true)
+            search.scripts.OnEditFocusLost(search)
+            assert(search.placeholder.hidden == true)
+            search.scripts.OnEscapePressed(search)
+            assert(search.focused == false and search:GetText() == "")
+            assert(#changes == 2 and changes[2] == "")
+            assert(search.placeholder.hidden == false)
+            search.scripts.OnTextChanged(search)
+            assert(#changes == 3 and changes[3] == "")
+        end)
+        CreateFrame = previousCreateFrame
+        C_Texture = previousTexture
+        if not ok then error(err) end
+    end,
     ["goldButton usa degradado, borde dorado y alterna habilitado"] = function(addon)
         local parent = CreateFrame("Frame")
         local button = addon.Widgets.goldButton(parent, 140, 26, "Aplicar")

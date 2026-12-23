@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.64.1] - 2026-12-23
+
+Versión de parche: ajuste visual.
+
+### Cambiado
+- Listas y buscador con las piezas del juego: filas iluminadas y seleccionadas como en la ventana de profesiones, letra gris claro sin sombra y buscador con la lupa y el botón de borrar del juego.
+
 ## [0.64.0] - 2026-12-23
 
 Versión menor: nuevo aspecto de la ventana.

@@ -104,21 +104,6 @@ local function cropIcon(texture)
     if texture.SetTexCoord then texture:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 end
 
-local function hoverGlow(button)
-    local glow = button:CreateTexture(nil, "HIGHLIGHT")
-    glow:SetAllPoints()
-    glow:SetColorTexture(1, 0.82, 0.2, 0.08)
-end
-
-local function selectionBand(button)
-    local band = button:CreateTexture(nil, "ARTWORK")
-    band:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
-    band:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
-    if band.SetWidth then band:SetWidth(3) end
-    band:SetColorTexture(0.9, 0.72, 0.29, 1)
-    return band
-end
-
 local function hasAtlas(name)
     if type(name) ~= "string" then return false end
     if type(C_Texture) ~= "table" or type(C_Texture.GetAtlasInfo) ~= "function" then return false end
@@ -132,7 +117,26 @@ local function setAtlas(texture, name, useSize)
     return ok
 end
 
+local function hoverGlow(button, atlas)
+    local glow = button:CreateTexture(nil, "HIGHLIGHT")
+    glow:SetAllPoints()
+    if atlas and setAtlas(glow, atlas) then return glow end
+    glow:SetColorTexture(1, 0.82, 0.2, 0.08)
+    return glow
+end
+
+local function selectionBand(button)
+    local band = button:CreateTexture(nil, "ARTWORK")
+    band:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+    band:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    if band.SetWidth then band:SetWidth(3) end
+    band:SetColorTexture(0.9, 0.72, 0.29, 1)
+    return band
+end
+
 local LIST_BG_ATLAS = "Professions-background-summarylist"
+local ROW_HOVER_ATLAS = "Professions_Recipe_Hover"
+local ROW_ACTIVE_ATLAS = "Professions_Recipe_Active"
 -- Marco interior de los paneles: esquinas de 6 px y bordes de 3 px.
 local INNER = {
     { "UI-Frame-InnerTopLeft", "TOPLEFT" }, { "UI-Frame-InnerTopRight", "TOPRIGHT" },
@@ -205,9 +209,11 @@ end
 
 local TEXT_COLOR = ROW_COLOR
 
-local function text(parent, value, size, color)
-    local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if label.SetFont then label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), size or 12, "") end
+local function text(parent, value, size, color, fontObject)
+    local label = parent:CreateFontString(nil, "OVERLAY", fontObject or "GameFontNormal")
+    if not fontObject or type(_G[fontObject]) ~= "table" then
+        if label.SetFont then label:SetFont((STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"), size or 12, "") end
+    end
     if label.SetTextColor then label:SetTextColor(unpack(color or ROW_COLOR)) end
     label:SetText(value or "")
     return label
@@ -449,6 +455,8 @@ end
 
 function Widgets.list(parent, onSelect, width)
     width = width or 320
+    -- Las filas de la lista de recetas del juego; sin sus atlas se queda el aspecto propio.
+    local nativeRows = hasAtlas(ROW_HOVER_ATLAS) and hasAtlas(ROW_ACTIVE_ATLAS)
     local scroll = frame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 16, -84)
     scroll:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 16, 16)
@@ -474,7 +482,7 @@ function Widgets.list(parent, onSelect, width)
     local function createRow(index)
         local row = frame("Button", nil, content)
         row:SetSize(width - 4, 28)
-        row.text = text(row, "", 12)
+        row.text = text(row, "", 12, nil, nativeRows and "GameFontHighlight_NoShadow" or nil)
         row.rightText = text(row, "", 11)
         row.rightText:SetPoint("RIGHT", row, "RIGHT", -6, 0)
         row.tagBg = row:CreateTexture(nil, "BORDER")
@@ -493,14 +501,19 @@ function Widgets.list(parent, onSelect, width)
         row.divider:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
         row.divider:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
         if row.divider.SetHeight then row.divider:SetHeight(1) end
-        row.divider:SetColorTexture(unpack(RULE))
+        if nativeRows then
+            row.divider:Hide()
+        else
+            row.divider:SetColorTexture(unpack(RULE))
+        end
         row.iconBorder = row:CreateTexture(nil, "BORDER")
         if row.iconBorder.SetSize then row.iconBorder:SetSize(22, 22) end
         row.iconBorder:SetPoint("LEFT", row, "LEFT", 7, 0)
         row.iconBorder:SetColorTexture(unpack(BORDER_DIM))
         row.iconBorder:Hide()
         row.band = selectionBand(row)
-        hoverGlow(row)
+        if nativeRows then row.band:Hide() end
+        row.highlight = hoverGlow(row, nativeRows and ROW_HOVER_ATLAS or nil)
         row:SetScript("OnClick", function(self)
             if inCombat() then return end
             scroll.selected = self.data.key or self.dataIndex
@@ -566,14 +579,22 @@ function Widgets.list(parent, onSelect, width)
                 row.iconBorder:Hide()
             end
             if scroll.selected ~= nil and (data.key or dataIndex) == scroll.selected then
-                applyGradient(row.background, "HORIZONTAL", ROW_SELECTED, ROW_SELECTED)
-                row.band:SetColorTexture(0.9, 0.72, 0.29, 1)
-                row.band:Show()
+                if nativeRows then
+                    setAtlas(row.background, ROW_ACTIVE_ATLAS)
+                    row.background:Show()
+                    row.band:Hide()
+                else
+                    applyGradient(row.background, "HORIZONTAL", ROW_SELECTED, ROW_SELECTED)
+                    row.band:SetColorTexture(0.9, 0.72, 0.29, 1)
+                    row.band:Show()
+                end
             else
                 local shade = dataIndex % 2 == 0 and 0.105 or 0.13
                 local plain = { shade, shade * 0.78, shade * 0.55, 0.8 }
                 applyGradient(row.background, "HORIZONTAL", plain, plain)
-                if data.accent then
+                if nativeRows then
+                    row.band:Hide()
+                elseif data.accent then
                     row.band:SetColorTexture(unpack(data.accent))
                     row.band:Show()
                 else
@@ -1038,6 +1059,74 @@ end
 
 -- Caja de busqueda del Boceto 1: fondo oscuro, borde que se enciende al enfocar y limpieza rapida.
 function Widgets.searchBox(parent, width, placeholder, onChange)
+    local edit = frame("EditBox", nil, parent, "SearchBoxTemplate")
+    if edit and edit.Instructions then
+        local box = edit
+        box:SetSize(width or 190, 20)
+        if box.SetHeight then box:SetHeight(20) end
+        if box.SetAutoFocus then box:SetAutoFocus(false) end
+        if box.Instructions.SetText then box.Instructions:SetText(placeholder or "") end
+        box.placeholder = box.Instructions
+        box.hint = box.Instructions
+        if box.ClearButton then
+            box.clear = box.ClearButton
+            box.clearButton = box.ClearButton
+        end
+        box.edit = box
+        box.editBox = box
+        local focused = false
+        local changeCount = 0
+        local hasPlaceholder = (placeholder or "") ~= ""
+        local function refreshPlaceholder()
+            if not box.Instructions then return end
+            local empty = (box:GetText() or "") == ""
+            local hasFocus = focused or (box.HasFocus and box:HasFocus()) == true
+            if empty and not hasFocus and hasPlaceholder then
+                if box.Instructions.Show then box.Instructions:Show() end
+            elseif box.Instructions.Hide then
+                box.Instructions:Hide()
+            end
+        end
+        box.updateVisual = refreshPlaceholder
+        local function notify(self)
+            changeCount = changeCount + 1
+            self.changeCount = changeCount
+            refreshPlaceholder()
+            if onChange then onChange(self:GetText() or "") end
+        end
+        local function hook(script, handler)
+            if box.HookScript then box:HookScript(script, handler)
+            elseif box.SetScript then box:SetScript(script, handler) end
+        end
+        hook("OnTextChanged", function(self)
+            notify(self)
+        end)
+        hook("OnEditFocusGained", function()
+            focused = true
+            refreshPlaceholder()
+        end)
+        hook("OnEditFocusLost", function()
+            focused = false
+            refreshPlaceholder()
+        end)
+        hook("OnEscapePressed", function(self)
+            if self.ClearFocus then self:ClearFocus() end
+            focused = false
+            if (self:GetText() or "") ~= "" then
+                local before = changeCount
+                self:SetText("")
+                if changeCount == before then
+                    notify(self)
+                else
+                    refreshPlaceholder()
+                end
+            else
+                refreshPlaceholder()
+            end
+        end)
+        refreshPlaceholder()
+        return box
+    end
     local box = frame("EditBox", nil, parent)
     box:SetSize(width or 190, 24)
     box:SetAutoFocus(false)
