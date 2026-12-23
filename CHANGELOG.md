@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.66.0] - 2026-12-23
+
+Versión menor: nueva presentación de la pestaña Ahora con el kit nativo y piezas nuevas del kit.
+
+### Añadido
+- `UI/Graphics.lua` con las piezas gráficas del detalle nativo (escena, rejilla de iconos, barras y tarjetas), y `Widgets.CreateScroll`, `Widgets.CreateEmptyState` y `Widgets.TryCreateFrame` para completar el kit nativo.
+
+### Cambiado
+- La pestaña Ahora usa la lista nativa con secciones plegables y ficha de detalle: las tarjetas se agrupan por tipo con su recuento y color, las filas llevan icono, título, subtítulo y ganancia, y los botones de acción pasan a la ficha. Se conservan el ámbito, el aviso de mercado, la selección y el mensaje de vacío.
+
 ## [0.65.0] - 2026-12-23
 
 Versión menor: añade el kit de widgets nativos y pasa resúmenes, selectores y buscadores al aspecto del juego sin romper compatibilidad.

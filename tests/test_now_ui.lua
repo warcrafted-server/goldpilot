@@ -17,54 +17,139 @@ local function card(id, fields)
     return fields
 end
 
-local function lines(panel)
-    local result = {}
-    for _, label in ipairs(panel.labels or {}) do
-        if not label.hidden then result[#result + 1] = label.value end
+local function listWidget(addon)
+    return addon.NowUI.widgets.list
+end
+
+local function modelRows(widget)
+    local rows = {}
+    for _, section in ipairs(widget.model.sections or {}) do
+        for _, row in ipairs(section.rows or {}) do rows[#rows + 1] = row end
     end
-    return table.concat(result, " ")
+    return rows
+end
+
+local function firstRow(widget)
+    return modelRows(widget)[1]
+end
+
+local function renderedRows(widget)
+    local rows = {}
+    for _, row in ipairs(widget.rows.used or {}) do rows[#rows + 1] = row end
+    return rows
+end
+
+local function renderedRow(widget, key)
+    for _, row in ipairs(widget.rows.used or {}) do
+        if row.key == key then return row end
+    end
+end
+
+local function renderedHeader(widget, group)
+    for _, header in ipairs(widget.headers.used or {}) do
+        if header.group == group then return header end
+    end
+end
+
+local function detailText(widget)
+    local parts = {}
+    for _, head in ipairs(widget.heads.used or {}) do parts[#parts + 1] = head.value or "" end
+    for _, paragraph in ipairs(widget.paragraphs.used or {}) do parts[#parts + 1] = paragraph.value or "" end
+    for _, entry in ipairs(widget.entries.used or {}) do
+        parts[#parts + 1] = entry.label.value or ""
+        if entry.meta.value and entry.meta.value ~= "" then parts[#parts + 1] = entry.meta.value end
+        if entry.sub.value and entry.sub.value ~= "" then parts[#parts + 1] = entry.sub.value end
+    end
+    return table.concat(parts, " ")
+end
+
+local function visibleButtons(widget)
+    local result = {}
+    if widget.detail.hidden then return result end
+    for _, button in ipairs(widget.detail.buttons or {}) do
+        if not button.hidden then result[#result + 1] = button end
+    end
+    return result
 end
 
 return {
-    ["Now abre inicialmente y vacía ficha, tarjetas y botón si no hay consejos"] = function(addon)
+    ["Now abre inicialmente y muestra el estado vacío si no hay consejos"] = function(addon)
         GoldPilotDB = { prices = {} }
         addon.Main:show()
         assert(addon.Main.activeTab == "now")
-        assert(addon.Main.pages.now.emptyText.value == addon.L.NOW_EMPTY_SCAN)
-        assert(addon.NowUI.widgets.cards.width == 420 and addon.NowUI.widgets.cards.height == 356)
-        assert(addon.NowUI.widgets.detail.lines and #addon.NowUI.widgets.detail.lines == 0)
-        assert(addon.NowUI.inventoryButton.hidden)
+        local widget = listWidget(addon)
+        assert(widget and addon.NowUI.list == widget)
+        assert(#widget.model.sections == 0)
+        assert(widget.empty.title.value == addon.L.NOW_EMPTY_SCAN and widget.empty.hidden == false)
+        assert(widget.list.hidden == true and widget.detail.hidden == true)
+        assert(addon.NowUI.selected == nil and widget.selectedKey == nil)
+        assert(#visibleButtons(widget) == 0)
         GoldPilotDB.prices = { h = { item = {} } }
         addon.NowUI:refresh()
-        assert(addon.Main.pages.now.emptyText.value == addon.L.NOW_EMPTY)
+        assert(widget.empty.title.value == addon.L.NOW_EMPTY)
     end,
     ["Now conserva la selección, la pinta y la repone cuando desaparece"] = function(addon)
         addon.Main:show()
         setCards(addon, { card("auction"), card("vendor") })
-        local cards = addon.NowUI.widgets.cards
-        assert(cards.selectedKey == "auction||")
-        assert(cards.items[1].fill.color[1] == 0.26)
-        assert(cards.items[2].fill.color[1] == 0.10)
-        assert(cards.items[1].title.wordWrap == false and cards.items[1].reason.wordWrap == false)
-        cards.items[2].scripts.OnClick(cards.items[2])
-        assert(cards.selectedKey == "vendor||")
-        assert(cards.items[2].fill.color[1] == 0.26)
+        local widget = listWidget(addon)
+        assert(widget.selectedKey == "auction||")
+        assert(#widget.model.sections == 2)
+        assert(widget.model.sections[1].key == "auction"
+            and widget.model.sections[1].title == addon.L.NOW_SECTION_AUCTION)
+        assert(#widget.model.sections[1].rows == 1)
+        local auctionRow = renderedRow(widget, "auction||")
+        local vendorRow = renderedRow(widget, "vendor||")
+        assert(auctionRow.selectedTexture.hidden == false and vendorRow.selectedTexture.hidden == true)
+        assert(auctionRow.label.value == string.format(addon.L.NOW_AUCTION, 2))
+        assert(auctionRow.meta.value == "+" .. addon.Theme.money(50))
+        assert(auctionRow.data.subtitle == addon.L.NOW_REASON_AUCTION)
+        assert(auctionRow.icon.texture == "Interface/Icons/INV_Misc_Coin_01")
+        local header = renderedHeader(widget, "auction")
+        assert(header.label.value == addon.L.NOW_SECTION_AUCTION and header.count.value == "1")
+        assert(header.label.color[1] == 0.35 and header.label.color[2] == 0.9 and header.label.color[3] == 0.4)
+        assert(addon.NowUI.selected.card.id == "auction")
+        vendorRow.scripts.OnClick(vendorRow)
+        assert(widget.selectedKey == "vendor||")
+        assert(addon.NowUI.selected.card.id == "vendor")
+        assert(renderedRow(widget, "vendor||").selectedTexture.hidden == false)
         setCards(addon, { card("vendor"), card("auction") })
-        assert(cards.selectedKey == "vendor||")
+        assert(widget.selectedKey == "vendor||")
         setCards(addon, { card("auction") })
-        assert(cards.selectedKey == "auction||")
+        assert(widget.selectedKey == "auction||")
     end,
-    ["Now limita a seis tarjetas y bloquea refresco durante combate"] = function(addon, mock)
+    ["Now pliega y despliega las secciones de la lista"] = function(addon)
         addon.Main:show()
-        local cards = {}
-        for i = 1, 8 do cards[i] = card("kind" .. i) end
+        setCards(addon, { card("auction"), card("vendor") })
+        local widget = listWidget(addon)
+        assert(#renderedRows(widget) == 2)
+        local header = renderedHeader(widget, "auction")
+        assert(header.isCollapsed == false)
+        header.scripts.OnClick(header)
+        assert(widget.collapsed.auction == true)
+        local collapsed = renderedHeader(widget, "auction")
+        assert(collapsed.isCollapsed == true)
+        assert(renderedRow(widget, "auction||") == nil and #renderedRows(widget) == 1)
+        collapsed.scripts.OnClick(collapsed)
+        assert(widget.collapsed.auction == false)
+        assert(renderedRow(widget, "auction||") ~= nil and #renderedRows(widget) == 2)
+    end,
+    ["Now limita a seis filas y bloquea refresco durante combate"] = function(addon, mock)
+        addon.Main:show()
+        local cards = {
+            card("auction"), card("vendor"), card("mail", { count = 1 }),
+            card("mail_other", { char = "Alt1", count = 1 }),
+            card("elsewhere", { char = "Alt1", where = "bank", count = 1 }),
+            card("elsewhere", { char = "Alt2", where = "bags", count = 1 }),
+            card("trend_up", { kind = "info" }), card("trend_down", { kind = "info" }),
+        }
         setCards(addon, cards)
-        local widget = addon.NowUI.widgets.cards
-        assert(#widget.data == 6 and #widget.items == 6)
-        local count = #widget.items
+        local widget = listWidget(addon)
+        assert(#modelRows(widget) == 6)
+        assert(renderedRow(widget, "trend_down||") == nil)
+        local count = #renderedRows(widget)
         mock.combat = true
         assert(not addon.NowUI:refresh())
-        assert(#widget.items == count)
+        assert(#renderedRows(widget) == count)
         mock.combat = false
     end,
     ["Now dibuja todos los tipos de tarjeta en ambos idiomas"] = function(addon)
@@ -93,99 +178,116 @@ return {
             addon.L = addon.LocaleStrings[language]
             for _, fixture in ipairs(variants) do
                 setCards(addon, { fixture })
-                assert(addon.NowUI.widgets.cards.items[1].title.value ~= "")
-                assert(addon.NowUI.widgets.cards.items[1].reason.value ~= "")
-                assert(#addon.NowUI.widgets.detail.lines > 0)
+                local widget = listWidget(addon)
+                local row = firstRow(widget)
+                assert(row and row.title ~= "" and row.subtitle ~= "")
+                assert(widget.shown and #widget.shown.lines > 0)
+                assert(widget.detail.title.value == row.title)
+                assert(detailText(widget) ~= "")
                 if fixture.id == "refresh" then
-                    assert(addon.NowUI.widgets.cards.items[1].confidence.value == "")
-                    assert(addon.NowUI.widgets.detail.labels[2].value == addon.L.NOW_WHY)
+                    assert(row.meta == "")
+                    assert(widget.shown.lines[1].kind == "head" and widget.shown.lines[1].text == addon.L.NOW_WHY)
                 end
                 local shouldShow = fixture.id == "auction" or fixture.id == "vendor" or fixture.id == "elsewhere"
-                assert(addon.NowUI.inventoryButton.hidden ~= shouldShow)
+                local inventoryVisible = false
+                for _, button in ipairs(visibleButtons(widget)) do
+                    if button.value == addon.L.NOW_VIEW_INVENTORY then inventoryVisible = true end
+                end
+                assert(inventoryVisible == shouldShow)
             end
             local plural = card("auction", { count = 4 })
             setCards(addon, { plural })
-            assert(addon.NowUI.widgets.cards.items[1].title.value == string.format(addon.L.NOW_AUCTION, 4))
+            assert(firstRow(listWidget(addon)).title == string.format(addon.L.NOW_AUCTION, 4))
             local singular = card("auction", { count = 1 })
             setCards(addon, { singular })
-            assert(addon.NowUI.widgets.cards.items[1].title.value == string.format(addon.L.NOW_AUCTION_ONE, 1))
+            assert(firstRow(listWidget(addon)).title == string.format(addon.L.NOW_AUCTION_ONE, 1))
             local vendorPlural = card("vendor", { count = 4 })
             setCards(addon, { vendorPlural })
-            assert(addon.NowUI.widgets.cards.items[1].title.value == string.format(addon.L.NOW_VENDOR, 4))
+            assert(firstRow(listWidget(addon)).title == string.format(addon.L.NOW_VENDOR, 4))
             local vendorSingular = card("vendor", { count = 1 })
             setCards(addon, { vendorSingular })
-            assert(addon.NowUI.widgets.cards.items[1].title.value == string.format(addon.L.NOW_VENDOR_ONE, 1))
+            assert(firstRow(listWidget(addon)).title == string.format(addon.L.NOW_VENDOR_ONE, 1))
             local bagsSeen = card("elsewhere", { char = "Alt", where = "bags", count = 1, seen = 199000 })
             setCards(addon, { bagsSeen })
             local bagsWhy = string.format(addon.L.NOW_WHY_ELSEWHERE, "Alt", addon.L.NOW_PLACE_BAGS,
                 addon.Theme.age(1000))
-            assert(lines(addon.NowUI.widgets.detail):find(bagsWhy, 1, true))
+            assert(detailText(listWidget(addon)):find(bagsWhy, 1, true))
             local seen = card("elsewhere", { char = "Alt", where = "bank", count = 1, seen = 0 })
             setCards(addon, { seen })
-            assert(addon.NowUI.widgets.cards.items[1].reason.value == addon.L.NOW_REASON_ELSEWHERE_ONE)
+            assert(firstRow(listWidget(addon)).subtitle == addon.L.NOW_REASON_ELSEWHERE_ONE)
             local bank = addon.L.NOW_PLACE_BANK
             local whereText = string.format(addon.L.NOW_WHY_ELSEWHERE_NEVER, "Alt", bank)
-            assert(lines(addon.NowUI.widgets.detail):find(whereText, 1, true))
+            assert(detailText(listWidget(addon)):find(whereText, 1, true))
             local once = card("elsewhere", { char = "Alt", where = "bank", count = 1, seen = 199000 })
             setCards(addon, { once })
-            assert(addon.NowUI.widgets.cards.items[1].reason.value
+            assert(firstRow(listWidget(addon)).subtitle
                 == string.format(addon.L.NOW_REASON_ELSEWHERE_SEEN_ONE, addon.Theme.age(1000)))
             setCards(addon, { card("trend_up", { kind = "info", gain = 12, count = 1 }) })
-            assert(addon.NowUI.widgets.cards.items[1].reason.value
+            assert(firstRow(listWidget(addon)).subtitle
                 == string.format(addon.L.NOW_REASON_TREND_ONE, addon.Advice.defaults.trendPercent))
             local sellNowOne = card("sell_now", { kind = "info", gain = 20, count = 1,
                 items = { { itemID = 25, key = "25", qty = 1, value = 20, percent = 20 } } })
             setCards(addon, { sellNowOne })
-            assert(addon.NowUI.widgets.cards.items[1].title.value == addon.L.NOW_SELL_NOW)
-            assert(addon.NowUI.widgets.cards.items[1].reason.value
-                == string.format(addon.L.NOW_REASON_SELL_NOW_ONE, addon.Advice.defaults.timingPercent))
-            assert(addon.NowUI.widgets.cards.items[1].amount.value == "+" .. addon.Theme.money(20))
-            assert(addon.NowUI.widgets.detail.values[6].value == "+20%")
-            assert(lines(addon.NowUI.widgets.detail):find(addon.L.NOW_WHY_SELL_NOW, 1, true))
+            local widget = listWidget(addon)
+            local row = firstRow(widget)
+            assert(row.title == addon.L.NOW_SELL_NOW)
+            assert(row.subtitle == string.format(addon.L.NOW_REASON_SELL_NOW_ONE, addon.Advice.defaults.timingPercent))
+            assert(row.meta == "+" .. addon.Theme.money(20))
+            assert(detailText(widget):find("+20%", 1, true))
+            assert(detailText(widget):find(addon.L.NOW_WHY_SELL_NOW, 1, true))
             setCards(addon, { card("sell_now", { kind = "info", gain = 20, count = 2,
                 items = { { itemID = 25, key = "25", qty = 1, value = 20, percent = 16 } } }) })
-            assert(addon.NowUI.widgets.cards.items[1].reason.value
+            assert(firstRow(listWidget(addon)).subtitle
                 == string.format(addon.L.NOW_REASON_SELL_NOW, 2, addon.Advice.defaults.timingPercent))
             local sellWaitOne = card("sell_wait", { kind = "info", gain = -20, count = 1,
                 items = { { itemID = 25, key = "25", qty = 1, value = -20, percent = -20 } } })
             setCards(addon, { sellWaitOne })
-            assert(addon.NowUI.widgets.cards.items[1].title.value == addon.L.NOW_SELL_WAIT)
-            assert(addon.NowUI.widgets.cards.items[1].reason.value
-                == string.format(addon.L.NOW_REASON_SELL_WAIT_ONE, addon.Advice.defaults.timingPercent))
-            assert(addon.NowUI.widgets.cards.items[1].amount.value == "-" .. addon.Theme.money(20))
-            assert(addon.NowUI.widgets.detail.values[6].value == "-20%")
-            assert(lines(addon.NowUI.widgets.detail):find(addon.L.NOW_WHY_SELL_WAIT, 1, true))
+            widget = listWidget(addon)
+            row = firstRow(widget)
+            assert(row.title == addon.L.NOW_SELL_WAIT)
+            assert(row.subtitle == string.format(addon.L.NOW_REASON_SELL_WAIT_ONE, addon.Advice.defaults.timingPercent))
+            assert(row.meta == "-" .. addon.Theme.money(20))
+            assert(detailText(widget):find("-20%", 1, true))
+            assert(detailText(widget):find(addon.L.NOW_WHY_SELL_WAIT, 1, true))
             setCards(addon, { card("sell_wait", { kind = "info", gain = -20, count = 3,
                 items = { { itemID = 25, key = "25", qty = 1, value = -20, percent = -16 } } }) })
-            assert(addon.NowUI.widgets.cards.items[1].reason.value
+            assert(firstRow(listWidget(addon)).subtitle
                 == string.format(addon.L.NOW_REASON_SELL_WAIT, 3, addon.Advice.defaults.timingPercent))
             seen.count = 3
             setCards(addon, { seen })
-            assert(addon.NowUI.widgets.cards.items[1].reason.value == string.format(addon.L.NOW_REASON_ELSEWHERE, 3))
+            assert(firstRow(listWidget(addon)).subtitle == string.format(addon.L.NOW_REASON_ELSEWHERE, 3))
         end
         addon.L = originals
     end,
-    ["Now muestra cantidades con multiplicación, limita confianza de refresh y limpia ausencia"] = function(addon)
+    ["Now muestra cantidades con multiplicación, limpia la ficha de refresh y vacía la lista"] = function(addon)
         addon.Main:show()
         local auction = card("auction", { items = { { itemID = 25, key = "25", qty = 4, value = 100 } } })
         setCards(addon, { auction })
-        assert(lines(addon.NowUI.widgets.detail):find("×4", 1, true))
+        local widget = listWidget(addon)
+        assert(detailText(widget):find("×4", 1, true))
         local refresh = card("refresh", { kind = "refresh", gain = 0 })
         setCards(addon, { refresh })
-        assert(addon.NowUI.widgets.cards.items[1].confidence.value == "")
-        assert(addon.NowUI.widgets.detail.values[2] == nil or addon.NowUI.widgets.detail.values[2].hidden)
+        local row = firstRow(widget)
+        assert(row.meta == "")
+        assert(widget.shown.lines[1].kind == "head" and widget.shown.lines[1].text == addon.L.NOW_WHY)
+        assert(#widget.entries.used == 0)
         setCards(addon, {})
-        assert(addon.NowUI.selected == nil and addon.NowUI.widgets.cards.selectedKey == nil)
-        assert(#addon.NowUI.widgets.detail.lines == 0 and addon.NowUI.inventoryButton.hidden)
+        assert(addon.NowUI.selected == nil and widget.selectedKey == nil)
+        assert(#widget.model.sections == 0 and #visibleButtons(widget) == 0)
+        assert(widget.empty.hidden == false and widget.detail.hidden == true)
     end,
     ["Now abre Inventario y activa cuenta solo para otro personaje"] = function(addon)
         addon.Main:show()
         setCards(addon, { card("elsewhere", { char = "Player", where = "bank" }) })
-        addon.NowUI.inventoryButton.scripts.OnClick(addon.NowUI.inventoryButton)
+        local buttons = visibleButtons(listWidget(addon))
+        assert(#buttons == 1 and buttons[1].value == addon.L.NOW_VIEW_INVENTORY)
+        buttons[1].scripts.OnClick(buttons[1])
         assert(addon.Main.activeTab == "inventory" and addon.InventoryUI.account == false)
         addon.Main.tabsBar:select("now")
         setCards(addon, { card("elsewhere", { char = "Alt", where = "bags" }) })
-        addon.NowUI.inventoryButton.scripts.OnClick(addon.NowUI.inventoryButton)
+        buttons = visibleButtons(listWidget(addon))
+        assert(#buttons == 1 and buttons[1].value == addon.L.NOW_VIEW_INVENTORY)
+        buttons[1].scripts.OnClick(buttons[1])
         assert(addon.Main.activeTab == "inventory" and addon.InventoryUI.account == true)
     end,
     ["Now alterna el ámbito, lo guarda y refresca el texto"] = function(addon)
@@ -224,19 +326,20 @@ return {
             confidence = 0.9, items = { { mapID = 6, value = 1900, active = 3600 },
                 { mapID = 5, value = 950, active = 1800 } } })
         setCards(addon, { zone })
-        local widget = addon.NowUI.widgets.cards
-        assert(widget.items[1].title.value == string.format(addon.L.NOW_ZONE, "Zona 6"))
-        assert(widget.items[1].amount.value == "+" .. addon.Theme.money(1900) .. addon.L.NOW_PER_HOUR)
-        assert(widget.items[1].reason.value == string.format(addon.L.NOW_REASON_ZONE, 60))
-        assert(addon.NowUI.inventoryButton.hidden)
-        local text = lines(addon.NowUI.widgets.detail)
+        local widget = listWidget(addon)
+        local row = firstRow(widget)
+        assert(row.title == string.format(addon.L.NOW_ZONE, "Zona 6"))
+        assert(row.meta == "+" .. addon.Theme.money(1900) .. addon.L.NOW_PER_HOUR)
+        assert(row.subtitle == string.format(addon.L.NOW_REASON_ZONE, 60))
+        assert(#visibleButtons(widget) == 0)
+        local text = detailText(widget)
         assert(text:find(addon.L.NOW_WHY_ZONE, 1, true))
         assert(text:find(addon.L.NOW_ZONES_TOP, 1, true))
         assert(text:find(string.format(addon.L.NOW_ZONE_LINE, "Zona 6", 60), 1, true))
         assert(text:find(string.format(addon.L.NOW_ZONE_LINE, "Zona 5", 30), 1, true))
         C_Map = nil
         setCards(addon, { zone })
-        assert(widget.items[1].title.value == string.format(addon.L.NOW_ZONE,
+        assert(firstRow(widget).title == string.format(addon.L.NOW_ZONE,
             string.format(addon.L.NOW_ZONE_UNKNOWN, 6)))
         C_Map = original
     end,
@@ -256,31 +359,36 @@ return {
             addon.L = addon.LocaleStrings[language]
             local mail = card("mail", { gain = 0, count = 2, seen = 199000 })
             setCards(addon, { mail })
+            local widget = listWidget(addon)
             local expected = string.format(addon.L.NOW_MAIL_COUNT, 2)
-            assert(addon.NowUI.widgets.cards.items[1].amount.value == expected)
-            local detail = addon.NowUI.widgets.detail
-            assert(detail.labels[2].value == expected)
-            assert(detail.values[2].value == addon.L.NOW_HIGH)
-            assert(lines(detail):find(addon.L.NOW_MAIL_OPEN, 1, true))
+            assert(firstRow(widget).meta == expected)
+            assert(widget.shown.lines[1].kind == "entry" and widget.shown.lines[1].text == expected
+                and widget.shown.lines[1].meta == addon.L.NOW_HIGH)
+            assert(detailText(widget):find(addon.L.NOW_MAIL_OPEN, 1, true))
             local single = card("mail_other", { char = "Alt", gain = 0, count = 1 })
             setCards(addon, { single })
-            assert(addon.NowUI.widgets.cards.items[1].amount.value == addon.L.NOW_MAIL_COUNT_ONE)
-            assert(lines(addon.NowUI.widgets.detail):find(addon.L.NOW_MAIL_OPEN, 1, true))
+            assert(firstRow(widget).meta == addon.L.NOW_MAIL_COUNT_ONE)
+            assert(detailText(widget):find(addon.L.NOW_MAIL_OPEN, 1, true))
             local withGold = card("mail", { gain = 50, count = 2, seen = 199000,
                 mails = { { name = "Venta", qty = 1, money = 50 } } })
             setCards(addon, { withGold })
-            assert(addon.NowUI.widgets.cards.items[1].amount.value == "+" .. addon.Theme.money(50))
-            assert(addon.NowUI.widgets.detail.values[2].value == addon.L.NOW_HIGH)
-            assert(not lines(addon.NowUI.widgets.detail):find(addon.L.NOW_MAIL_OPEN, 1, true))
+            assert(firstRow(widget).meta == "+" .. addon.Theme.money(50))
+            assert(widget.shown.lines[1].meta == addon.L.NOW_HIGH)
+            local withGoldText = detailText(widget)
+            assert(not withGoldText:find(addon.L.NOW_MAIL_OPEN, 1, true))
+            assert(withGoldText:find(addon.L.NOW_MAILS, 1, true))
+            assert(withGoldText:find("Venta", 1, true))
             local listed = card("mail", { gain = 0, count = 2, mailCount = 3, seen = 199000,
                 mails = { { name = "Venta", qty = 1, money = 0 }, { name = "Devolución", qty = 2, money = 0 } } })
             setCards(addon, { listed })
-            assert(addon.NowUI.widgets.cards.items[1].amount.value == string.format(addon.L.NOW_MAIL_COUNT, 3))
-            assert(not lines(addon.NowUI.widgets.detail):find(addon.L.NOW_MAIL_OPEN, 1, true))
+            assert(firstRow(widget).meta == string.format(addon.L.NOW_MAIL_COUNT, 3))
+            local listedText = detailText(widget)
+            assert(not listedText:find(addon.L.NOW_MAIL_OPEN, 1, true))
+            assert(listedText:find("Devolución ×2", 1, true))
         end
         addon.L = originals
     end,
-    ["Now dibuja la tarjeta Fabricar y su botón abre la pestaña craft"] = function(addon, mock)
+    ["Now dibuja la fila Fabricar y su botón abre la pestaña craft"] = function(addon, mock)
         addon.Main:show()
         local L = addon.L
         local craft = card("craft", { kind = "info", gain = 700, confidence = 0.85, count = 2,
@@ -288,36 +396,39 @@ return {
             items = { { itemID = 501, key = 501, qty = 1, value = 700, name = "Otra" },
                 { itemID = 500, key = 500, qty = 2, value = 400, name = "Capa" } } })
         setCards(addon, { craft })
-        local widgets = addon.NowUI.widgets
-        assert(widgets.cards.items[1].title.value == string.format(L.NOW_CRAFT, 2))
-        assert(widgets.cards.items[1].reason.value == L.NOW_REASON_CRAFT)
-        assert(widgets.cards.items[1].amount.value == "+" .. addon.Theme.money(700))
-        assert(widgets.cards.items[1].icon.texture == "Interface/Icons/INV_Misc_Gear_01")
-        assert(widgets.cards.items[1].band.color[1] == 0.45 and widgets.cards.items[1].band.color[2] == 0.85
-            and widgets.cards.items[1].band.color[3] == 1.0)
-        assert(addon.NowUI.inventoryButton.hidden and not addon.NowUI.craftButton.hidden)
-        assert(addon.NowUI.craftButton:GetText() == L.NOW_OPEN_CRAFT)
-        local text = lines(widgets.detail)
+        local widget = listWidget(addon)
+        local row = firstRow(widget)
+        assert(row.title == string.format(L.NOW_CRAFT, 2))
+        assert(row.subtitle == L.NOW_REASON_CRAFT)
+        assert(row.meta == "+" .. addon.Theme.money(700))
+        assert(row.icon == "Interface/Icons/INV_Misc_Gear_01")
+        local header = renderedHeader(widget, "craft")
+        assert(header.label.color[1] == 0.45 and header.label.color[2] == 0.85 and header.label.color[3] == 1.0)
+        local buttons = visibleButtons(widget)
+        assert(#buttons == 1 and buttons[1].value == L.NOW_OPEN_CRAFT)
+        assert(buttons[1].kind == "Button" and buttons[1].action)
+        local text = detailText(widget)
         assert(text:find(L.NOW_WHY_CRAFT, 1, true))
         assert(text:find("Otra ×1", 1, true) and text:find("Capa ×2", 1, true))
         local single = card("craft", { kind = "info", gain = 400, confidence = 0.85, count = 1,
             items = { { itemID = 500, key = 500, qty = 1, value = 400, name = "Capa" } } })
         setCards(addon, { single })
-        assert(widgets.cards.items[1].title.value == string.format(L.NOW_CRAFT_ONE, 1))
-        assert(not addon.NowUI.craftButton.hidden)
+        assert(firstRow(widget).title == string.format(L.NOW_CRAFT_ONE, 1))
+        assert(#visibleButtons(widget) == 1 and visibleButtons(widget)[1].value == L.NOW_OPEN_CRAFT)
         setCards(addon, { card("auction") })
-        assert(addon.NowUI.craftButton.hidden and not addon.NowUI.inventoryButton.hidden)
+        buttons = visibleButtons(widget)
+        assert(#buttons == 1 and buttons[1].value == L.NOW_VIEW_INVENTORY)
         setCards(addon, { single })
         mock.combat = true
-        addon.NowUI.craftButton.scripts.OnClick(addon.NowUI.craftButton)
+        local button = visibleButtons(widget)[1]
+        button.scripts.OnClick(button)
         assert(addon.Main.activeTab == "now", "en combate no cambia de pestaña")
         mock.combat = false
-        addon.NowUI.craftButton.scripts.OnClick(addon.NowUI.craftButton)
+        button.scripts.OnClick(button)
         assert(addon.Main.activeTab == "craft")
     end,
-    ["Now marca la caja de importe y usa botones y buscador del Boceto 1"] = function(addon)
+    ["Now usa la ficha nativa sin tarjetas doradas ni degradados"] = function(addon)
         addon.Main:show()
-        local L = addon.L
         local cases = {
             { id = "auction", green = true },
             { id = "craft", green = true },
@@ -328,15 +439,14 @@ return {
         }
         for _, case in ipairs(cases) do
             setCards(addon, { card(case.id, { kind = "info" }) })
-            local box = addon.NowUI.widgets.detail.boxes[2]
-            assert(box and box.visible, "caja en el importe para " .. case.id)
-            local fill = case.green and { 0.10, 0.22, 0.12, 0.92 } or { 0.26, 0.19, 0.08, 0.92 }
-            assert(box.color[1] == fill[1] and box.color[2] == fill[2] and box.color[3] == fill[3]
-                and box.color[4] == fill[4], "color de caja para " .. case.id)
+            local widget = listWidget(addon)
+            local entry = widget.shown.lines[1]
+            assert(entry.kind == "entry" and entry.text ~= "")
+            local expected = case.green and { 0.39, 0.9, 0.46 } or { 1, 0.82, 0.4 }
+            assert(entry.color[1] == expected[1] and entry.color[2] == expected[2] and entry.color[3] == expected[3],
+                "color de importe para " .. case.id)
         end
-        local inventoryButton, craftButton = addon.NowUI.inventoryButton, addon.NowUI.craftButton
-        assert(inventoryButton.fill and inventoryButton.border and inventoryButton.label, "inventoryButton usa goldButton")
-        assert(craftButton.fill and craftButton.border and craftButton.label, "craftButton usa goldButton")
-        assert(inventoryButton:GetText() == L.NOW_VIEW_INVENTORY and craftButton:GetText() == L.NOW_OPEN_CRAFT)
+        assert(addon.NowUI.widgets.cards == nil and addon.NowUI.widgets.detail == nil)
+        assert(addon.NowUI.list and addon.NowUI.list.card == nil, "la ficha no lleva fondo ilustrado todavía")
     end,
 }

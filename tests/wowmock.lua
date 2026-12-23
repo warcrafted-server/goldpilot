@@ -39,8 +39,14 @@ function CreateFrame(kind, name, parent, template)
     function frame:GetHeight() return self.height or 360 end
     function frame:GetWidth() return self.width or 1 end
     function frame:SetScrollChild(child) self.scrollChild = child end
+    function frame:GetVerticalScroll() return self.verticalScroll or 0 end
+    function frame:SetVerticalScroll(value) self.verticalScroll = value end
+    function frame:GetVerticalScrollRange() return self.verticalScrollRange or 0 end
+    function frame:UpdateScrollChildRect() end
     function frame:SetText(value) self.value = value end
     function frame:SetEnabled(value) self.enabled = value end
+    function frame:Enable() self.enabled = true; self.disabled = false end
+    function frame:Disable() self.enabled = false; self.disabled = true end
     function frame:SetNumeric(value) self.numeric = value end
     function frame:SetAutoFocus(value) self.autoFocus = value end
     function frame:SetFocus() self.focused = true end
@@ -81,6 +87,8 @@ function CreateFrame(kind, name, parent, template)
         function texture:ClearAllPoints() self.point = nil end
         function texture:SetAlpha(value) self.alpha = value end
         function texture:SetBlendMode(value) self.blendMode = value end
+        function texture:SetDesaturated(value) self.desaturated = value end
+        function texture:SetVertexColor(...) self.vertexColor = { ... } end
         function texture:SetShown(value) self.hidden = not value end
         function texture:Show() self.hidden = false end
         function texture:Hide() self.hidden = true end
@@ -106,6 +114,9 @@ function CreateFrame(kind, name, parent, template)
         function font:SetHeight(value) self.height = value end
         function font:SetSize(w, h) self.width, self.height = w, h end
         function font:SetJustifyH(value) self.justify = value end
+        function font:SetJustifyV(value) self.justifyV = value end
+        function font:SetFontObject(value) self.fontObject = value end
+        function font:SetSpacing(value) self.spacing = value end
         function font:GetText() return self.value end
         function font:SetPoint(...) self.point = { ... } end
         function font:ClearAllPoints() self.point = nil end

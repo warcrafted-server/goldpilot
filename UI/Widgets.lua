@@ -1271,4 +1271,208 @@ function Widgets.goldButton(parent, width, height, label)
     return button
 end
 
+local WHEEL_STEP = 40
+
+-- Crea el primer tipo de marco que acepte el cliente, probando las plantillas opcionales en orden.
+function Widgets.TryCreateFrame(kind, name, parent, templates)
+    if type(CreateFrame) ~= "function" then return nil end
+    if type(templates) == "string" then templates = { templates } end
+    local candidates = {}
+    for _, template in ipairs(templates or {}) do candidates[#candidates + 1] = template end
+    candidates[#candidates + 1] = false
+    for _, template in ipairs(candidates) do
+        local ok, created
+        if template then ok, created = pcall(CreateFrame, kind, name, parent, template)
+        else ok, created = pcall(CreateFrame, kind, name, parent) end
+        if ok and created then
+            created.goldpilotTemplate = template or nil
+            return created
+        end
+    end
+    return nil
+end
+
+-- Marco desplazable con rueda, barra nativa si el cliente la trae y ancho sincronizado con el contenido.
+function Widgets.CreateScroll(parent)
+    local scroll
+    local scrollBar
+    if ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar then
+        scroll = CreateFrame("ScrollFrame", nil, parent)
+        -- MinimalScrollBar es una plantilla de EventFrame; creada como Slider se dibuja rota.
+        local okBar, bar = pcall(CreateFrame, "EventFrame", nil, parent, "MinimalScrollBar")
+        if okBar and bar then
+            scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+            scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -18, 0)
+            bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 6, -2)
+            bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 6, 2)
+            scroll.ownsLayout = true
+            local okInit = pcall(ScrollUtil.InitScrollFrameWithScrollBar, scroll, bar)
+            if okInit then
+                scrollBar = bar
+            else
+                scroll = nil
+            end
+        else
+            scroll = nil
+        end
+    end
+    if not scroll then
+        local okPanel, panel = pcall(CreateFrame, "ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+        if okPanel and panel then
+            scroll = panel
+            -- La barra de esta plantilla cuelga fuera, a la derecha del marco.
+            scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+            scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -24, 0)
+        else
+            scroll = CreateFrame("ScrollFrame", nil, parent)
+            scroll:SetAllPoints(parent)
+        end
+    end
+
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(1, 1)
+    scroll:SetScrollChild(content)
+    scroll:EnableMouseWheel(true)
+    scroll.content = content
+    scroll.scrollBar = scrollBar
+
+    scroll._lastScroll = 0
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        if inCombat() then
+            return
+        end
+        local current = self:GetVerticalScroll() or 0
+        local range = self:GetVerticalScrollRange() or 0
+        local value = current - delta * WHEEL_STEP
+        if value < 0 then
+            value = 0
+        elseif value > range then
+            value = range
+        end
+        self._lastScroll = value
+        self:SetVerticalScroll(value)
+        if value ~= current and type(self.onScroll) == "function" then
+            self.onScroll(value - current)
+        end
+    end)
+
+    if scroll.HookScript then
+        pcall(scroll.HookScript, scroll, "OnVerticalScroll", function(self, offset)
+            local previous = self._lastScroll or 0
+            local current = tonumber(offset) or 0
+            self._lastScroll = current
+            if self._suppressScrollNotify then
+                return
+            end
+            local diff = current - previous
+            if diff ~= 0 and type(self.onScroll) == "function" then
+                self.onScroll(diff)
+            end
+        end)
+    end
+
+    scroll:SetScript("OnSizeChanged", function(self, width)
+        if inCombat() then
+            return
+        end
+        if width and width > 0 then
+            local contentWidth = width
+            if self.templateScrollBar then
+                contentWidth = math.max(1, width - 20)
+            end
+            content:SetWidth(contentWidth)
+        end
+        if self.onResize then
+            self.onResize(width)
+        end
+    end)
+
+    function scroll:ResetScroll()
+        self._suppressScrollNotify = true
+        self._lastScroll = 0
+        self:SetVerticalScroll(0)
+        self._suppressScrollNotify = false
+    end
+
+    function scroll:SetContentHeight(height)
+        if inCombat() then
+            return
+        end
+        content:SetHeight(math.max(1, height))
+        local range = self:GetVerticalScrollRange() or 0
+        if (self:GetVerticalScroll() or 0) > range then
+            self._suppressScrollNotify = true
+            self._lastScroll = range
+            self:SetVerticalScroll(range)
+            self._suppressScrollNotify = false
+        end
+        if self.UpdateScrollChildRect then
+            pcall(self.UpdateScrollChildRect, self)
+        end
+    end
+
+    function scroll:SyncWidth(fallback)
+        local width = self:GetWidth() or 0
+        if width <= 0 then
+            width = fallback or 1
+        end
+        if self.templateScrollBar then
+            width = math.max(1, width - 20)
+        end
+        if not inCombat() then
+            content:SetWidth(width)
+        end
+        return width
+    end
+
+    return scroll
+end
+
+-- Estado vacío centrado con icono, título, explicación y pista.
+function Widgets.CreateEmptyState(parent)
+    local created = Widgets.TryCreateFrame("Frame", nil, parent)
+    if not created then return nil end
+    local N = addon.Native
+    local function label(font, r, g, b)
+        local text
+        if N and type(N.Text) == "function" then
+            text = N.Text(created, font)
+        else
+            text = created:CreateFontString(nil, "OVERLAY", font)
+        end
+        if text.SetTextColor then text:SetTextColor(r, g, b) end
+        return text
+    end
+    created.title = label("GameFontNormalLarge", 1, 0.82, 0)
+    created.body = label("GameFontHighlight", 0.89, 0.86, 0.84)
+    created.hint = label("GameFontNormalSmall", 0.6, 0.6, 0.6)
+    if created.title then
+        created.title:SetPoint("CENTER", created, "CENTER", 0, 72)
+        created.title:SetWidth(560)
+        created.title:SetJustifyH("CENTER")
+    end
+    if created.body then
+        created.body:SetPoint("TOP", created.title, "BOTTOM", 0, -14)
+        created.body:SetWidth(560)
+        created.body:SetJustifyH("CENTER")
+        if created.body.SetSpacing then created.body:SetSpacing(3) end
+    end
+    if created.hint then
+        created.hint:SetPoint("TOP", created.body, "BOTTOM", 0, -16)
+        created.hint:SetWidth(560)
+        created.hint:SetJustifyH("CENTER")
+    end
+    created.icon = created:CreateTexture(nil, "ARTWORK")
+    local iconPath = addon.Theme and addon.Theme.iconPath and addon.Theme.iconPath() or "Interface\\AddOns\\GoldPilot\\Media\\Icon"
+    created.icon:SetTexture(iconPath)
+    created.icon:SetSize(48, 48)
+    created.icon:SetPoint("BOTTOM", created.title, "TOP", 0, 16)
+    function created:SetData(title, body, hint)
+        if self.title then self.title:SetText(title or "") end
+        if self.body then self.body:SetText(body or "") end
+        if self.hint then self.hint:SetText(hint or "") end
+    end
+    return created
+end
+
 return Widgets

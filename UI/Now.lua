@@ -17,6 +17,23 @@ local ICONS = {
     sell_now = "INV_Misc_Coin_02", sell_wait = "INV_Misc_PocketWatch_01",
     craft = "INV_Misc_Gear_01",
 }
+local AMOUNT_COLORS = { green = { 0.39, 0.9, 0.46 }, gold = { 1, 0.82, 0.4 } }
+
+local SECTIONS = {
+    { key = "auction", title = "NOW_SECTION_AUCTION", ids = { auction = true }, color = COLORS.auction },
+    { key = "vendor", title = "NOW_SECTION_VENDOR", ids = { vendor = true }, color = COLORS.vendor },
+    { key = "mail", title = "NOW_SECTION_MAIL", ids = { mail = true, mail_other = true }, color = COLORS.mail },
+    { key = "elsewhere", title = "NOW_SECTION_ELSEWHERE", ids = { elsewhere = true }, color = COLORS.elsewhere },
+    { key = "trend", title = "NOW_SECTION_TREND", ids = { trend_up = true, trend_down = true }, color = COLORS.trend_up },
+    { key = "timing", title = "NOW_SECTION_TIMING", ids = { sell_now = true, sell_wait = true }, color = COLORS.sell_wait },
+    { key = "zone", title = "NOW_SECTION_ZONE", ids = { zone = true }, color = COLORS.zone },
+    { key = "craft", title = "NOW_SECTION_CRAFT", ids = { craft = true }, color = COLORS.craft },
+    { key = "refresh", title = "NOW_SECTION_REFRESH", ids = { refresh = true }, color = COLORS.refresh },
+}
+local SECTION_OF = {}
+for _, section in ipairs(SECTIONS) do
+    for id in pairs(section.ids) do SECTION_OF[id] = section end
+end
 
 local function combat()
     return InCombatLockdown and InCombatLockdown()
@@ -123,70 +140,66 @@ local function reason(card, current)
     return string.format(card.count == 1 and L.NOW_REASON_REFRESH_ONE or L.NOW_REASON_REFRESH, card.count)
 end
 
-local function detail(card, current)
-    local L, lines = addon.L, {}
-    lines[#lines + 1] = { text = title(card), size = 14, color = { 1, 0.82, 0.2 } }
-    if card.id ~= "refresh" then
-        lines[#lines + 1] = { text = amount(card), right = confidence(card.confidence or 0), size = 12, gap = 6,
-            box = (card.id == "auction" or card.id == "craft" or card.id == "sell_now" or card.id == "trend_up")
-                and "green" or "gold" }
-    end
-    lines[#lines + 1] = { text = L.NOW_WHY, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
-    local why
-    if card.id == "auction" then
-        why = L.NOW_WHY_AUCTION
+local function whyText(card, current)
+    local L, id = addon.L, card.id
+    if id == "auction" then
+        local why = L.NOW_WHY_AUCTION
         if card.crowded then why = why .. " " .. L.NOW_WHY_CROWDED end
-    elseif card.id == "vendor" then
-        why = L.NOW_WHY_VENDOR
-    elseif card.id == "mail" or card.id == "mail_other" then
-        if card.seen and card.seen > 0 then
-            why = string.format(L.NOW_WHY_MAIL, addon.Theme.age(current - card.seen))
-        else
-            why = card.id == "mail_other" and string.format(L.NOW_WHY_MAIL_OTHER, card.char or "unknown") or L.NOW_WHY_MAIL_NEVER
-        end
-    elseif card.id == "elsewhere" then
+        return why
+    end
+    if id == "vendor" then return L.NOW_WHY_VENDOR end
+    if id == "mail" or id == "mail_other" then
+        if card.seen and card.seen > 0 then return string.format(L.NOW_WHY_MAIL, addon.Theme.age(current - card.seen)) end
+        if id == "mail_other" then return string.format(L.NOW_WHY_MAIL_OTHER, card.char or "unknown") end
+        return L.NOW_WHY_MAIL_NEVER
+    end
+    if id == "elsewhere" then
         local place = L[card.where == "bank" and "NOW_PLACE_BANK" or "NOW_PLACE_BAGS"]
         if card.seen and card.seen > 0 then
-            why = string.format(L.NOW_WHY_ELSEWHERE, card.char or "unknown", place, addon.Theme.age(current - card.seen))
-        else
-            why = string.format(L.NOW_WHY_ELSEWHERE_NEVER, card.char or "unknown", place)
+            return string.format(L.NOW_WHY_ELSEWHERE, card.char or "unknown", place, addon.Theme.age(current - card.seen))
         end
-    elseif card.id == "trend_up" or card.id == "trend_down" then
-        why = L.NOW_WHY_TREND
-    elseif card.id == "sell_now" then
-        why = L.NOW_WHY_SELL_NOW
-    elseif card.id == "sell_wait" then
-        why = L.NOW_WHY_SELL_WAIT
-    elseif card.id == "zone" then
-        why = L.NOW_WHY_ZONE
-    elseif card.id == "craft" then
-        why = L.NOW_WHY_CRAFT
-    else
-        why = L.NOW_WHY_REFRESH
+        return string.format(L.NOW_WHY_ELSEWHERE_NEVER, card.char or "unknown", place)
     end
-    lines[#lines + 1] = { text = why, size = 11 }
+    if id == "trend_up" or id == "trend_down" then return L.NOW_WHY_TREND end
+    if id == "sell_now" then return L.NOW_WHY_SELL_NOW end
+    if id == "sell_wait" then return L.NOW_WHY_SELL_WAIT end
+    if id == "zone" then return L.NOW_WHY_ZONE end
+    if id == "craft" then return L.NOW_WHY_CRAFT end
+    return L.NOW_WHY_REFRESH
+end
+
+local function detailLines(card, current)
+    local L, lines = addon.L, {}
+    if card.id ~= "refresh" then
+        local green = card.id == "auction" or card.id == "craft" or card.id == "sell_now" or card.id == "trend_up"
+        lines[#lines + 1] = { kind = "entry", text = amount(card), meta = confidence(card.confidence or 0),
+            color = green and AMOUNT_COLORS.green or AMOUNT_COLORS.gold,
+            metaColor = confidenceColor(card.confidence or 0) }
+    end
+    lines[#lines + 1] = { kind = "head", text = L.NOW_WHY }
+    lines[#lines + 1] = { kind = "text", text = whyText(card, current) }
     if (card.id == "mail" or card.id == "mail_other") and not (card.mails and #card.mails > 0) then
-        lines[#lines + 1] = { text = L.NOW_MAIL_OPEN, size = 11, gap = 10 }
+        lines[#lines + 1] = { kind = "text", text = L.NOW_MAIL_OPEN }
     end
     if card.id == "zone" and card.items and #card.items > 0 then
-        lines[#lines + 1] = { text = L.NOW_ZONES_TOP, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
+        lines[#lines + 1] = { kind = "head", text = L.NOW_ZONES_TOP }
         for _, item in ipairs(card.items) do
-            lines[#lines + 1] = { text = string.format(L.NOW_ZONE_LINE, mapName(item.mapID),
-                math.floor((tonumber(item.active) or 0) / 60)),
-                right = addon.Theme.money(item.value or 0) .. L.NOW_PER_HOUR, size = 11 }
+            lines[#lines + 1] = { kind = "entry",
+                text = string.format(L.NOW_ZONE_LINE, mapName(item.mapID), math.floor((tonumber(item.active) or 0) / 60)),
+                meta = addon.Theme.money(item.value or 0) .. L.NOW_PER_HOUR }
         end
     elseif card.mails and #card.mails > 0 then
-        lines[#lines + 1] = { text = L.NOW_MAILS, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
+        lines[#lines + 1] = { kind = "head", text = L.NOW_MAILS }
         for _, mail in ipairs(card.mails) do
             local label = mail.name or L.NOW_MAIL_UNNAMED
             if mail.qty and mail.qty > 1 then label = label .. " ×" .. tostring(mail.qty) end
-            lines[#lines + 1] = { text = label, size = 11,
-                right = (mail.money or 0) > 0 and addon.Theme.money(mail.money) or nil }
+            lines[#lines + 1] = { kind = "entry", text = label,
+                meta = (mail.money or 0) > 0 and addon.Theme.money(mail.money) or nil }
         end
         local more = (card.mailCount or 0) - #card.mails
-        if more > 0 then lines[#lines + 1] = { text = string.format(L.NOW_MORE, more), size = 11 } end
+        if more > 0 then lines[#lines + 1] = { kind = "entry", text = string.format(L.NOW_MORE, more) } end
     elseif card.items and #card.items > 0 then
-        lines[#lines + 1] = { text = L.NOW_TOP, size = 11, color = { 0.49, 0.49, 0.49 }, gap = 10 }
+        lines[#lines + 1] = { kind = "head", text = L.NOW_TOP }
         for _, item in ipairs(card.items) do
             local name = item.name or addon.InventoryUI.itemName(item.itemID, item.key)
             local right
@@ -195,14 +208,43 @@ local function detail(card, current)
             else
                 right = addon.Theme.money(math.abs(item.value or 0))
             end
-            lines[#lines + 1] = { text = name .. " ×" .. tostring(item.qty), right = right, size = 11 }
+            lines[#lines + 1] = { kind = "entry", text = name .. " ×" .. tostring(item.qty), meta = right }
         end
         if card.count > #card.items and card.id ~= "mail" and card.id ~= "mail_other" then
-            lines[#lines + 1] = { text = string.format(L.NOW_MORE, card.count - #card.items), size = 11 }
+            lines[#lines + 1] = { kind = "entry", text = string.format(L.NOW_MORE, card.count - #card.items) }
         end
     end
-    if card.oldest then lines[#lines + 1] = { text = L.NOW_OLDEST, right = addon.Theme.age(current - card.oldest), size = 11 } end
+    if card.oldest then
+        lines[#lines + 1] = { kind = "entry", text = L.NOW_OLDEST, meta = addon.Theme.age(current - card.oldest) }
+    end
     return lines
+end
+
+local function openInventory(card)
+    if combat() then return end
+    local ok, current = addon.Compat.call("UnitName", "player")
+    addon.InventoryUI.account = card and card.char and card.char ~= "" and (not ok or card.char ~= current) or false
+    addon.InventoryUI.filter = ""
+    if addon.InventoryUI.filterBox then addon.InventoryUI.filterBox:SetText("") end
+    addon.Main.tabsBar:select("inventory")
+end
+
+local function openCraft()
+    if combat() then return end
+    addon.Main.tabsBar:select("craft")
+end
+
+function NowUI:detailFor(row, current)
+    self.selected = row.entry
+    local card = row.entry.card
+    local id = card.id
+    local buttons = {}
+    if id == "auction" or id == "vendor" or id == "elsewhere" then
+        buttons[#buttons + 1] = { text = addon.L.NOW_VIEW_INVENTORY, onClick = function() openInventory(card) end }
+    elseif id == "craft" then
+        buttons[#buttons + 1] = { text = addon.L.NOW_OPEN_CRAFT, onClick = openCraft }
+    end
+    return { title = row.entry.title, lines = detailLines(card, current), buttons = buttons }
 end
 
 function NowUI:refresh()
@@ -237,28 +279,37 @@ function NowUI:refresh()
             confidenceColor = confidenceColor(card.confidence or 0),
             icon = "Interface/Icons/" .. (ICONS[id] or ICONS.refresh), accent = COLORS[id] }
     end
-    local cards = self.widgets.cards
-    local chosen
+    local sections, byKey = {}, {}
+    for _, definition in ipairs(SECTIONS) do
+        local section = { key = definition.key, title = addon.L[definition.title], color = definition.color, rows = {} }
+        sections[#sections + 1] = section
+        byKey[definition.key] = section
+    end
     for _, item in ipairs(data) do
-        if item.key == cards.selectedKey then chosen = item; break end
+        local definition = SECTION_OF[item.card.id] or SECTIONS[#SECTIONS]
+        local row = {
+            key = item.key,
+            title = item.title,
+            subtitle = item.reason,
+            meta = item.right,
+            metaColor = item.rightColor,
+            icon = item.icon,
+            entry = item,
+            detail = function(selectedRow) return NowUI:detailFor(selectedRow, current) end,
+        }
+        local section = byKey[definition.key]
+        section.rows[#section.rows + 1] = row
     end
-    if not chosen then chosen = data[1] end
-    self.selected = chosen
-    cards.selectedKey = chosen and chosen.key or nil
-    cards:setCards(data)
-    if chosen then
-        self.widgets.detail:setLines(detail(chosen.card, current))
-        local kind = chosen.card.id
-        if kind == "auction" or kind == "vendor" or kind == "elsewhere" then self.inventoryButton:Show()
-        else self.inventoryButton:Hide() end
-        if self.craftButton then
-            if kind == "craft" then self.craftButton:Show() else self.craftButton:Hide() end
+    local activeSections = {}
+    for _, section in ipairs(sections) do
+        if #section.rows > 0 then
+            section.count = #section.rows
+            activeSections[#activeSections + 1] = section
         end
-    else
-        self.widgets.detail:setLines({})
-        self.inventoryButton:Hide()
-        if self.craftButton then self.craftButton:Hide() end
     end
+    local emptyText = next(db.prices or {}) == nil and addon.L.NOW_EMPTY_SCAN or addon.L.NOW_EMPTY
+    if #data == 0 then self.selected = nil end
+    self.list:SetModel({ sections = activeSections, empty = { title = emptyText } })
     local totals = built.totals or {}
     self.widgets.metrics:setItems({
         { label = addon.L.NOW_METRIC_TOTAL, value = addon.Theme.money(totals.now or 0), color = { 0.5, 0.88, 0.54 } },
@@ -268,51 +319,16 @@ function NowUI:refresh()
             value = db.scan and type(db.scan.t) == "number" and type(db.scan.items) == "number"
                 and addon.Theme.age(current - db.scan.t) or addon.L.NOW_NEVER },
     })
-    if #data == 0 then
-        self.page.emptyText:SetText(next(db.prices or {}) == nil and addon.L.NOW_EMPTY_SCAN or addon.L.NOW_EMPTY)
-        self.page.emptyText:Show()
-    else
-        self.page.emptyText:Hide()
-    end
     return true
 end
 
 function NowUI:build(page)
     if self.page == page and page._nowBuilt then return self:refresh() end
     self.page, page._nowBuilt = page, true
-    self.widgets = { cards = addon.Widgets.cards(page, nil, 420), detail = addon.Widgets.detail(page),
-        metrics = addon.Widgets.metrics(page, {}) }
-    self.widgets.cards:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -104)
-    self.widgets.detail:ClearAllPoints()
-    self.widgets.detail:SetPoint("TOPLEFT", page, "TOPLEFT", 450, -104)
-    self.widgets.detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 52)
-    self.widgets.detail.contentWidth = 272
+    self.widgets = { metrics = addon.Widgets.metrics(page, {}) }
     self.widgets.metrics:ClearAllPoints()
     self.widgets.metrics:SetPoint("TOPLEFT", page, "TOPLEFT", 76, -12)
     self.widgets.metrics.contentWidth = 668
-    page.emptyText = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    page.emptyText:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -190)
-    if page.emptyText.SetWidth then page.emptyText:SetWidth(400) end
-    page.emptyText:SetText(addon.L.NOW_EMPTY)
-    page.emptyText:Hide()
-    self.inventoryButton = addon.Widgets.goldButton(page, 272, 24, addon.L.NOW_VIEW_INVENTORY)
-    self.inventoryButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 450, 20)
-    self.inventoryButton:SetScript("OnClick", function()
-        if combat() then return end
-        local card = self.selected and self.selected.card
-        local ok, current = addon.Compat.call("UnitName", "player")
-        addon.InventoryUI.account = card and card.char and card.char ~= "" and (not ok or card.char ~= current) or false
-        addon.InventoryUI.filter = ""
-        if addon.InventoryUI.filterBox then addon.InventoryUI.filterBox:SetText("") end
-        addon.Main.tabsBar:select("inventory")
-    end)
-    self.craftButton = addon.Widgets.goldButton(page, 272, 24, addon.L.NOW_OPEN_CRAFT)
-    self.craftButton:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 450, 20)
-    self.craftButton:Hide()
-    self.craftButton:SetScript("OnClick", function()
-        if combat() then return end
-        addon.Main.tabsBar:select("craft")
-    end)
     self.scopeButton = addon.Widgets.selector(page, 150)
     self.scopeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -72)
     self.marketWarning = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -333,10 +349,9 @@ function NowUI:build(page)
         GameTooltip:Show()
     end)
     self.scopeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    self.widgets.cards.onSelect = function(item)
-        self.selected = item
-        self:refresh()
-    end
+    self.list = addon.NativeList.New(page, { top = 104 })
+    if not self.list then return false end
+    self.widgets.list = self.list
     return self:refresh()
 end
 
