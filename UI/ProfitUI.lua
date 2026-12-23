@@ -8,7 +8,7 @@ local ProfitUI = { period = "today", group = "items", DISPLAY_MODE = { "GoldPilo
 addon.ProfitUI = ProfitUI
 
 local L = addon.L
-local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 126, 32
+local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 130, 32
 local NAME_MIN = 120
 local GROUPS = { "items", "weeks", "months" }
 local MONTHS = 13
@@ -212,6 +212,9 @@ local function buildContent(parent, name)
     content.metrics = addon.Widgets.metrics(content, {})
     content.metrics:ClearAllPoints()
     content.metrics:SetPoint("TOPLEFT", content, "TOPLEFT", 12, -8)
+    content.metrics:SetPoint("TOPRIGHT", content, "TOPRIGHT", -12, -8)
+    -- Las cifras ya traen su recuadro: otro debajo, desplazado, se ve como recuadros apilados.
+    if content.metrics.panel then content.metricsBand:Hide() end
 
     -- Los cuatro totales van en las tarjetas KPI; el resumen completo queda oculto.
     content.status = fontString(content, "GameFontNormal", "LEFT")
@@ -274,9 +277,10 @@ local function buildContent(parent, name)
             justify = "RIGHT" }
     end
     local header = addon.AuctionSkin.Header(content, headerColumns)
-    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS - 18))
+    header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -(TOP_ROWS - 22))
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     content.header = header
+    content.inset = addon.AuctionSkin.ListInset(content.panel, header, BOTTOM_SPACE - 2)
     content.headers = { name = header.name.label }
     for _, column in ipairs(COLUMNS) do content.headers[column.key] = header[column.key].label end
 

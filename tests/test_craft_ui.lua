@@ -71,11 +71,9 @@ return {
         assert(rows[1].right == addon.Theme.money(2000 * 0.95 - 1600), "ganancia neta con la comisión descontada")
         assert(rows[3].right == addon.L.CRAFT_NO_PRICE)
         assert(ui.professionButton:GetText():find("Peletería 148/225", 1, true))
-        assert(ui.widgets.list.data[1].card == "Profession-background-card-leatherworking",
-            "la receta usa la ilustración del oficio")
+        assert(ui.widgets.list.data[1].card == nil, "las recetas no cambian el fondo de la ficha")
         ui.widgets.list:_renderDetail(ui.widgets.list.data[1])
-        assert(ui.widgets.detail.card == "Profession-background-card-leatherworking",
-            "la ficha muestra la ilustración del oficio")
+        assert(ui.widgets.detail.card == "craft", "Fabricar mantiene su fondo propio")
         local text = detailText(ui.widgets.list)
         assert(text:find(addon.Theme.money(1600), 1, true) and text:find(addon.L.CRAFT_SRC_VENDOR, 1, true))
         GoldPilotDB, GoldPilotCharDB, C_Texture = originalDB, originalCharDB, originalTexture

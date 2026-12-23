@@ -7,7 +7,7 @@ local ShoppingUI = { rows = {}, offset = 0, dirty = true, filter = "", DISPLAY_M
 addon.ShoppingUI = ShoppingUI
 
 local L = addon.L
-local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 136, 30
+local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 138, 30
 local DIALOG_NAME = "GoldPilotShoppingDialog"
 
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
@@ -487,6 +487,7 @@ local function buildContent(auction)
     header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -114)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     content.header = header
+    content.inset = addon.AuctionSkin.ListInset(content.panel, header, BOTTOM_SPACE - 2)
     content.headers = { name = header.name }
     for _, column in ipairs(COLUMNS) do content.headers[column.key] = header[column.key] end
 

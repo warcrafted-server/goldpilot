@@ -179,7 +179,6 @@ function CraftUI:rows(profession)
                 if item.status == "ok" and item.profit ~= nil then right, rightColor = signed(item.profit) end
                 local tag = missingTag(item.acquireVia)
                 local row = { key = item.rowKey or item.id, title = text, text = text, icon = productIcon(item), item = item,
-                    card = addon.Skin and addon.Skin.CardAtlas(tonumber(item.professionID) or tonumber(item.professionSkill)),
                     meta = right, right = right, metaColor = rightColor, rightColor = rightColor,
                     subtitle = item.professionName and (item.professionName .. " · " .. tag) or tag }
                 rows[#rows + 1] = row
@@ -205,7 +204,6 @@ function CraftUI:rows(profession)
                 right = right .. " !"
             end
             local row = { key = item.rowKey or item.id, title = text, text = text, icon = productIcon(item),
-                card = addon.Skin and addon.Skin.CardAtlas(tonumber(item.professionID) or tonumber(self.professionKey)),
                 meta = meta, warning = warning and "!" or nil, right = right, metaColor = color, rightColor = color, item = item }
             if item.professionName then row.subtitle = item.professionName end
             local tint = item.skillUp and DIFFICULTY_COLORS[tonumber(item.difficulty) or 1]

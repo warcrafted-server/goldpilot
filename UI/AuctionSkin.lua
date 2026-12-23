@@ -61,6 +61,43 @@ function Skin.Panel(parent)
     return panel
 end
 
+-- Marrón de la ventana de la subasta, sobre el que van las cabeceras.
+local WINDOW = { 43 / 255, 36 / 255, 33 / 255, 1 }
+
+-- Recuadro de la lista bajo las cabeceras, como en la subasta: franja marrón, y debajo fondo oscuro
+-- con el borde hundido. Se pinta en ARTWORK sobre 'panel' para quedar bajo los textos (OVERLAY).
+function Skin.ListInset(panel, header, bottom)
+    local band = panel:CreateTexture(nil, "ARTWORK", nil, 1)
+    band:SetColorTexture(unpack(WINDOW))
+    band:SetPoint("TOPLEFT", header, "TOPLEFT", -6, 4)
+    band:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 6, -1)
+    local body = panel:CreateTexture(nil, "ARTWORK", nil, 2)
+    atlas(body, "auctionhouse-background-index")
+    body:SetPoint("TOPLEFT", header, "BOTTOMLEFT", -2, -1)
+    body:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -1, bottom)
+    local inset = { band = band, body = body, border = {} }
+    for _, piece in ipairs(INNER) do
+        local texture = panel:CreateTexture(nil, "ARTWORK", nil, 4)
+        texture:SetSize(6, 6)
+        texture:SetPoint(piece[2], body, piece[2])
+        atlas(texture, piece[1])
+        inset.border[#inset.border + 1] = texture
+    end
+    for _, piece in ipairs(EDGES) do
+        local texture = panel:CreateTexture(nil, "ARTWORK", nil, 3)
+        if piece[1] == "_UI-Frame-InnerTopTile" or piece[1] == "_UI-Frame-InnerBotTile" then
+            texture:SetHeight(3)
+        else
+            texture:SetWidth(3)
+        end
+        texture:SetPoint(piece[2], body, piece[4])
+        texture:SetPoint(piece[3], body, piece[5])
+        atlas(texture, piece[1])
+        inset.border[#inset.border + 1] = texture
+    end
+    return inset
+end
+
 function Skin.Header(parent, columns)
     local header = CreateFrame("Frame", nil, parent)
     header:SetHeight(19)
@@ -68,7 +105,7 @@ function Skin.Header(parent, columns)
     -- El relleno de las pestañas es translúcido y en la subasta se apoya en el marrón de la ventana;
     -- sin este fondo, sobre la lista salen negras.
     header.backing = header:CreateTexture(nil, "BACKGROUND")
-    header.backing:SetColorTexture(47 / 255, 39 / 255, 36 / 255, 1)
+    header.backing:SetColorTexture(unpack(WINDOW))
     header.backing:SetAllPoints(header)
     local previous
     for index, column in ipairs(columns or {}) do
@@ -101,9 +138,10 @@ function Skin.Header(parent, columns)
             end
         end
         local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-        highlight:SetTexture(136580)
-        if highlight.SetBlendMode then highlight:SetBlendMode("ADD") end
-        highlight:SetAllPoints(button)
+        -- Un aclarado neutro: la textura de resalte de las pestañas pinta una franja azul sobre el rótulo.
+        highlight:SetColorTexture(1, 1, 1, 0.07)
+        highlight:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
+        highlight:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 0)
         button.label = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         button.label:SetText(column.label or "")
         -- Los rótulos van a la izquierda aunque la columna sea de cifras, como en Blizzard.

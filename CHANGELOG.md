@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.5] - 2026-12-23
+
+Versión de parche: aspecto.
+
+### Corregido
+- La lista de Ganancias, Compras y gangas va en un recuadro con borde bajo las cabeceras, como en la subasta.
+- Pasar el ratón por una cabecera ya no pinta una franja azul sobre el rótulo.
+- Fabricar muestra siempre su ilustración propia, también con una receta seleccionada.
+- En Ganancias las cifras van en un solo recuadro, a todo el ancho.
+
 ## [0.80.4] - 2026-12-23
 
 Versión de parche: aspecto.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convierte los fondos ilustrados de tools/arte/fondos/*.png (o .jpeg/.jpg) a TGA listos para WoW.
 
-Los PNG de origen se normalizan a 720x968 (proporcion 360:484) si hace falta,
+Las imagenes de origen se normalizan a 720x968 (proporcion 360:484) si hace falta,
 y los TGA de salida en Media/Cards/<clave>.tga se guardan en 512x512, RGBA 32 bits
 sin compresion RLE y con origen abajo-izquierda (estandar de WoW).
 """
@@ -45,21 +45,14 @@ def guardar_tga_rgba_sin_rle(imagen: Image.Image, destino: Path) -> None:
 def main() -> int:
     DIR_DESTINO.mkdir(parents=True, exist_ok=True)
     for clave in CLAVES:
-        origen = DIR_ORIGEN / f"{clave}.png"
-        # Nano Banana entrega JPEG: si lo hay es el encargo nuevo, sustituye al PNG de origen y se retira.
-        jpeg = next((DIR_ORIGEN / f"{clave}{ext}" for ext in (".jpeg", ".jpg") if (DIR_ORIGEN / f"{clave}{ext}").is_file()), None)
-        if not origen.is_file() and jpeg is None:
-            print(f"Falta {origen}")
+        # Nano Banana entrega JPEG: se usa tal cual. Los originales no se convierten ni se borran.
+        origen = next((DIR_ORIGEN / f"{clave}{ext}" for ext in (".jpeg", ".jpg", ".png")
+                       if (DIR_ORIGEN / f"{clave}{ext}").is_file()), None)
+        if origen is None:
+            print(f"Falta la imagen de {clave}")
             return 1
-        with Image.open(jpeg or origen) as im:
-            im = im.convert("RGBA")
-            if im.size != TAM_PNG or jpeg is not None:
-                im = ImageOps.fit(im, TAM_PNG, method=Image.LANCZOS)
-                im.save(origen, format="PNG")
-        if jpeg is not None and origen.is_file():
-            jpeg.unlink()
         with Image.open(origen) as im:
-            im = im.convert("RGBA")
+            im = ImageOps.fit(im.convert("RGBA"), TAM_PNG, method=Image.LANCZOS)
             estirada = im.resize(TAM_TGA, Image.LANCZOS)
             estirada = Image.blend(Image.new("RGBA", TAM_TGA, FONDO), estirada, FUERZA)
             destino = DIR_DESTINO / f"{clave}.tga"

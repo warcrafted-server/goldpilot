@@ -7,7 +7,7 @@ local Sniper = { owner = "sniper", rows = {}, offset = 0, dirty = true, alerted 
 addon.Sniper = Sniper
 
 local L = addon.L
-local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 92, 30
+local ROW_HEIGHT, TOP_ROWS, BOTTOM_SPACE = 22, 96, 30
 local BUY_TIMEOUT, CLICK_TIMEOUT = 10, 20
 local LATE_WINDOW = 60 -- segundos en que aún se acepta la confirmación de una compra dada por agotada
 local DISPLAY_MODE = { "GoldPilotSniperContent" } -- modo propio: no se añade a la tabla global de Blizzard
@@ -718,6 +718,7 @@ local function buildContent(auction)
     header:SetPoint("TOPLEFT", content, "TOPLEFT", 8, -70)
     header:SetPoint("RIGHT", content, "RIGHT", -8, 0)
     content.header = header
+    content.inset = addon.AuctionSkin.ListInset(content.panel, header, BOTTOM_SPACE - 2)
     content.headers = {}
     for _, column in ipairs(COLUMNS) do content.headers[column.key] = header[column.key] end
     updateHeaderLabels(content)
