@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.3] - 2026-12-23
+
+Versión de parche: aspecto.
+
+### Corregido
+- Las cabeceras de columna tienen el relleno marrón de la casa de subastas y una sola línea entre columnas.
+
 ## [0.80.2] - 2026-12-23
 
 Versión de parche: aspecto.

@@ -65,6 +65,11 @@ function Skin.Header(parent, columns)
     local header = CreateFrame("Frame", nil, parent)
     header:SetHeight(19)
     header.buttons = {}
+    -- El relleno de las pestañas es translúcido y en la subasta se apoya en el marrón de la ventana;
+    -- sin este fondo, sobre la lista salen negras.
+    header.backing = header:CreateTexture(nil, "BACKGROUND")
+    header.backing:SetColorTexture(47 / 255, 39 / 255, 36 / 255, 1)
+    header.backing:SetAllPoints(header)
     local previous
     for index, column in ipairs(columns or {}) do
         local button = frame("Button", header)
@@ -87,10 +92,11 @@ function Skin.Header(parent, columns)
             texture:SetTexCoord(piece[3], piece[4], 0, 0.59375)
             if piece[1] == "CENTER" then
                 texture:SetPoint("TOPLEFT", button, "TOPLEFT", 5, 0)
-                texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 0)
+                texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 0)
             else
                 texture:SetWidth(piece[2])
-                texture:SetPoint(piece[1], button, piece[1], 0, 0)
+                -- El borde derecho sale 2 px para caer sobre el izquierdo de la siguiente: una sola línea.
+                texture:SetPoint(piece[1], button, piece[1], piece[1] == "RIGHT" and 2 or 0, 0)
                 texture:SetHeight(19)
             end
         end
