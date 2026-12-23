@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.2] - 2026-12-23
+
+Versión de parche: aspecto.
+
+### Corregido
+- Las cabeceras de columna de Ganancias, Compras y la lista de gangas son como las de la casa de subastas: pegadas, sin huecos, abiertas por abajo y con el rótulo a la izquierda.
+
 ## [0.80.1] - 2026-12-23
 
 Versión de parche: rendimiento.

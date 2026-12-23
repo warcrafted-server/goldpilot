@@ -369,15 +369,17 @@ function ProfitUI:render(content)
         if key == "name" then
             button:ClearAllPoints()
             button:SetPoint("LEFT", content.header, "LEFT", 0, 0)
-            button:SetWidth(math.max(NAME_MIN + 28, content.header:GetWidth() - nameRight))
+            button:SetWidth(math.max(NAME_MIN + 28, content.header:GetWidth() - nameRight + 3))
             button:Show()
         elseif x then
             button:ClearAllPoints()
-            button:SetPoint("RIGHT", content.header, "RIGHT", -x, 0)
-            button:SetWidth((function()
-                for _, column in ipairs(COLUMNS) do if column.key == key then return column.width end end
-                return 1
-            end)())
+            -- Cabeceras pegadas y a todo el ancho: cada una cubre su columna más la separación, y la
+            -- primera por la derecha llega hasta el borde.
+            local width = 1
+            for _, column in ipairs(COLUMNS) do if column.key == key then width = column.width + 6 end end
+            local first = x == 8
+            button:SetPoint("RIGHT", content.header, "RIGHT", first and 0 or -(x - 3), 0)
+            button:SetWidth(first and width + x - 3 or width)
             button:Show()
         else
             button:Hide()

@@ -77,12 +77,14 @@ function Skin.Header(parent, columns)
         else
             button:SetPoint("LEFT", header, "LEFT", 0, 0)
         end
-        -- La textura trae las tres piezas en una misma imagen: sin recorte salen corchetes.
+        -- La textura trae las tres piezas en una misma imagen: sin recorte salen corchetes. Con 19 de
+        -- alto solo se usa su parte superior (19/32), como en las columnas de la casa de subastas:
+        -- pestaña redondeada arriba y abierta por abajo.
         for _, piece in ipairs({ { "LEFT", 5, 0, 0.078125 }, { "RIGHT", 4, 0.90625, 0.96875 },
             { "CENTER", 5, 0.078125, 0.90625 } }) do
             local texture = button:CreateTexture(nil, "BACKGROUND")
             texture:SetTexture(131139)
-            texture:SetTexCoord(piece[3], piece[4], 0, 0.75)
+            texture:SetTexCoord(piece[3], piece[4], 0, 0.59375)
             if piece[1] == "CENTER" then
                 texture:SetPoint("TOPLEFT", button, "TOPLEFT", 5, 0)
                 texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 0)
@@ -98,8 +100,9 @@ function Skin.Header(parent, columns)
         highlight:SetAllPoints(button)
         button.label = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         button.label:SetText(column.label or "")
-        button.label:SetJustifyH(column.justify or "LEFT")
-        button.label:SetPoint("LEFT", button, "LEFT", 6, 0)
+        -- Los rótulos van a la izquierda aunque la columna sea de cifras, como en Blizzard.
+        button.label:SetJustifyH("LEFT")
+        button.label:SetPoint("LEFT", button, "LEFT", 8, 0)
         if button.label.SetWordWrap then button.label:SetWordWrap(false) end
         button.label:SetPoint("RIGHT", button, "RIGHT", -16, 0)
         button.sortArrow = button:CreateTexture(nil, "OVERLAY")
@@ -109,7 +112,8 @@ function Skin.Header(parent, columns)
             button.sortArrow:SetColorTexture(0.06, 0.06, 0.06, 1)
         end
         button.sortArrow:SetSize(9, 9)
-        button.sortArrow:SetPoint("RIGHT", button, "RIGHT", -3, 0)
+        local labelWidth = button.label.GetStringWidth and tonumber(button.label:GetStringWidth()) or 0
+        button.sortArrow:SetPoint("LEFT", button.label, "LEFT", labelWidth + 3, 0)
         button.sortArrow:Hide()
         if column.order == "asc" or column.order == "desc" then
             button.sortArrow:Show()
