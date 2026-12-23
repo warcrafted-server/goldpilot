@@ -21,13 +21,6 @@ Crafting.SHOP_MARGIN = 1.2 -- margen sobre el precio unitario al añadir reactiv
 Crafting.CRAFT_DEPTH = 2 -- capas de fabricación que se valoran al calcular un reactivo fabricado
 
 -- Probabilidad de subir un punto de habilidad según los umbrales de la receta.
-function Crafting.skillChance(skill, req, yellow, green, gray)
-    skill, req, yellow, gray = tonumber(skill) or 0, tonumber(req) or 0, tonumber(yellow) or 0, tonumber(gray) or 0
-    if skill < req or skill >= gray then return 0 end
-    if skill < yellow or yellow >= gray then return 1 end
-    return math.max(0.01, (gray - skill) / (gray - yellow))
-end
-
 local function number(value)
     value = tonumber(value)
     if value and value > 0 then return value end
@@ -268,7 +261,6 @@ function Crafting.evaluate(id, recipe, ctx)
             if deposit > result.profit then result.depositRisk, result.deposit = true, deposit end
         end
     end
-    if skillUp then result.perPoint = math.floor(result.profit / result.chance) end
     return result
 end
 
@@ -338,241 +330,6 @@ function Crafting.analyze(recipes, ctx)
         return a.id < b.id
     end)
     return list
-end
-
--- Recetas que suben habilidad, de menor a mayor coste por punto (o mayor ganancia por punto):
--- para subir de nivel gastando lo menos posible.
-function Crafting.skillList(list)
-    local result = {}
-    for _, item in ipairs(list) do
-        if item.skillUp and item.status == "ok" then result[#result + 1] = item end
-    end
-    table.sort(result, function(a, b)
-        if a.perPoint ~= b.perPoint then return a.perPoint > b.perPoint end
-        return a.id < b.id
-    end)
-    return result
-end
-
--- Plan de subida: qué recetas fabricar y cuántas veces para llegar de `skill` a `target`
--- gastando lo menos posible. Cada receta se usa hasta que se vuelve gris y se pasa a la
--- siguiente por mejor perPoint. Aproximación: dentro de cada tramo se supone que el color
--- (y por tanto la probabilidad de subir) no cambia.
-function Crafting.plan(list, skill, target)
-    skill = tonumber(skill) or 0
-    target = tonumber(target) or skill
-    local candidates = {}
-    for _, item in ipairs(list or {}) do
-        local trivial = tonumber(item and item.trivial)
-        if item and item.status == "ok" and item.skillUp and trivial and trivial > skill then
-            candidates[#candidates + 1] = item
-        end
-    end
-    local s = skill
-    local steps, needs, needsByItem, used = {}, {}, {}, {}
-    local total, crafts = 0, 0
-    while s < target do
-        local chosen
-        for _, item in ipairs(candidates) do
-            if not used[item] and tonumber(item.trivial) > s then
-                if not chosen then
-                    chosen = item
-                else
-                    local perPoint, bestPerPoint = tonumber(item.perPoint) or 0, tonumber(chosen.perPoint) or 0
-                    if perPoint > bestPerPoint or (perPoint == bestPerPoint and item.id < chosen.id) then
-                        chosen = item
-                    end
-                end
-            end
-        end
-        if not chosen then break end
-        local trivial = tonumber(chosen.trivial)
-        local points = math.min(target, trivial) - s
-        local chance = tonumber(chosen.chance) or 0.75
-        if chance <= 0 then chance = 0.75 end
-        local count = math.ceil(points / chance)
-        local profit = (tonumber(chosen.profit) or 0) * count
-        steps[#steps + 1] = { item = chosen, from = s, to = s + points, crafts = count, profit = profit }
-        total = total + profit
-        crafts = crafts + count
-        for _, need in ipairs(Crafting.shoppingNeeds(chosen, count, true)) do
-            local entry = needsByItem[need.itemID]
-            local owned = need.owned or 0
-            if entry then
-                entry.qty = entry.qty + need.qty
-                if need.max > entry.max then entry.max = need.max end
-                if owned > (entry.owned or 0) then entry.owned = owned end
-            else
-                entry = { itemID = need.itemID, qty = need.qty, max = need.max }
-                if owned > 0 then entry.owned = owned end
-                needsByItem[need.itemID] = entry
-                needs[#needs + 1] = entry
-            end
-        end
-        s = s + points
-        used[chosen] = true
-    end
-    local missing = {}
-    for _, entry in ipairs(needs) do
-        local qty = entry.qty - (entry.owned or 0)
-        if qty > 0 then missing[#missing + 1] = { itemID = entry.itemID, qty = qty, max = entry.max } end
-    end
-    return { steps = steps, reached = s, target = target, blocked = s < target, total = total,
-        crafts = crafts, needs = missing }
-end
-
-local function planOptimalValid(item, s)
-    if type(item) ~= "table" or item.status ~= "ok" then return false end
-    local req = tonumber(item.req) or 0
-    local gray = tonumber(item.gray) or tonumber(item.trivial)
-    if not gray then return false end
-    return req <= s and s < gray
-end
-
-local function planOptimalChance(item, s)
-    local req = tonumber(item.req) or 0
-    local yellow, gray = tonumber(item.yellow), tonumber(item.gray)
-    if yellow and gray then
-        local green = tonumber(item.green) or yellow
-        return Crafting.skillChance(s, req, yellow, green, gray)
-    end
-    return tonumber(item.chance) or 0.75
-end
-
--- Plan óptimo punto a punto: en cada nivel de habilidad elige la receta válida que más aporta,
--- resolviendo la ruta por programación dinámica desde el objetivo hasta la habilidad actual.
-function Crafting.planOptimal(candidates, skill, target, opts)
-    skill = tonumber(skill) or 0
-    target = tonumber(target) or skill
-    local includeUnlearned = type(opts) == "table" and opts.includeUnlearned == true
-    if target <= skill then
-        return { steps = {}, reached = skill, target = target, blocked = skill < target,
-            needs = {}, usedUnlearned = {}, acquireTotal = 0, total = 0, crafts = 0 }
-    end
-    local list = {}
-    for _, item in ipairs(candidates or {}) do
-        if type(item) == "table" and item.status == "ok" then list[#list + 1] = item end
-    end
-    local function baseAllowed(item)
-        if item.learned ~= false then return true end
-        if not includeUnlearned then return false end
-        return (tonumber(item.acquireCost) or 0) <= 0
-    end
-    local function solve(isAllowed)
-        local choice, dp = {}, {}
-        dp[target] = { reached = target, total = 0 }
-        for s = target - 1, skill, -1 do
-            local nextState = dp[s + 1] or { reached = target, total = 0 }
-            local bestItem, bestTotal, bestP
-            for _, item in ipairs(list) do
-                if isAllowed(item) and planOptimalValid(item, s) then
-                    local p = planOptimalChance(item, s)
-                    if p and p > 0 then
-                        local expectedCrafts = 1 / p
-                        local profit = tonumber(item.profit) or 0
-                        local stepScore
-                        if profit >= 0 then stepScore = profit * math.min(expectedCrafts, 4)
-                        else stepScore = profit * expectedCrafts end
-                        local total = stepScore + nextState.total
-                        if not bestItem or total > bestTotal
-                            or (total == bestTotal and tostring(item.id) < tostring(bestItem.id)) then
-                            bestItem, bestTotal, bestP = item, total, p
-                        end
-                    end
-                end
-            end
-            if bestItem then
-                choice[s] = { item = bestItem, p = bestP }
-                dp[s] = { reached = nextState.reached, total = bestTotal }
-            else
-                dp[s] = { reached = s, total = 0 }
-            end
-        end
-        local steps = {}
-        local current
-        local s = skill
-        while s < target do
-            local entry = choice[s]
-            if not entry then break end
-            local item, inv = entry.item, 1 / entry.p
-            if current and current.item == item then
-                current.to, current.sumInv = s + 1, current.sumInv + inv
-            else
-                if current then steps[#steps + 1] = current end
-                current = { item = item, from = s, to = s + 1, sumInv = inv }
-            end
-            s = s + 1
-        end
-        if current then steps[#steps + 1] = current end
-        local used, usedUnlearned, acquireTotal, total, crafts = {}, {}, 0, 0, 0
-        for _, step in ipairs(steps) do
-            local item = step.item
-            local acquire = 0
-            if item.learned == false then
-                local cost = tonumber(item.acquireCost) or 0
-                if not used[item] then
-                    used[item] = true
-                    usedUnlearned[#usedUnlearned + 1] = item
-                    acquireTotal = acquireTotal + cost
-                    acquire = cost
-                end
-            end
-            step.crafts = math.ceil(step.sumInv)
-            step.profit = math.floor((tonumber(item.profit) or 0) * step.crafts)
-            step.acquireCost = acquire
-            step.sumInv = nil
-            total = total + step.profit
-            crafts = crafts + step.crafts
-        end
-        local needs, needsByItem = {}, {}
-        for _, step in ipairs(steps) do
-            for _, need in ipairs(Crafting.shoppingNeeds(step.item, step.crafts, true)) do
-                local entry = needsByItem[need.itemID]
-                local owned = need.owned or 0
-                if entry then
-                    entry.qty = entry.qty + need.qty
-                    if need.max > entry.max then entry.max = need.max end
-                    if owned > (entry.owned or 0) then entry.owned = owned end
-                else
-                    entry = { itemID = need.itemID, qty = need.qty, max = need.max }
-                    if owned > 0 then entry.owned = owned end
-                    needsByItem[need.itemID] = entry
-                    needs[#needs + 1] = entry
-                end
-            end
-        end
-        local missing = {}
-        for _, entry in ipairs(needs) do
-            local qty = entry.qty - (entry.owned or 0)
-            if qty > 0 then missing[#missing + 1] = { itemID = entry.itemID, qty = qty, max = entry.max } end
-        end
-        return { steps = steps, reached = s, target = target, blocked = s < target,
-            needs = missing, usedUnlearned = usedUnlearned, acquireTotal = acquireTotal,
-            total = total - acquireTotal, crafts = crafts }
-    end
-    local function better(candidate, current)
-        if not current then return true end
-        if candidate.reached ~= current.reached then return candidate.reached > current.reached end
-        return candidate.total > current.total
-    end
-    local best = solve(baseAllowed)
-    if includeUnlearned then
-        local expensive = {}
-        for _, item in ipairs(list) do
-            if item.learned == false and (tonumber(item.acquireCost) or 0) > 0 then
-                expensive[#expensive + 1] = item
-            end
-        end
-        for _, extra in ipairs(expensive) do
-            local candidate = solve(function(item) return baseAllowed(item) or item == extra end)
-            if better(candidate, best) then best = candidate end
-        end
-        if #expensive > 1 then
-            local candidate = solve(function() return true end)
-            if better(candidate, best) then best = candidate end
-        end
-    end
-    return best
 end
 
 -- Equipo: la subasta lo guarda por variante («id:bonus»), no por el id a secas. Para un producto de
@@ -916,14 +673,6 @@ function Crafting.missingRecipes(db, houseKey, characterName, profKey, now, opti
                     if profit > 0 and acquireCost and acquireCost > 0 then
                         result.breakEven = math.ceil(acquireCost / profit)
                     end
-                    if result.status == "ok" and (result.gray or 0) > skill then
-                        local chance = Crafting.skillChance(math.max(skill, result.req), result.req,
-                            result.yellow or result.req, result.green or result.yellow or result.req, result.gray)
-                        if chance > 0 then
-                            result.chance = chance
-                            result.perPoint = math.floor(profit / chance)
-                        end
-                    end
                     list[#list + 1] = result
                 end
             end
@@ -940,16 +689,8 @@ function Crafting.missingRecipes(db, houseKey, characterName, profKey, now, opti
                 local ap, bp = tonumber(a.profit) or 0, tonumber(b.profit) or 0
                 if ap ~= bp then return ap > bp end
             else
-                local askill = (tonumber(a.req) or 0) <= skill + 25 and (tonumber(a.gray) or 0) > skill
-                local bskill = (tonumber(b.req) or 0) <= skill + 25 and (tonumber(b.gray) or 0) > skill
-                if askill ~= bskill then return askill end
-                if askill then
-                    local ap, bp = tonumber(a.perPoint) or -math.huge, tonumber(b.perPoint) or -math.huge
-                    if ap ~= bp then return ap > bp end
-                else
-                    local ap, bp = tonumber(a.req) or 0, tonumber(b.req) or 0
-                    if ap ~= bp then return ap < bp end
-                end
+                local ap, bp = tonumber(a.req) or 0, tonumber(b.req) or 0
+                if ap ~= bp then return ap < bp end
             end
         else
             local ap, bp = tonumber(a.req) or 0, tonumber(b.req) or 0

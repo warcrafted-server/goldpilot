@@ -536,7 +536,7 @@ function addon.Diag:craft()
                 precioProducto = item.unitPrice, variante = item.variant, hundido = item.crashed, ultimoMinimo = item.latest, habitual = item.typical, inflado = item.inflated, pocas = item.thin, pocasUnidades = item.short,
                 saturado = item.crowded, depositoEnRiesgo = item.depositRisk, deposito = item.deposit, cebo = item.bait,
                 ganancia = item.profit, sube = item.skillUp, dificultad = item.difficulty,
-                probabilidad = item.chance, porPunto = item.perPoint, quedanPuntos = item.pointsLeft,
+                probabilidad = item.chance, quedanPuntos = item.pointsLeft,
                 stockLimitado = item.limited, faltan = item.missing, reactivos = reagents }
             count = count + 1
         end

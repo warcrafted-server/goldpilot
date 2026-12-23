@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.70.0] - 2026-12-23
+
+Versión menor: se retiran funciones de profesiones de GoldPilot antes de 1.0.0, un cambio incompatible que corresponde a una versión menor.
+
+### Eliminado
+- Las vistas «Sube habilidad» y «Plan de subida», el coste por punto y la métrica «Suben habilidad».
+
+### Cambiado
+- Fabricar conserva «Rentables» y «Por conseguir»; se reorganizó la fila de selectores.
+
+
 ## [0.69.0] - 2026-12-23
 
 Versión menor: nueva presentación de la pestañ Zonas con la lista nativa.

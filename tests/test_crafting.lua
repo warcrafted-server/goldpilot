@@ -86,8 +86,6 @@ return {
         assert(list[1].id == 1 and list[2].id == 2 and list[3].id == 3 and list[4].id == 4 and list[4].status == "nodata",
             "por ganancia, y lo no valorable al final")
         assert(list[1].skillUp == false, "gris con la habilidad actual")
-        local up = addon.Crafting.skillList(list)
-        assert(#up == 1 and up[1].id == 2)
     end,
 
     ["crafting.build conecta recetas guardadas, precios, vendedor y bolsas"] = function(addon, mock)
@@ -191,47 +189,22 @@ return {
             "la caché no confunde listas con el mismo número de productos")
     end,
 
-    ["crafting: verde sube habilidad, gris no, y perPoint usa la probabilidad"] = function(addon)
+    ["crafting: verde sube habilidad y gris no"] = function(addon)
         local prices = { ah = { [1] = { min = 100 }, [10] = { min = 200 } } }
         local ctx = ctxWith(prices, { cut = 0, skill = 148 })
         assert(addon.Crafting.CHANCE[0] == 1 and addon.Crafting.CHANCE[1] == 0.75 and addon.Crafting.CHANCE[2] == 0.25)
         local green = { n = "Verde", o = 10, q = 1, d = 2, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
         local greenResult = addon.Crafting.evaluate(1, green, ctx)
         assert(greenResult.skillUp == true and greenResult.chance == 0.25, "una verde sube habilidad")
-        assert(greenResult.profit == 100 and greenResult.perPoint == math.floor(100 / 0.25), "perPoint = profit / chance")
         local gray = { n = "Gris", o = 10, q = 1, d = 3, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
         local grayResult = addon.Crafting.evaluate(2, gray, ctx)
-        assert(grayResult.skillUp == false and grayResult.chance == nil and grayResult.perPoint == nil, "una gris no sube")
+        assert(grayResult.skillUp == false and grayResult.chance == nil, "una gris no sube")
         local oldGreen = { n = "Verde vieja", o = 10, q = 1, d = 2, u = true, t = 148, r = { { q = 1, ids = { 1 } } } }
         assert(addon.Crafting.evaluate(3, oldGreen, ctx).skillUp == false, "ya es gris por habilidad")
         local unknown = { n = "Sin dificultad", o = 10, q = 1, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
         local unknownResult = addon.Crafting.evaluate(4, unknown, ctx)
         assert(unknownResult.skillUp == true and unknownResult.chance == 0.75, "d desconocido usa 0.75")
         local yellow = { n = "Amarilla", o = 10, q = 1, d = 1, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
-        assert(addon.Crafting.evaluate(5, yellow, ctx).perPoint == math.floor(100 / 0.75))
-    end,
-
-    ["crafting: skillList ordena por perPoint y pointsLeft cuenta hasta gris"] = function(addon)
-        local recipes = {
-            [1] = { n = "Naranja cara", o = 11, q = 1, d = 0, u = true, t = 200, r = { { q = 1, ids = { 1 } } } },
-            [2] = { n = "Verde rentable", o = 10, q = 1, d = 2, u = true, t = 200, r = { { q = 1, ids = { 1 } } } },
-            [3] = { n = "Amarilla", o = 12, q = 1, d = 1, u = true, t = 150, r = { { q = 1, ids = { 1 } } } },
-        }
-        local prices = { ah = { [1] = { min = 100 }, [10] = { min = 200 }, [11] = { min = 220 }, [12] = { min = 190 } } }
-        local ctx = ctxWith(prices, { cut = 0, skill = 148 })
-        local list = addon.Crafting.analyze(recipes, ctx)
-        local byId = {}
-        for _, item in ipairs(list) do byId[item.id] = item end
-        assert(byId[1].perPoint == 120 and byId[2].perPoint == 400 and byId[3].perPoint == math.floor(90 / 0.75))
-        assert(byId[1].pointsLeft == 52 and byId[3].pointsLeft == 2, "puntos que quedan hasta gris")
-        local up = addon.Crafting.skillList(list)
-        assert(#up == 3 and up[1].id == 2 and up[2].id == 1 and up[3].id == 3,
-            "la verde rentable va delante de la naranja cara ordenando por punto")
-        local gray = addon.Crafting.evaluate(10, { o = 10, q = 1, d = 2, u = true, t = 148, r = { { q = 1, ids = { 1 } } } }, ctx)
-        assert(gray.pointsLeft == 0 and gray.skillUp == false)
-        local noSkill = ctxWith(prices, { cut = 0 })
-        noSkill.skill = nil
-        assert(addon.Crafting.evaluate(11, recipes[1], noSkill).pointsLeft == nil, "sin habilidad no hay puntos restantes")
     end,
 
     ["crafting: qm valora la cantidad media y redondea el ingreso"] = function(addon)
@@ -512,74 +485,6 @@ return {
         assert(normal.bait == nil and normal.reagents[1].bait == nil, "80 no es menos del 70 % de 100")
     end,
 
-    ["crafting: plan elige por perPoint, agota cada receta hasta gris y fusiona reactivos"] = function(addon)
-        local list = {
-            { id = 3, name = "C", o = 503, q = 1, d = 0, status = "ok", skillUp = true, trivial = 115, chance = 1, perPoint = 20, profit = -5,
-                reagents = { { itemID = 20, quantity = 1, unit = 50, source = "ah", owned = 0 } } },
-            { id = 1, name = "A", o = 501, q = 1, d = 1, status = "ok", skillUp = true, trivial = 105, chance = 1, perPoint = 100, profit = 10,
-                reagents = { { itemID = 10, quantity = 1, unit = 100, source = "ah", owned = 0 } } },
-            { id = 2, name = "B", o = 502, q = 1, d = 2, status = "ok", skillUp = true, trivial = 110, chance = 0.25, perPoint = 50, profit = -2,
-                reagents = { { itemID = 10, quantity = 2, unit = 200, source = "ah", owned = 0 } } },
-            { id = 4, name = "Sin precio", o = 504, q = 1, d = 0, status = "nodata", skillUp = true, trivial = 200, chance = 1, perPoint = 999, profit = 1000,
-                reagents = {} },
-            { id = 5, name = "Gris", o = 505, q = 1, d = 3, status = "ok", skillUp = false, trivial = 90, chance = 1, perPoint = 999, profit = 1000,
-                reagents = {} },
-        }
-        local plan = addon.Crafting.plan(list, 100, 115)
-        assert(#plan.steps == 3 and plan.steps[1].item.id == 1 and plan.steps[2].item.id == 2 and plan.steps[3].item.id == 3,
-            "primero la de mejor perPoint hasta gris y después la siguiente")
-        assert(plan.steps[1].from == 100 and plan.steps[1].to == 105 and plan.steps[1].crafts == 5 and plan.steps[1].profit == 50)
-        assert(plan.steps[2].from == 105 and plan.steps[2].to == 110 and plan.steps[2].crafts == 20 and plan.steps[2].profit == -40)
-        assert(plan.steps[3].from == 110 and plan.steps[3].to == 115 and plan.steps[3].crafts == 5 and plan.steps[3].profit == -25)
-        assert(plan.reached == 115 and plan.target == 115 and plan.blocked == false)
-        assert(plan.crafts == 30 and plan.total == -15)
-        assert(#plan.needs == 2 and plan.needs[1].itemID == 10 and plan.needs[1].qty == 45 and plan.needs[1].max == 240,
-            "el mismo reactivo se fusiona sumando unidades y conservando el máximo mayor")
-        assert(plan.needs[2].itemID == 20 and plan.needs[2].qty == 5 and plan.needs[2].max == 60)
-        local priced = addon.Crafting.evaluate(10, CAPE, ctxWith({
-            ah = { [4234] = { min = 300 }, [500] = { min = 1700 } }, buy = { [2320] = 50 } }))
-        assert(priced.trivial == 200, "evaluate guarda el nivel en que la receta se vuelve gris")
-    end,
-
-    ["crafting: plan con verde calcula 12 fabricaciones para 3 puntos"] = function(addon)
-        local plan = addon.Crafting.plan({
-            { id = 1, status = "ok", skillUp = true, trivial = 103, chance = 0.25, perPoint = -100, profit = -4, reagents = {} },
-        }, 100, 103)
-        assert(#plan.steps == 1 and plan.steps[1].from == 100 and plan.steps[1].to == 103)
-        assert(plan.steps[1].crafts == 12 and plan.steps[1].profit == -48, "3 / 0,25 = 12 fabricaciones")
-        assert(plan.reached == 103 and plan.blocked == false)
-    end,
-
-    ["crafting: plan descuenta lo que se tiene una sola vez por reactivo"] = function(addon)
-        local list = {
-            { id = 1, status = "ok", skillUp = true, trivial = 101, chance = 1, perPoint = 100, profit = 0,
-                reagents = { { itemID = 30, quantity = 5, unit = 100, source = "ah", owned = 4 } } },
-            { id = 2, status = "ok", skillUp = true, trivial = 102, chance = 1, perPoint = 50, profit = 0,
-                reagents = { { itemID = 30, quantity = 5, unit = 100, source = "ah", owned = 4 } } },
-        }
-        local plan = addon.Crafting.plan(list, 100, 102)
-        assert(#plan.steps == 2 and plan.steps[1].crafts == 1 and plan.steps[2].crafts == 1)
-        assert(#plan.needs == 1 and plan.needs[1].itemID == 30 and plan.needs[1].qty == 6,
-            "5 + 5 brutos menos 4 en bolsas descontados una sola vez = 6, no 2")
-    end,
-
-    ["crafting: plan avisa blocked si no llega al objetivo y vacío sin candidatas"] = function(addon)
-        local blocked = addon.Crafting.plan({
-            { id = 1, status = "ok", skillUp = true, trivial = 110, chance = 1, perPoint = 5, profit = 0, reagents = {} },
-        }, 100, 200)
-        assert(blocked.blocked == true and blocked.reached == 110 and blocked.target == 200)
-        assert(#blocked.steps == 1 and blocked.steps[1].crafts == 10)
-        local empty = addon.Crafting.plan({
-            { id = 1, status = "nodata", skillUp = true, trivial = 200, chance = 1, perPoint = 10, profit = 0, reagents = {} },
-            { id = 2, status = "ok", skillUp = false, trivial = 200, chance = 1, perPoint = 10, profit = 0, reagents = {} },
-            { id = 3, status = "ok", skillUp = true, trivial = 100, chance = 1, perPoint = 10, profit = 0, reagents = {} },
-        }, 100, 110)
-        assert(#empty.steps == 0 and empty.reached == 100 and empty.blocked == true)
-        assert(empty.total == 0 and empty.crafts == 0 and #empty.needs == 0, "sin candidatas no hay pasos")
-        local none = addon.Crafting.plan({}, 100, 110)
-        assert(#none.steps == 0 and none.reached == 100 and none.blocked == true)
-    end,
-
     ["crafting: la curva de oferta valora comprar varias unidades"] = function(addon)
         local prices = { ah = { [4234] = { min = 100, qty = 1 }, [500] = { min = 3000 } }, buy = { [2320] = 50 } }
         local ctx = ctxWith(prices, {
@@ -641,7 +546,6 @@ return {
                 "sin observado usa la aplicacion")
             assert(item.rate == 2.5 and item.profit == math.floor(1800 * 0.95) - 1600
                 and item.dailyProfit == math.floor(item.profit * 2.5))
-            assert(item.perPoint == math.floor(item.profit / 0.75), "la probabilidad de subida no cambia")
             GoldPilotDB.prices.h[500] = { last = { t = 199, min = 1700, p50 = 1700, qty = 2 } }
             item = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
             assert(item.priceSrc == "OBS" and item.unitPrice == 1700 and item.rate == 2.5)
@@ -684,19 +588,6 @@ return {
         if not ok then error(err) end
     end,
 
-    ["crafting: skillChance reparte la probabilidad por umbrales"] = function(addon)
-        local f = addon.Crafting.skillChance
-        assert(f(50, 100, 120, 140, 160) == 0, "por debajo del requisito")
-        assert(f(160, 100, 120, 140, 160) == 0 and f(170, 100, 120, 140, 160) == 0, "gris o más")
-        assert(f(100, 100, 120, 140, 160) == 1, "naranja o amarilla")
-        assert(f(119, 100, 120, 140, 160) == 1)
-        assert(f(120, 100, 120, 140, 160) == 1, "en el umbral amarillo todavía 1")
-        assert(f(130, 100, 120, 140, 160) == (160 - 130) / (160 - 120))
-        assert(f(150, 100, 120, 140, 160) == 0.25)
-        assert(f(999, 1, 1, 1, 1000) == 0.01, "suelo del 1 %")
-        assert(f(100, 100, 200, 200, 200) == 1, "amarilla en gris")
-    end,
-
     ["crafting.build usa los reactivos oficiales de vendedor si no hay precio observado"] = function(addon, mock)
         UnitName = function() return "Player" end
         mock.items = {
@@ -734,8 +625,7 @@ return {
             r = { { q = 1, ids = { 1 } } } }
         local result = addon.Crafting.evaluate(1, recipe, ctx)
         assert(result.req == 100 and result.yellow == 120 and result.green == 140 and result.gray == 160)
-        assert(result.chance == 0.75 and result.perPoint == math.floor(100 / 0.75),
-            "chance y perPoint siguen como antes")
+        assert(result.chance == 0.75, "la probabilidad de subida sigue como antes")
         local plain = { n = "Sin umbrales", o = 10, q = 1, d = 1, u = true, t = 200, r = { { q = 1, ids = { 1 } } } }
         local before = addon.Crafting.evaluate(2, plain, ctx)
         assert(before.req == nil and before.yellow == nil and before.green == nil and before.gray == nil)
@@ -743,62 +633,6 @@ return {
             catalog = { [2] = { req = 1, y = 10, g = 20, gr = 30 } } }))
         assert(fromCatalog.req == 1 and fromCatalog.yellow == 10 and fromCatalog.green == 20 and fromCatalog.gray == 30)
         assert(fromCatalog.chance == 0.75, "la probabilidad de evaluate no cambia")
-    end,
-
-    ["crafting: planOptimal elige la ruta óptima punto a punto y agrupa pasos"] = function(addon)
-        local A = { id = 1, name = "A", o = 501, q = 1, status = "ok", learned = true, profit = 50,
-            req = 100, yellow = 100, green = 100, gray = 101,
-            reagents = { { itemID = 10, quantity = 2, unit = 50, source = "ah", owned = 1 } } }
-        local B = { id = 2, name = "B", o = 502, q = 1, status = "ok", learned = true, profit = 20,
-            req = 100, yellow = 100, green = 100, gray = 110,
-            reagents = { { itemID = 10, quantity = 1, unit = 50, source = "ah", owned = 1 } } }
-        local plan = addon.Crafting.planOptimal({ A, B }, 100, 103)
-        assert(plan.reached == 103 and plan.target == 103 and plan.blocked == false)
-        assert(#plan.steps == 2 and plan.steps[1].item == A)
-        assert(plan.steps[1].from == 100 and plan.steps[1].to == 101)
-        assert(plan.steps[1].crafts == 1 and plan.steps[1].profit == 50)
-        assert(plan.steps[2].item == B and plan.steps[2].from == 101 and plan.steps[2].to == 103)
-        assert(plan.steps[2].crafts == 3 and plan.steps[2].profit == 60,
-            "B: 1/0.9 + 1/0.8 = 2.36 -> 3 fabricaciones")
-        assert(plan.crafts == 4 and plan.total == 110)
-        assert(#plan.needs == 1 and plan.needs[1].itemID == 10 and plan.needs[1].qty == 4 and plan.needs[1].max == 60,
-            "2 + 3 brutos menos 1 propio = 4")
-        assert(#plan.usedUnlearned == 0 and plan.acquireTotal == 0)
-        local blocked = addon.Crafting.planOptimal({
-            { id = 9, status = "ok", learned = true, profit = 10, req = 100, yellow = 100, gray = 102, green = 100 },
-        }, 100, 105)
-        assert(blocked.reached == 102 and blocked.target == 105 and blocked.blocked == true)
-        local noGray = addon.Crafting.planOptimal({ { id = 9, status = "ok", profit = 10 } }, 100, 105)
-        assert(noGray.reached == 100 and #noGray.steps == 0 and noGray.blocked == true,
-            "sin gray ni trivial no se usa")
-    end,
-
-    ["crafting: planOptimal soporta no aprendidas con coste de adquisición una sola vez"] = function(addon)
-        local learned = { id = 1, name = "Sabida", o = 501, q = 1, status = "ok", learned = true, profit = 10,
-            req = 100, yellow = 100, green = 100, gray = 102, reagents = {} }
-        local fresh = { id = 2, name = "Nueva", o = 502, q = 1, status = "ok", learned = false, acquireCost = 50,
-            profit = 100, req = 100, yellow = 100, green = 100, gray = 103, reagents = {} }
-        local base = addon.Crafting.planOptimal({ learned, fresh }, 100, 103)
-        assert(base.reached == 102 and base.blocked == true, "sin includeUnlearned no usa la no aprendida")
-        assert(#base.steps == 1 and base.steps[1].item == learned and base.steps[1].crafts == 3 and base.total == 30)
-        local plan = addon.Crafting.planOptimal({ learned, fresh }, 100, 103, { includeUnlearned = true })
-        assert(plan.reached == 103 and plan.blocked == false and #plan.steps == 1)
-        assert(plan.steps[1].item == fresh and plan.steps[1].from == 100 and plan.steps[1].to == 103)
-        assert(plan.steps[1].crafts == 6 and plan.steps[1].profit == 600 and plan.steps[1].acquireCost == 50)
-        assert(#plan.usedUnlearned == 1 and plan.usedUnlearned[1] == fresh and plan.acquireTotal == 50)
-        assert(plan.total == 550 and plan.crafts == 6)
-        local free = { id = 4, name = "Gratis", o = 504, q = 1, status = "ok", learned = false, acquireCost = 0,
-            profit = 100, req = 100, yellow = 100, green = 100, gray = 103, reagents = {} }
-        local withFree = addon.Crafting.planOptimal({ learned, free }, 100, 103, { includeUnlearned = true })
-        assert(#withFree.steps == 1 and withFree.steps[1].item == free and withFree.acquireTotal == 0,
-            "las gratuitas cuentan en el DP base")
-        local solid = { id = 1, name = "Sabida", o = 501, q = 1, status = "ok", learned = true, profit = 100,
-            req = 100, yellow = 100, green = 100, gray = 110, reagents = {} }
-        local costly = { id = 3, name = "Cara", o = 503, q = 1, status = "ok", learned = false, acquireCost = 500,
-            profit = 10, req = 100, yellow = 100, green = 100, gray = 110, reagents = {} }
-        local choose = addon.Crafting.planOptimal({ solid, costly }, 100, 102, { includeUnlearned = true })
-        assert(#choose.steps == 1 and choose.steps[1].item == solid and choose.acquireTotal == 0,
-            "si la no aprendida no compensa, se queda la aprendida")
     end,
 
     ["crafting: missingRecipes filtra por facción y calcula vendedor, instructor, AH y break-even"] = function(addon, mock)
