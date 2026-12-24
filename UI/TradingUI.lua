@@ -189,23 +189,21 @@ function TradingUI:refresh()
             if self.filter == "stock" then right, color = string.format(addon.L.TRADING_STOCK_ROW, item.stock), GRAY
             elseif self.filter == "resale" and item.resold > 0 then right, color = signed(item.resaleProfit)
             else right, color = signed(item.balance) end
-            local ledgerEntries = addon.Refresh.cached("trading", "ledger:" .. cacheKey .. ":" .. item.name,
-                refreshCause, function()
-                    return addon.Ledger.entries(GoldPilotDB, since, char, item.name, 3)
-                end)
-            local detail = detailLines(item, ledgerEntries, self.account)
-            local lines = {}
-            for _, line in ipairs(detail) do
-                if line.right then
-                    lines[#lines + 1] = { kind = "entry", text = line.text, meta = line.right, color = line.color, metaColor = line.rightColor }
-                else
-                    lines[#lines + 1] = { kind = line.size and "head" or "text", text = line.text, color = line.color }
-                end
-            end
-            lines[#lines + 1] = { kind = "text", text = addon.L.TRADING_NOTE }
             local nativeRow = { key = item.name, name = item.name, title = item.name, meta = right, metaColor = color,
                 icon = itemIcon(item), item = item,
+                -- Solo al enseñarla: recorre todo el libro de cuentas.
                 detail = function(row)
+                    local ledgerEntries = addon.Ledger.entries(GoldPilotDB, since, char, item.name, 3)
+                    local detail = detailLines(item, ledgerEntries, self.account)
+                    local lines = {}
+                    for _, line in ipairs(detail) do
+                        if line.right then
+                            lines[#lines + 1] = { kind = "entry", text = line.text, meta = line.right, color = line.color, metaColor = line.rightColor }
+                        else
+                            lines[#lines + 1] = { kind = line.size and "head" or "text", text = line.text, color = line.color }
+                        end
+                    end
+                    lines[#lines + 1] = { kind = "text", text = addon.L.TRADING_NOTE }
                     return { title = row.item.name, lines = lines, buttons = { {
                         text = row.item.personal and addon.L.TRADING_UNMARK_PERSONAL or addon.L.TRADING_MARK_PERSONAL,
                         enabled = true,

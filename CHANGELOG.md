@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.10] - 2026-12-24
+
+Parche: solo rendimiento.
+
+### Corregido
+- Comercio: la ficha de cada objeto se prepara al seleccionarlo y no toda la lista en cada refresco, que recorría el libro de cuentas entero una vez por objeto.
+
 ## [0.80.9] - 2026-12-24
 
 Parche: recupera información del cuadro de oro por hora.
