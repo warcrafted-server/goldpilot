@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.9] - 2026-12-24
+
+Parche: recupera información del cuadro de oro por hora.
+
+### Corregido
+- En la barra secundaria de Uniframe vuelven las dos líneas: oro por hora y, debajo, lo recogido y el tiempo de la sesión.
+
 ## [0.80.8] - 2026-12-24
 
 Parche: solo aspecto dentro de Uniframe.

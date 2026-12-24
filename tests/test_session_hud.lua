@@ -50,7 +50,7 @@ return {
         addon.SessionHUD:setEnabled(true)
         assert(GoldPilotDB.settings.hud == true and not frame.hidden)
     end,
-    ["en la barra secundaria de Uniframe queda en una línea"] = function(addon, mock)
+    ["en la barra secundaria de Uniframe conserva sus dos líneas"] = function(addon, mock)
         setup(addon)
         withPrices(addon)
         start(addon, { active = 1800 })
@@ -58,9 +58,9 @@ return {
         local ok, err = pcall(function()
             assert(addon.SessionHUD:refresh())
             local frame = addon.SessionHUD.frame
-            local rate = string.format(addon.L.HUD_RATE, addon.Theme.money(200000))
-            assert(frame.rateText.value == string.format(addon.L.HUD_TOTAL, rate, 30), frame.rateText.value)
-            assert(frame.height == 20 and frame.totalText.hidden)
+            assert(frame.rateText.value == string.format(addon.L.HUD_RATE, addon.Theme.money(200000)))
+            assert(frame.totalText.value == string.format(addon.L.HUD_TOTAL, addon.Theme.money(100000), 30))
+            assert(frame.height == 32 and not frame.totalText.hidden)
         end)
         Uniframe = nil
         assert(ok, err)
