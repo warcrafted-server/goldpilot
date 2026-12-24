@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.8] - 2026-12-24
+
+Parche: solo aspecto dentro de Uniframe.
+
+### Cambiado
+- Oro por hora en una sola línea cuando va en la barra secundaria de Uniframe; lo ganado en la sesión pasa al tooltip.
+
 ## [0.80.7] - 2026-12-23
 
 Versión de parche: aspecto y corrección.

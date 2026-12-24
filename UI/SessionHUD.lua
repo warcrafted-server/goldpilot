@@ -4,6 +4,8 @@ addon.SessionHUD = {}
 local HUD = addon.SessionHUD
 
 local MIN_WIDTH, HEIGHT, INTERVAL = 90, 40, 5
+-- Dentro de la barra secundaria de Uniframe: una sola línea.
+local DOCKED_HEIGHT = 20
 
 local function inCombat()
     return InCombatLockdown and InCombatLockdown()
@@ -37,6 +39,10 @@ local function tooltip(frame)
     if not GameTooltip then return end
     GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
     GameTooltip:AddLine(addon.L.HUD_TITLE, 1, 0.82, 0.2)
+    if HUD.docked and HUD.value then
+        GameTooltip:AddLine(string.format(addon.L.HUD_TOTAL, addon.Theme.money(HUD.value.total),
+            math.floor((HUD.active or 0) / 60)), 1, 1, 1)
+    end
     local rows = HUD.value and HUD.value.rows or {}
     local shown = 0
     for _, row in ipairs(rows) do
@@ -114,8 +120,26 @@ local function build()
         if button == "RightButton" and not inCombat() then HUD:setEnabled(false) end
     end)
     local subBar = _G.Uniframe and _G.Uniframe.SubBar
-    if subBar then subBar:Attach("goldpilot-hud", frame, { order = 10 }) end
+    HUD.docked = subBar and subBar:Attach("goldpilot-hud", frame, { order = 10 }) == true or false
+    if HUD.docked then
+        frame.rateText:ClearAllPoints()
+        frame.rateText:SetPoint("LEFT", frame, "LEFT", 4, 0)
+        frame.totalText:Hide()
+    end
     return frame
+end
+
+-- «3 oro 62 plata/h · 1 min»: el cobre no aporta y lo ganado va en el tooltip.
+local function dockedText(total, active, paused)
+    local rate = addon.L.HUD_MEASURING
+    if active >= 60 then
+        local value = addon.Sessions.rate(total, active) or 0
+        if value >= 100 then value = math.floor(value / 100) * 100 end
+        rate = string.format(addon.L.HUD_RATE, addon.Theme.money(value))
+    end
+    if paused then return string.format(addon.L.HUD_TOTAL_PAUSED, rate, addon.L.HUD_PAUSED) end
+    if active < 60 then return rate end
+    return string.format(addon.L.HUD_TOTAL, rate, math.floor(active / 60))
 end
 
 function HUD:enabled()
@@ -165,6 +189,14 @@ function HUD:refresh()
     else
         frame.totalText:SetText(string.format(addon.L.HUD_TOTAL, addon.Theme.money(value.total),
             math.floor(active / 60)))
+    end
+    if self.docked then
+        frame.rateText:SetText(dockedText(value.total, active, paused))
+        local width = frame.rateText.GetStringWidth and frame.rateText:GetStringWidth() or MIN_WIDTH
+        frame:SetSize(math.ceil(width) + 8, DOCKED_HEIGHT)
+        frame:Show()
+        self:schedule()
+        return true
     end
     -- Los objetos sin precio solo se cuentan en el tooltip: el cuadro queda de dos líneas.
     frame.noteText:SetText("")
