@@ -87,6 +87,58 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.57.0 | 96acba6 | Subasta: tarifa real del depósito medida con el juego y selector de duración para el aviso de Fabricar | no | no |
 | 0.58.0 | 802b616 | Subasta: abre las bolsas al abrirla y marca con una moneda lo que conviene subastar | no | no |
 | 0.58.1 | 18ff514 | Bolsas: diagnóstico de las monedas de las bolsas (/gpilot diag bolsas) | no | no |
+| 0.59.0 | 60d8ace | lista de la compra con Alt+clic derecho y cuadro de oro por hora con aspecto del juego (traído de Uniframe) | por confirmar | no |
+| 0.59.1 | 49c11f5 | Tooltip sin tirones en equipo sin precio: índice de variantes por objeto | por confirmar | no |
+| 0.60.0 | 1738ea0 | Pestañas laterales en la ventana /gpilot, como la ficha del personaje | por confirmar | no |
+| 0.61.0 | 77d1314 | colores de las ventanas del juego en lugar del marrón | por confirmar | no |
+| 0.61.1 | 251f860 | Pestañas laterales: icono dentro del filete y recortado con la máscara del juego | por confirmar | no |
+| 0.62.0 | f9f5f8c | tooltip compacto con cantidades en bolsas, banco y cuenta | por confirmar | no |
+| 0.62.1 | 7316123 | tooltip compacto con un dato por fila y sin repetir el precio de vendedor | por confirmar | no |
+| 0.62.2 | 15fe48a | tooltip más corto, vendedor y subasta juntos y mejor opción en color | por confirmar | no |
+| 0.62.3 | 08973ab | subasta bajo el precio de venta del juego y filas alineadas a la izquierda | por confirmar | no |
+| 0.62.4 | 164afe5 | precios del tooltip alineados a la derecha, también el precio de venta del juego | por confirmar | no |
+| 0.62.5 | d016ebb | icono de moneda dentro del cuadro y precio de venta del juego a la derecha | por confirmar | no |
+| 0.63.0 | 3e01348 | nombres de personaje del tooltip con el color de su clase | por confirmar | no |
+| 0.63.1 | 235a8fb | subasta del tooltip sobre el total de la pila, como el precio de venta | por confirmar | no |
+| 0.63.2 | 0866e00 | precios por unidad con el total de la pila en Mayús y sin solape en tooltips estrechos | por confirmar | no |
+| 0.63.3 | 960e113 | el texto del precio de venta reserva ancho para que el precio no lo pise | por confirmar | no |
+| 0.64.0 | 94fa190 | ventana con el fondo, los paneles y la paleta de la ventana de profesiones | por confirmar | no |
+| 0.64.1 | 3610226 | listas y buscador con las piezas del juego | por confirmar | no |
+| 0.65.0 | b3abefa | kit de widgets nativos, selectores desplegables, cabeceras de resumen y buscadores del juego | por confirmar | no |
+| 0.66.0 | 632f560 | pestaña Ahora con lista nativa de secciones y ficha | por confirmar | no |
+| 0.66.1 | 67aa282 | selectores con menú de opciones y cabeceras de sección sin color | por confirmar | no |
+| 0.66.2 | 0816446 | el texto del selector sale de la opción marcada | por confirmar | no |
+| 0.66.3 | b28fe9c | en Fabricar la fila de selectores no queda bajo el retrato | por confirmar | no |
+| 0.67.0 | 0838598 | pestaña Inventario con lista nativa de secciones y ficha | por confirmar | no |
+| 0.68.0 | ff1557c | pestaña Comercio con lista nativa de secciones y ficha | por confirmar | no |
+| 0.69.0 | 919450b | pestaña Zonas con lista nativa de secciones y ficha | por confirmar | no |
+| 0.70.0 | 0c374a4 | Fabricar sin las vistas Sube habilidad y Plan de subida | por confirmar | no |
+| 0.71.0 | b7be9d8 | Fabricar con lista nativa, flechitas de dificultad y ficha con secciones | por confirmar | no |
+| 0.71.1 | 293c414 | ventana más grande, selector de lote claro y fichas sin cabeceras vacías | por confirmar | no |
+| 0.71.2 | 7d895b7 | corrige el tooltip del selector de compras de Fabricar | por confirmar | no |
+| 0.72.0 | 7107c85 | kit de aspecto de subasta y tabla de Ganancias nativa | por confirmar | no |
+| 0.72.1 | db0e957 | el fondo de subasta no tapa los botones y las cifras de Ganancias tienen franja | por confirmar | no |
+| 0.73.0 | 813e2f9 | pestaña GoldPilot de la subasta con el aspecto de Subastas | por confirmar | no |
+| 0.74.0 | fd89049 | GP Compras con el aspecto de las listas de Subastas | por confirmar | no |
+| 0.75.0 | 62af635 | Ajustes y Lista negra con piezas del juego | por confirmar | no |
+| 0.76.0 | 52a0240 | botín medio por criatura en el tooltip | por confirmar | no |
+| 0.76.1 | 46d1f0a | el generador de recetas acepta la venta limitada | por confirmar | no |
+| 0.77.0 | f44abc2 | fondos propios en las fichas de Ahora, Inventario, Comercio y Zonas | por confirmar | no |
+| 0.77.1 | 778ff5f | cabeceras, lista negra, fondos y selectores de Fabricar | por confirmar | no |
+| 0.78.0 | 5e9e470 | cifras enmarcadas, Ajustes como el resto y todas las profesiones en Fabricar | por confirmar | no |
+| 0.78.1 | 6c1741f | fondos más atenuados | por confirmar | no |
+| 0.79.0 | a5e270b | Ganancias en marrón, cabeceras de la subasta a todo el ancho y fondo de oficio en Fabricar | por confirmar | no |
+| 0.80.0 | 75ff0ed | barra de cifras unificada bajo el logo, mismo marrón en Ganancias y Ajustes y fondo propio en Fabricar | por confirmar | no |
+| 0.80.1 | 89750d0 | GoldPilot 0.80.1: menos recálculos en las pestañas | por confirmar | no |
+| 0.80.2 | e27aa5a | GoldPilot 0.80.2: cabeceras de columna como las de la subasta | por confirmar | no |
+| 0.80.3 | 45f66d2 | GoldPilot 0.80.3: relleno y separación de las cabeceras | por confirmar | no |
+| 0.80.4 | 5043e76 | GoldPilot 0.80.4: fondo propio de Fabricar | por confirmar | no |
+| 0.80.5 | 8204e3f | GoldPilot 0.80.5: recuadro de lista, resalte, fondo de Fabricar y cifras de Ganancias | por confirmar | no |
+| 0.80.6 | f95bd58 | icono nuevo pintado al estilo del juego | por confirmar | no |
+| 0.80.7 | 5b7c276 | GoldPilot 0.80.7: oro por hora más pequeño y sin cantidades cortadas | por confirmar | no |
+| 0.80.8 | f735cab | oro por hora en una línea dentro de la barra secundaria de Uniframe | por confirmar | no |
+| 0.80.9 | f6fe8fe | vuelven las dos líneas del oro por hora en la barra secundaria de Uniframe | por confirmar | no |
+| 0.80.10 | fc19fd6 | Comercio prepara la ficha solo del objeto seleccionado | por confirmar | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
