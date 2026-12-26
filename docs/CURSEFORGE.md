@@ -15,7 +15,7 @@ Guía para rellenar el formulario de creación (no se pega entera: cada bloque v
 | Distribución por terceros | Según prefieras; la licencia ya prohíbe el uso comercial |
 | Enlaces | Código fuente: `https://github.com/warcrafted-server/goldpilot` (solo si el repositorio es público); incidencias: `…/issues` (idem) |
 | Donaciones | Ninguna |
-| Dependencias | Ninguna obligatoria; TomTom es opcional (marca la siguiente parada de la ruta); el programa GoldPilot Companion es opcional y aparte |
+| Dependencias | Ninguna; el programa GoldPilot Companion es opcional y aparte |
 | Capturas | En `docs/img/capturas/`, en este orden: `venta.png`, `gangas.png`, `mis-subastas.png`, `mi-lista.png`, `tooltip.png`, `ahora.png`, `zonas.png`, `ruta-mapa.png`, `inventario.png`, `libro.png`. Recortadas a la ventana y sin nombres de personajes. `zonas.png` y `ruta-mapa.png` se hicieron con las semillas locales de desarrollo, así que muestran más puntos de los que tendrá una instalación nueva. Falta una de la pestaña Comercio |
 
 ## Summary (English, máx. 250 caracteres)
@@ -49,7 +49,7 @@ Gana más oro en WoW Forever: asistente de venta, avisos de rebajas, gangas, lis
 - **Inventory:** saved bags and bank contents with quantities by character and location, known vendor and auction values, and a sale recommendation. Filter by name, hide reserved items, reserve stock and watch items for auction queries.
 - **Ledger:** sales and purchases confirmed by the mail invoices, plus returns, grouped by item. Choose the last 7 days, 30 days or the whole history.
 - **Trading:** average buy and sell price of each item, resale profit or loss, unsold stock and your balance. Vendor sales of items bought at auction count too, and personal purchases can be set aside.
-- **Zones:** measured gold per hour for each zone, session history and a gathering route for herbs and ore drawn on the world map. The route is built from the nodes you have gathered yourself, prefers ground you have already walked, marks unwalked ground in red, highlights the next stop and can mark it in TomTom.
+- **Zones:** measured gold per hour for each zone, session history and a gathering route for herbs and ore drawn on the world map. The route is built from the nodes you have gathered yourself, prefers ground you have already walked, marks unwalked ground in red, highlights the next stop and can mark it on the map.
 - **Gathering session panel:** a movable panel shows the gold per hour of the session and summarizes it when it ends.
 - **Honest data:** every price says where it comes from and how old it is. Old prices are marked as old and nothing is ever invented: no data means "no price".
 - **Standalone:** no Auctionator, TradeSkillMaster or any other addon needed. Spanish and English.
@@ -98,7 +98,7 @@ Problems or ideas? Leave a comment, and if you report a bug, include the output 
 - **Inventario:** bolsas y bancos guardados con cantidades por personaje y ubicación, precios conocidos de vendedor y subasta, y una recomendación de venta. Filtra por nombre, oculta objetos reservados, reserva existencias y sigue objetos para consultarlos en la subasta.
 - **Libro:** ventas y compras confirmadas por las facturas del correo, además de las devoluciones, agrupadas por objeto. Elige los últimos 7 días, 30 días o todo el historial.
 - **Comercio:** precio medio de compra y venta de cada objeto, ganancia o pérdida de lo revendido, lo que queda sin vender y tu balance. También cuenta las ventas al vendedor de lo comprado en la subasta, y puedes apartar las compras de uso propio.
-- **Zonas:** oro por hora medido de cada zona, historial de sesiones y una ruta de recolección de hierbas y minerales dibujada en el mapa del mundo. La ruta se crea con los nodos que has recogido tú, prefiere el terreno que ya has recorrido, marca en rojo lo que no has pisado, resalta la siguiente parada y puede marcarla en TomTom.
+- **Zonas:** oro por hora medido de cada zona, historial de sesiones y una ruta de recolección de hierbas y minerales dibujada en el mapa del mundo. La ruta se crea con los nodos que has recogido tú, prefiere el terreno que ya has recorrido, marca en rojo lo que no has pisado, resalta la siguiente parada y puede marcarla en el mapa.
 - **Panel de sesión de recolección:** un panel movible muestra el oro por hora de la sesión y la resume al terminar.
 - **Datos honestos:** cada precio indica de dónde sale y qué antigüedad tiene. Los precios viejos se marcan como viejos y nunca se inventa nada: sin datos, «sin precio».
 - **Autónomo:** no necesita Auctionator, TradeSkillMaster ni ningún otro addon. En castellano e inglés.

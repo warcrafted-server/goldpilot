@@ -394,7 +394,7 @@ return {
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
 
-    ["fabricar: Marcar en TomTom vendedor e instructor, con y sin TomTom"] = function(addon, mock)
+    ["fabricar: marca vendedor e instructor, con navegador o con el mapa del juego"] = function(addon, mock)
         local originalDB, originalCharDB = GoldPilotDB, GoldPilotCharDB
         local originalCatalog = addon.RecipesCatalog
         local originalTomTom = TomTom
@@ -434,7 +434,14 @@ return {
             TomTom = nil
             ui.waypointButton.scripts.OnClick(ui.waypointButton)
             assert(mock.output[#mock.output]:find(string.format(L.CRAFT_WAYPOINT_INFO, "Zona Z", "55", "45",
-                "Instructora Z"), 1, true), "sin TomTom imprime zona, coordenadas y NPC")
+                "Instructora Z"), 1, true), "si el juego no deja marcar, dice zona, coordenadas y PNJ")
+            local pin
+            local map = C_Map
+            C_Map = { SetUserWaypoint = function(point) pin = point end }
+            ui.waypointButton.scripts.OnClick(ui.waypointButton)
+            C_Map = map
+            assert(pin and pin.uiMapID == 222 and pin.position.x == 0.55 and pin.position.y == 0.45)
+            assert(mock.output[#mock.output]:find(string.format(L.CRAFT_WAYPOINT_SET, "Instructora Z"), 1, true))
             TomTom = { AddWaypoint = function() calls[#calls + 1] = "combat" end }
             mock.combat = true
             ui.waypointButton.scripts.OnClick(ui.waypointButton)

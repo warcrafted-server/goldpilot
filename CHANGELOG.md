@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.11] - 2026-12-26
+
+Parche: marcar un sitio funciona sin ningún otro addon.
+
+### Corregido
+- «Marcar en el mapa» (Fabricar) y la siguiente parada de la ruta usan la marca del propio juego si no hay ningún navegador. Antes, sin otro addon, solo salían las coordenadas en el chat y la ruta no marcaba nada. La marca que hayas puesto tú no se toca.
+
 ## [0.80.10] - 2026-12-24
 
 Parche: solo rendimiento.

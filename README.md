@@ -19,7 +19,7 @@ Comandos: `/gpilot` abre o cierra la ventana, `/gpilot help` muestra la ayuda y 
 ## Requisitos
 
 - Cliente WoW Forever (Interface 16001, build de referencia 1.60.1.70862).
-- Sin dependencias. Opcionales: TomTom, ya usado para marcar la siguiente parada de la ruta, y el [programa opcional](#programa-opcional).
+- Sin dependencias. Opcional: el [programa](#programa-opcional).
 
 ## Programa opcional
 

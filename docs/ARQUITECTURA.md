@@ -35,7 +35,7 @@ docs/
 - El addon vive en la raíz del repositorio, como los demás addons. El empaquetado de CurseForge (BigWigs packager, como PocketBank) usa `.pkgmeta` con `ignore` para publicar solo los archivos del addon.
 - **Globales permitidos:** `GoldPilot` (espacio de nombres y API pública), `GoldPilotDB`, `GoldPilotCharDB`, los de los comandos (`SLASH_GOLDPILOT1/2`, `SlashCmdList.GOLDPILOT`), la función del compartimento de addons y los nombres de las ventanas que deban cerrarse con Escape. Una prueba lo comprueba.
 - **Semillas locales:** `tools/generar_desde_wowdata.py` genera `Data/Local/NodeSeeds.lua` (tipo y objeto de cada nodo) y `tools/generar_semilla_local.py` genera `Data/Local/NodeSpots.lua` (posiciones) desde `wowdata` en modo lectura para probar en local; no se publican ni se versionan porque proceden de Questie y de datos de origen sin verificar, y el TOC de desarrollo las carga si existen. El paquete publicado clasifica y valora los nodos por su botín.
-- **TOC:** `## Interface: 16001`, `## SavedVariables: GoldPilotDB`, `## SavedVariablesPerCharacter: GoldPilotCharDB`, `## OptionalDeps: GoldPilot_Market, TomTom`, `## X-Curse-Project-ID` cuando exista el proyecto.
+- **TOC:** `## Interface: 16001`, `## SavedVariables: GoldPilotDB`, `## SavedVariablesPerCharacter: GoldPilotCharDB`, `## OptionalDeps: GoldPilot_Market`, `## X-Curse-Project-ID` cuando exista el proyecto.
 
 ## 3. Núcleo (`Core/`)
 

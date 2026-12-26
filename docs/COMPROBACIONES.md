@@ -149,11 +149,11 @@ Con el paquete publicable (`python tools/empaquetar.py`, descomprimir `dist/Gold
 ## 0.15.0
 
 - [ ] La ruta avanza de parada al llegar y la siguiente se resalta en verde.
-- [ ] TomTom marca una sola parada y la mueve al cambiar la siguiente; la casilla de Ajustes la activa y la desactiva.
-- [ ] Quitar ruta limpia el punto de TomTom.
+- [ ] La ruta marca una sola parada en el mapa y la mueve al cambiar la siguiente; la casilla de Ajustes la activa y la desactiva.
+- [ ] Quitar ruta quita la marca del mapa.
 - [ ] Tras visitar paradas con y sin nodo, `/reload` y revisar que `GoldPilotDB.routeVisits` guarda visitas y aciertos.
 - [ ] En vuelo o muerto no se registran visitas.
-- [ ] Nada se crea ni se redibuja en combate; el punto de TomTom se marca al salir.
+- [ ] Nada se crea ni se redibuja en combate; la marca del mapa se pone al salir.
 
 ## 0.15.1
 

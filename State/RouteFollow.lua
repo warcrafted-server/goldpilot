@@ -68,14 +68,50 @@ local function arrival(stops, x, y, aspect)
     return index, distance
 end
 
+-- Marca un sitio (x e y de 0 a 1). TomTom es la global donde ponen sus puntos los navegadores; sin ninguno se usa la marca
+-- del mapa del propio juego, que es una sola. keep: respeta la que haya puesto el jugador.
+local Waypoint = {}
+addon.Waypoint = Waypoint
+
+local function userPoint()
+    local ok, point = addon.Compat.call("C_Map.GetUserWaypoint")
+    if not ok or type(point) ~= "table" or type(point.position) ~= "table" then return nil end
+    return point.uiMapID, point.position.x, point.position.y
+end
+
+function Waypoint:Add(mapID, x, y, title, keep)
+    local navigator = TomTom
+    local add = type(navigator) == "table" and navigator.AddWaypoint
+    if type(add) == "function" then
+        local ok, uid = pcall(add, navigator, mapID, x, y, {
+            title = title, persistent = false, minimap = true, world = true, from = "GoldPilot" })
+        return ok and (uid or true) or nil
+    end
+    if keep and userPoint() then return nil end
+    local known, can = addon.Compat.call("C_Map.CanSetUserWaypointOnMap", mapID)
+    if known and not can then return nil end
+    if not addon.Compat.call("C_Map.SetUserWaypoint", { uiMapID = mapID, position = { x = x, y = y } }) then return nil end
+    addon.Compat.call("C_SuperTrack.SetSuperTrackedUserWaypoint", true)
+    return { mapID = mapID, x = x, y = y }
+end
+
+function Waypoint:Remove(mark)
+    if type(mark) == "table" and mark.mapID then
+        local mapID, x, y = userPoint()
+        if mapID == mark.mapID and math.abs(x - mark.x) < 0.0001 and math.abs(y - mark.y) < 0.0001 then
+            addon.Compat.call("C_Map.ClearUserWaypoint")
+            return
+        end
+    end
+    local navigator = TomTom
+    local remove = type(navigator) == "table" and navigator.RemoveWaypoint
+    if type(remove) == "function" and mark ~= true then pcall(remove, navigator, mark) end
+end
+
 local function clearWaypoint(self)
-    local uid = self.waypoint
+    local mark = self.waypoint
     self.waypoint = nil
-    if uid == nil then return end
-    local tomtom = TomTom
-    local remove = type(tomtom) == "table" and tomtom.RemoveWaypoint or nil
-    if type(remove) ~= "function" then return end
-    pcall(remove, tomtom, uid)
+    if mark ~= nil then Waypoint:Remove(mark) end
 end
 
 local function waypointsAllowed(self)
@@ -97,16 +133,10 @@ local function applyWaypoint(self)
         return
     end
     self.waypointPending = false
-    local tomtom = TomTom
-    local add = type(tomtom) == "table" and tomtom.AddWaypoint or nil
-    if type(add) ~= "function" then return end
     local stop = plan.route.stops and plan.route.stops[self.next]
     if not stop then return end
     clearWaypoint(self)
-    local title = string.format(addon.L.ROUTE_WAYPOINT, self.next)
-    local ok, uid = pcall(add, tomtom, plan.mapID, stop.x, stop.y, {
-        title = title, persistent = false, minimap = true, world = true, from = "GoldPilot" })
-    if ok and uid ~= nil and uid ~= false then self.waypoint = uid end
+    self.waypoint = Waypoint:Add(plan.mapID, stop.x, stop.y, string.format(addon.L.ROUTE_WAYPOINT, self.next), true)
 end
 
 local function refreshViews()

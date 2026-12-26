@@ -575,13 +575,8 @@ function CraftUI:markWaypoint()
     local title = tostring(loc.n or (item and item.name) or "")
     local info = string.format(L.CRAFT_WAYPOINT_INFO, tostring(loc.z or "?"), tostring(loc.x), tostring(loc.y),
         title ~= "" and title or tostring(loc.z or "?"))
-    local TomTom = _G.TomTom
-    if TomTom and TomTom.AddWaypoint then
-        local ok = pcall(TomTom.AddWaypoint, TomTom, loc.m, loc.x / 100, loc.y / 100, { title = title })
-        addon.Log:info(ok and string.format(L.CRAFT_WAYPOINT_SET, title ~= "" and title or tostring(loc.z or "?")) or info)
-    else
-        addon.Log:info(info)
-    end
+    local marked = addon.Waypoint:Add(loc.m, loc.x / 100, loc.y / 100, title)
+    addon.Log:info(marked and string.format(L.CRAFT_WAYPOINT_SET, title ~= "" and title or tostring(loc.z or "?")) or info)
 end
 
 function CraftUI:refreshPrices()

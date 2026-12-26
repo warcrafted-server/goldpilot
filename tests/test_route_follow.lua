@@ -195,6 +195,27 @@ return {
         addon.RouteFollow:start(start)
         addon.RouteFollow:stop()
     end,
+    ["route follow sin navegador usa la marca del juego y no toca la del jugador"] = function(addon, mock)
+        setup(addon, mock)
+        local pin
+        local old = { C_Map.GetUserWaypoint, C_Map.SetUserWaypoint, C_Map.ClearUserWaypoint }
+        C_Map.GetUserWaypoint = function() return pin end
+        C_Map.SetUserWaypoint = function(point) pin = point end
+        C_Map.ClearUserWaypoint = function() pin = nil end
+        addon.RouteFollow:start(plan())
+        assert(pin.uiMapID == 7 and pin.position.x == 0.1)
+        move(mock, 0.105, 0.105)
+        mock.flushTimers()
+        assert(pin.position.x == 0.5, "pasa a la siguiente")
+        addon.RouteFollow:stop()
+        assert(pin == nil, "al parar se quita")
+        local mine = { uiMapID = 9, position = { x = 0.3, y = 0.3 } }
+        pin = mine
+        addon.RouteFollow:start(plan())
+        addon.RouteFollow:stop()
+        assert(pin == mine)
+        C_Map.GetUserWaypoint, C_Map.SetUserWaypoint, C_Map.ClearUserWaypoint = old[1], old[2], old[3]
+    end,
     ["route follow respeta el ajuste de TomTom guardado"] = function(addon, mock)
         setup(addon, mock)
         GoldPilotDB.settings = { routeWaypoint = false }
