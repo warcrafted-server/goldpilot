@@ -437,8 +437,12 @@ return {
                 "Instructora Z"), 1, true), "si el juego no deja marcar, dice zona, coordenadas y PNJ")
             local pin
             local map = C_Map
+            local opened, openWorldMap = nil, OpenWorldMap
+            OpenWorldMap = function(mapID) opened = mapID end
             C_Map = { SetUserWaypoint = function(point) pin = point end }
             ui.waypointButton.scripts.OnClick(ui.waypointButton)
+            OpenWorldMap = openWorldMap
+            assert(opened == 222, "marcar abre el mapa por esa zona")
             C_Map = map
             assert(pin and pin.uiMapID == 222 and pin.position.x == 0.55 and pin.position.y == 0.45)
             assert(mock.output[#mock.output]:find(string.format(L.CRAFT_WAYPOINT_SET, "Instructora Z"), 1, true))

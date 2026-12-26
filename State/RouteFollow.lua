@@ -95,6 +95,44 @@ function Waypoint:Add(mapID, x, y, title, keep)
     return { mapID = mapID, x = x, y = y }
 end
 
+local FLASH = 6      -- segundos
+-- Un aro dorado que se cierra sobre el sitio varias veces: en un mapa lleno de marcas, la nueva no se encuentra sola.
+local ring
+local function flash(mapID, x, y)
+    local world = _G.WorldMapFrame
+    local canvas = world and type(world.GetCanvas) == "function" and world:GetCanvas()
+    if not canvas or not world:IsShown() or world:GetMapID() ~= mapID then return end
+    if not ring then
+        ring = CreateFrame("Frame", nil, canvas)
+        ring:SetFrameStrata("HIGH")
+        local art = ring:CreateTexture(nil, "OVERLAY")
+        art:SetAllPoints()
+        art:SetTexture("Interface\\Minimap\\Ping\\ping4")
+        art:SetBlendMode("ADD")
+        art:SetVertexColor(1, 0.82, 0)
+        ring:SetScript("OnUpdate", function(self, elapsed)
+            self.time = self.time + elapsed
+            if self.time > FLASH or world:GetMapID() ~= self.mapID then return self:Hide() end
+            local beat = self.time % 1
+            local size = (150 - 105 * beat) * UIParent:GetEffectiveScale() / canvas:GetEffectiveScale()
+            self:SetSize(size, size)
+            self:SetAlpha(math.min(1, 0.35 + beat))
+        end)
+    end
+    ring.time, ring.mapID = 0, mapID
+    ring:SetSize(1, 1)
+    ring:ClearAllPoints()
+    ring:SetPoint("CENTER", canvas, "TOPLEFT", canvas:GetWidth() * x, -canvas:GetHeight() * y)
+    ring:Show()
+end
+
+-- Abre el mapa del mundo por la zona y señala el sitio.
+function Waypoint:Show(mapID, x, y)
+    if not addon.Compat.call("OpenWorldMap", mapID) then return false end
+    C_Timer.After(0, function() flash(mapID, x, y) end)
+    return true
+end
+
 function Waypoint:Remove(mark)
     if type(mark) == "table" and mark.mapID then
         local mapID, x, y = userPoint()

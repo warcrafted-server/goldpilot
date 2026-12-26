@@ -576,6 +576,7 @@ function CraftUI:markWaypoint()
     local info = string.format(L.CRAFT_WAYPOINT_INFO, tostring(loc.z or "?"), tostring(loc.x), tostring(loc.y),
         title ~= "" and title or tostring(loc.z or "?"))
     local marked = addon.Waypoint:Add(loc.m, loc.x / 100, loc.y / 100, title)
+    addon.Waypoint:Show(loc.m, loc.x / 100, loc.y / 100)
     addon.Log:info(marked and string.format(L.CRAFT_WAYPOINT_SET, title ~= "" and title or tostring(loc.z or "?")) or info)
 end
 

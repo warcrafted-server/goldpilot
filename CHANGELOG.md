@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.12] - 2026-12-27
+
+Parche: la marca se ve.
+
+### Corregido
+- «Marcar en el mapa» (Fabricar) abre el mapa del mundo por esa zona y un aro dorado señala el sitio unos segundos. Antes la marca se ponía sin enseñar dónde.
+
 ## [0.80.11] - 2026-12-26
 
 Parche: marcar un sitio funciona sin ningún otro addon.
