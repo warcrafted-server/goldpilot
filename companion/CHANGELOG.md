@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## [0.19.3] - 2026-12-27
+
+Parche: icono.
+
+### Corregido
+- Los datos de la subasta salen con el icono de GoldPilot en la lista de addons del juego, en vez de con un interrogante.
+
 ## [0.19.2] - 2026-12-27
 
 Parche: solo cambia dónde sale el addon de datos en la lista del juego.

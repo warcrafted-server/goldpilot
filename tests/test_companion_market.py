@@ -35,6 +35,7 @@ class MarketTests(unittest.TestCase):
                 toc = (folder / "GoldPilot_Market.toc").read_text(encoding="utf-8")
                 self.assertIn("## Interface: 12345", toc)
                 self.assertIn("## Group: GoldPilotDev\n", toc)
+                self.assertIn("## IconTexture: Interface\\AddOns\\GoldPilotDev\\Media\\Icon\n", toc)
                 lua = LuaRuntime()
                 lua.execute((folder / "Market.lua").read_text(encoding="utf-8"))
                 market = lua.globals().GoldPilotMarket
