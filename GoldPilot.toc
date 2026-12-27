@@ -1,16 +1,17 @@
 ## Interface: 16001
 ## Title: GoldPilot Forever
-## Notes: Economy and auction house advisor for WoW Forever.
-## Notes-esES: Asesoría económica y de subastas para WoW Forever.
-## Notes-esMX: Asesoría económica y de subastas para WoW Forever.
-## Notes-deDE: Wirtschafts- und Auktionshausberater für WoW Forever.
-## Notes-frFR: Conseiller économique et hôtel des ventes pour WoW Forever.
-## Notes-itIT: Consulente di economia e casa d'aste per WoW Forever.
-## Notes-ptBR: Consultor de economia e casa de leilões para WoW Forever.
-## Notes-ruRU: Советник по экономике и аукциону для WoW Forever.
-## Notes-koKR: WoW Forever용 경제 및 경매장 도우미.
-## Notes-zhCN: WoW Forever 的经济与拍卖行顾问。
-## Notes-zhTW: WoW Forever 的經濟與拍賣場顧問。
+## Notes: Economy and auction house advisor for WoW Forever.|n|n|cffffd100Visit our website:|r campfire.techmarc.es
+## Notes-esES: Asesoría económica y de subastas para WoW Forever.|n|n|cffffd100Visita nuestra web:|r campfire.techmarc.es
+## Notes-esMX: Asesoría económica y de subastas para WoW Forever.|n|n|cffffd100Visita nuestra web:|r campfire.techmarc.es
+## Notes-deDE: Wirtschafts- und Auktionshausberater für WoW Forever.|n|n|cffffd100Besuche unsere Website:|r campfire.techmarc.es
+## Notes-frFR: Conseiller économique et hôtel des ventes pour WoW Forever.|n|n|cffffd100Visitez notre site :|r campfire.techmarc.es
+## Notes-itIT: Consulente di economia e casa d'aste per WoW Forever.|n|n|cffffd100Visita il nostro sito:|r campfire.techmarc.es
+## Notes-ptBR: Consultor de economia e casa de leilões para WoW Forever.|n|n|cffffd100Visite nosso site:|r campfire.techmarc.es
+## Notes-ruRU: Советник по экономике и аукциону для WoW Forever.|n|n|cffffd100Наш сайт:|r campfire.techmarc.es
+## Notes-koKR: WoW Forever용 경제 및 경매장 도우미.|n|n|cffffd100웹사이트:|r campfire.techmarc.es
+## Notes-zhCN: WoW Forever 的经济与拍卖行顾问。|n|n|cffffd100访问我们的网站：|r campfire.techmarc.es
+## Notes-zhTW: WoW Forever 的經濟與拍賣場顧問。|n|n|cffffd100造訪我們的網站：|r campfire.techmarc.es
+## Category: Campfire Addons
 ## Author: WarCrafted
 ## Version: 0.80.13
 ## X-Curse-Project-ID: 1827348
