@@ -32,7 +32,9 @@ class MarketTests(unittest.TestCase):
                 store.connection.commit()
                 counts, folder = write_market(root, {"houses": {"Alliance": 1, "Horde": 2}}, store, 1_800_003_600)
                 self.assertEqual(counts, {"Alliance": 2})
-                self.assertIn("## Interface: 12345", (folder / "GoldPilot_Market.toc").read_text(encoding="utf-8"))
+                toc = (folder / "GoldPilot_Market.toc").read_text(encoding="utf-8")
+                self.assertIn("## Interface: 12345", toc)
+                self.assertIn("## Group: GoldPilotDev\n", toc)
                 lua = LuaRuntime()
                 lua.execute((folder / "Market.lua").read_text(encoding="utf-8"))
                 market = lua.globals().GoldPilotMarket
@@ -72,7 +74,9 @@ class MarketTests(unittest.TestCase):
             try:
                 store.add(1, "objects", 100, {"1": {"min": 1, "p50": 2, "qty": 3}}, None, 0)
                 _, folder = write_market(root, {"houses": {"Alliance": 1}}, store, 100)
-                self.assertIn("## Interface: 120000", (folder / "GoldPilot_Market.toc").read_text(encoding="utf-8"))
+                toc = (folder / "GoldPilot_Market.toc").read_text(encoding="utf-8")
+                self.assertIn("## Interface: 120000", toc)
+                self.assertIn("## Group: GoldPilot\n", toc)
             finally:
                 store.close()
 

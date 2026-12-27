@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## [0.19.2] - 2026-12-27
+
+Parche: solo cambia dónde sale el addon de datos en la lista del juego.
+
+### Cambiado
+
+- En la lista de addons del juego, «GoldPilot Market (datos)» sale dentro de GoldPilot, en el grupo de Campfire Addons.
+
 ## [0.19.1] - 2026-12-02
 
 ### Corregido

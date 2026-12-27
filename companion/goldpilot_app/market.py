@@ -53,7 +53,7 @@ def write_market(game, config, store, generated):
             raise MarketError(f"no se pudo leer {toc}") from error
         match = re.search(r"^## Interface:\s*(.+?)\s*$", text, re.M)
         if match:
-            interface = match.group(1)
+            interface, principal = match.group(1), addon
             break
     if interface is None:
         raise MarketError("no se encontró ## Interface: en GoldPilot.toc ni GoldPilotDev.toc")
@@ -85,7 +85,8 @@ def write_market(game, config, store, generated):
     folder = addons / "GoldPilot_Market"
     folder.mkdir(exist_ok=True)
     toc_text = (f"## Interface: {interface}\n## Title: GoldPilot Market (datos)\n"
-                f"## Notes: datos de la API de Blizzard Entertainment generados por el programa de GoldPilot; solo para uso personal, no compartir\n## Version: {__version__}\nMarket.lua\n")
+                f"## Notes: datos de la API de Blizzard Entertainment generados por el programa de GoldPilot; solo para uso personal, no compartir\n## Version: {__version__}\n"
+                f"## Category: Campfire Addons\n## Group: {principal}\nMarket.lua\n")
     lines = ["-- Datos de la API de Blizzard Entertainment. Blizzard no avala GoldPilot. Solo para uso personal: no compartas este archivo.",
              f"GoldPilotMarket = {{ format = 1, generated = {int(generated)}, app = {_lua_string(__version__)}, houses = {{}} }}"]
     for faction, (timestamp, items) in houses.items():

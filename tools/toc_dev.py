@@ -24,6 +24,8 @@ def main():
                 line = line.rstrip() + "-dev"
             elif line.startswith("## IconTexture:"):
                 line = line.replace("AddOns/GoldPilot/", "AddOns/GoldPilotDev/")
+            elif line.startswith("## Group:"):
+                line = "## Group: GoldPilotDev"
             elif line.strip() and not line.startswith("#"):
                 source = line.strip().replace("\\", "/")
                 if source.startswith("Store/") and not inserted:

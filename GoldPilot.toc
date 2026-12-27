@@ -12,6 +12,7 @@
 ## Notes-zhCN: WoW Forever 的经济与拍卖行顾问。|n|n|cffffd100访问我们的网站：|r campfire.techmarc.es
 ## Notes-zhTW: WoW Forever 的經濟與拍賣場顧問。|n|n|cffffd100造訪我們的網站：|r campfire.techmarc.es
 ## Category: Campfire Addons
+## Group: GoldPilot
 ## Author: WarCrafted
 ## Version: 0.80.13
 ## X-Curse-Project-ID: 1827348
