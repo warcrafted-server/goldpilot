@@ -8,9 +8,10 @@ addon.Theme = {
     },
 }
 
-function addon.Theme.iconPath()
+-- small: el de 32 píxeles, para lo que se ve pequeño; el juego reduce sin suavizar y el grande sale granulado.
+function addon.Theme.iconPath(small)
     local folder = addon.name or "GoldPilot"
-    return "Interface/AddOns/" .. folder .. "/Media/Icon"
+    return "Interface/AddOns/" .. folder .. "/Media/" .. (small and "MinimapIcon" or "Icon")
 end
 
 function addon.Theme.money(copper)

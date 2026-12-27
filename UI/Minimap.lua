@@ -71,7 +71,7 @@ addon.Modules:register("minimap", {
         if type(settings.angle) ~= "number" then settings.angle = 220 end
         if type(settings.hidden) ~= "boolean" then settings.hidden = false end
 
-        local button = CreateFrame("Button", nil, Minimap)
+        local button = CreateFrame("Button", "GoldPilotMinimapButton", Minimap)
         addon.Minimap.button = button
         button:SetSize(31, 31)
         button:SetFrameStrata("MEDIUM")
@@ -111,7 +111,7 @@ addon.Modules:register("minimap", {
 
         local icon = button:CreateTexture(nil, "ARTWORK")
         icon:SetAllPoints()
-        icon:SetTexture(addon.Theme.iconPath())
+        icon:SetTexture(addon.Theme.iconPath(true))
         button.icon = icon
         position(button, settings.angle)
         if settings.hidden then button:Hide() end
@@ -119,7 +119,7 @@ addon.Modules:register("minimap", {
         if AddonCompartmentFrame and AddonCompartmentFrame.RegisterAddon then
             pcall(AddonCompartmentFrame.RegisterAddon, AddonCompartmentFrame, {
                 text = addon.L.MINIMAP_TITLE,
-                icon = addon.Theme.iconPath(),
+                icon = addon.Theme.iconPath(true),
                 notCheckable = true,
                 func = function(_, _, mouseButton)
                     if mouseButton == "RightButton" then addon.Diag:run() else showMainAction() end

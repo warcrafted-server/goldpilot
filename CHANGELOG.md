@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.80.13] - 2026-12-27
+
+Parche: icono del minimapa.
+
+### Corregido
+- El icono del minimapa se ve nítido.
+- El botón del minimapa tiene nombre, para que lo reconozcan los addons que recogen los iconos.
+
 ## [0.80.12] - 2026-12-27
 
 Parche: la marca se ve.
