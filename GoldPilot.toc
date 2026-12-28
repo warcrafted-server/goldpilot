@@ -40,6 +40,7 @@ Core/Refresh.lua
 Core/Modules.lua
 Core/Diag.lua
 Core/Migrations.lua
+Core/Updates.lua
 Core/Settings.lua
 Core/Init.lua
 Store/Prices.lua

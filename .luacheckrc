@@ -15,6 +15,13 @@ globals = {
 
 -- API y marcos del cliente de WoW Forever.
 read_globals = {
+    "C_ChatInfo",
+    "GetNumGroupMembers",
+    "IsInGroup",
+    "IsInGuild",
+    "IsInInstance",
+    "IsInRaid",
+    "issecretvalue",
     "STANDARD_TEXT_FONT",
     "AddonCompartmentFrame",
     "AuctionHouseFavoriteContextMenu",

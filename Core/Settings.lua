@@ -137,6 +137,14 @@ Settings.define{
     end,
 }
 
+if addon.Updates then
+    addon.L.SETTING_UPDATES, addon.L.SETTING_UPDATES_TIP = addon.Updates.Option()
+    Settings.define{
+        key = "updates", type = "toggle", default = true, section = "general", label = "SETTING_UPDATES", order = 1.5,
+        get = addon.Updates.IsEnabled, set = addon.Updates.SetEnabled,
+    }
+end
+
 Settings.define{
     key = "tooltip", type = "toggle", default = true, section = "general", label = "SETTING_TOOLTIP", order = 2,
 }

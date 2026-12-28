@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Añadido
+- Aviso de versión nueva: si alguien de tu hermandad o de tu grupo lleva una más nueva, sale un punto en el botón del minimapa y se dice cuál al pasar el ratón. Solo viaja el número de versión, entre jugadores, y se apaga en las opciones.
+
 ### Cambiado
 - Catálogo de recetas al día con el juego: 232 recetas más, con dónde se consiguen.
 - En la lista de addons del juego, todos los de Campfire Addons salen juntos, y al pasar el ratón por encima se ve la dirección de la web.
