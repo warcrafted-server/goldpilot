@@ -310,6 +310,7 @@ function ZonesUI:refresh()
     self.routeButton:SetText(self:routeMatches() and addon.L.ZONES_CLEAR_ROUTE or addon.L.ZONES_CREATE_ROUTE)
     if self.view == "sessions" then
         self.kindButton:Hide(); self.routeButton:Hide()
+        self.endButton:SetShown(GoldPilotCharDB.session ~= nil)
         local rows = addon.Refresh.cached("zones", "sessions", self.refreshCause or "manual", function()
             return self:sessionRows(now)
         end)
@@ -330,7 +331,7 @@ function ZonesUI:refresh()
         end)
         self:metrics(result.zones, now)
     else
-        self.kindButton:Show(); self.routeButton:Show()
+        self.kindButton:Show(); self.routeButton:Show(); self.endButton:Hide()
         local result = addon.Refresh.cached("zones", "zones", self.refreshCause or "manual", function()
             local found, zones = self:zoneRows(now); return { rows = found, zones = zones }
         end)
@@ -408,6 +409,15 @@ function ZonesUI:build(page)
     self.routeButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
     self.routeButton:SetSize(150, 24); self.routeButton:SetPoint("TOPLEFT", page, "TOPLEFT", 356, -100)
     self.routeButton:SetScript("OnClick", function() if not combat() then self:toggleRoute() end end)
+    self.endButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    self.endButton:SetSize(170, 24); self.endButton:SetPoint("TOPLEFT", page, "TOPLEFT", 176, -100)
+    self.endButton:SetText(addon.L.ZONES_END_SESSION)
+    self.endButton:SetScript("OnClick", function()
+        if combat() then return end
+        addon.Loot:finish()
+        addon.Refresh.invalidate("zones")
+        self:refresh()
+    end)
     return self:refresh()
 end
 

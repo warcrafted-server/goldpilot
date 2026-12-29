@@ -83,6 +83,7 @@ local function store(base, list)
         name = base.professionName, skill = tonumber(base.skillLevel), max = tonumber(base.maxSkillLevel),
         t = now(), list = list,
     }
+    if addon.Crafting then addon.Crafting.forgetReagents() end
     addon.Events:send("GOLDPILOT_RECIPES_CHANGED", key, professionKey)
 end
 

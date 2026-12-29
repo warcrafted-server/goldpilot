@@ -178,6 +178,10 @@ local function detailLines(card, current)
     end
     lines[#lines + 1] = { kind = "head", text = L.NOW_WHY }
     lines[#lines + 1] = { kind = "text", text = whyText(card, current) }
+    local hours = card.expires and math.floor((card.expires - current) / 3600)
+    if hours and hours >= 0 and hours < 72 then
+        lines[#lines + 1] = { kind = "text", text = string.format(L.NOW_MAIL_EXPIRES, math.max(1, hours)) }
+    end
     if (card.id == "mail" or card.id == "mail_other") and not (card.mails and #card.mails > 0) then
         lines[#lines + 1] = { kind = "text", text = L.NOW_MAIL_OPEN }
     end

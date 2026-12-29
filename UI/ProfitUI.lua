@@ -314,7 +314,7 @@ local function buildContent(parent, name)
     local elapsed = 0
     content:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
-        if (content.dirty and elapsed >= 0.2) or elapsed >= 1 then
+        if (content.dirty and elapsed >= 0.2) or elapsed >= 30 then
             elapsed = 0
             ProfitUI:render(content)
         end

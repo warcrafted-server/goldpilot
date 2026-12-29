@@ -367,6 +367,12 @@ return {
             assert(widget.shown.lines[1].kind == "entry" and widget.shown.lines[1].text == expected
                 and widget.shown.lines[1].meta == addon.L.NOW_HIGH)
             assert(detailText(widget):find(addon.L.NOW_MAIL_OPEN, 1, true))
+            local expiring = string.format(addon.L.NOW_MAIL_EXPIRES, 10)
+            assert(not detailText(widget):find(expiring, 1, true))
+            setCards(addon, { card("mail", { gain = 0, count = 2, expires = time() + 10 * 3600 + 60 }) })
+            assert(detailText(widget):find(expiring, 1, true), "avisa del correo que caduca")
+            setCards(addon, { card("mail", { gain = 0, count = 2, expires = time() + 80 * 3600 }) })
+            assert(not detailText(widget):find(addon.L.NOW_MAIL_EXPIRES:match("%%d(.*)"), 1, true))
             local single = card("mail_other", { char = "Alt", gain = 0, count = 1 })
             setCards(addon, { single })
             assert(firstRow(widget).meta == addon.L.NOW_MAIL_COUNT_ONE)

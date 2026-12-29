@@ -325,7 +325,7 @@ function render()
             widgets.state:Show()
             widgets.button:ClearAllPoints(); widgets.button:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, y + 1)
             if undercut then
-                -- Se redibuja cada 0,5 s: mientras espera la confirmación debe conservar el «¿Seguro?».
+                -- Se redibuja cada pocos segundos: mientras espera la confirmación debe conservar el «¿Seguro?».
                 local confirming = MyAuctions.confirmID == row.auction.auctionID and MyAuctions.confirmText
                 widgets.button:SetText(confirming or addon.L.MYAUCTIONS_CANCEL); widgets.button:Show()
             else widgets.button:Hide() end
@@ -368,6 +368,7 @@ function MyAuctions:hide()
     return true
 end
 
+local ticks = 0
 local function poll()
     if inCombat() then return true end
     local auction = _G and _G.AuctionHouseFrame
@@ -387,7 +388,9 @@ local function poll()
         MyAuctions.queried = true
         addon.Compat.call("C_AuctionHouse.QueryOwnedAuctions", {})
     end
-    render()
+    -- Los cambios llegan por eventos; esto solo refresca el tiempo que queda y los nombres que tardan en cargar.
+    ticks = ticks + 1
+    if not MyAuctions.active or ticks >= 6 then ticks = 0; render() end
     return true
 end
 

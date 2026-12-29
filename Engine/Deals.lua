@@ -142,8 +142,9 @@ function Deals.evaluate(itemID, key)
         if vendor > 0 then Deals.state[itemID] = "notdeal"
         elseif addon.Vendor.unsellable(itemID) then Deals.state[itemID] = "blacklist"
         else Deals.state[itemID] = "novendor" end
-        -- Lo que sigue la lista de la compra se queda en memoria aunque no sea ganga.
-        if not (shopping and shopping.wants(itemID)) then house.byItem[itemID] = nil end
+        -- Lo que sigue la lista de la compra o gastan tus recetas se queda en memoria aunque no sea ganga.
+        if not (shopping and shopping.wants(itemID))
+            and not (addon.Crafting and addon.Crafting.usesReagent(itemID)) then house.byItem[itemID] = nil end
         if previous then
             Deals.items[itemID] = nil
             if store then store.items[itemID] = nil end

@@ -39,7 +39,11 @@ return {
         addon.Tooltip:addUnit(result, nil, "mouseover")
         assert(#result.lines == 2)
         assert(string.find(result.lines[1], "73", 1, true) and string.find(result.lines[1], "3", 1, true))
-        assert(string.find(result.lines[2], "140", 1, true))
+        assert(string.find(result.lines[2], "133", 1, true), "neto de comisión")
+        addon.ItemData.auctionable = function() return false end
+        local bound = frame()
+        addon.Tooltip:addUnit(bound, nil, "mouseover")
+        assert(#bound.lines == 1, "lo que no se puede subastar no cuenta a precio de subasta")
     end,
     ["tooltip de unidad respeta jugador, ajuste, modo seguro y combate"] = function(addon)
         time = function() return 100000 end

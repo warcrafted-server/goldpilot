@@ -106,7 +106,7 @@ return {
     ["prices distingue claves seguidas, numéricas y variantes"] = function(addon)
         local set = addon.Prices.interested({ chars = { c = { bags = { [25] = 1 }, bank = { [26] = 1 }, equipped = { [27] = 1 } } }, watch = { ["28:9"] = true }, reserved = { [29] = 1 } })
         assert(addon.Prices.depth(25, set) == 90 and addon.Prices.depth("25:99", set) == 90)
-        assert(addon.Prices.depth(30, set) == 7 and addon.Prices.depth("30:99", set) == 2)
+        assert(addon.Prices.depth(30, set) == 7 and addon.Prices.depth("30:99", set) == 0)
         assert(addon.Prices.depth("28:9", set) == 90 and addon.Prices.depth(29, set) == 90)
     end,
     ["prices interested incluye producto y reactivos de las recetas guardadas"] = function(addon)
@@ -124,7 +124,13 @@ return {
         local db = { prices = { h = { ["100:2"] = { last = { t = now, min = 1, p50 = 2, qty = 3 }, d = "290:1:2:3;298:4:5:6", w = "20:1:2:3" } } } }
         addon.Prices.prune(db, now)
         local history = addon.Prices.history(db, "h", "100:2")
-        assert(#history.daily == 1 and history.daily[1][1] == 298 and #history.weekly == 0)
+        assert(#history.daily == 0 and #history.weekly == 0, "solo queda el último precio")
+        assert(addon.Prices.get(db, "h", "100:2").min == 1)
+        addon.Prices.record(db, "h", "100:2", { min = 3, p50 = 3, qty = 1 }, now + 86400)
+        addon.Prices.record(db, "h", 200, { min = 3, p50 = 3, qty = 1 }, now + 86400)
+        assert(#addon.Prices.history(db, "h", "100:2").daily == 0 and #addon.Prices.history(db, "h", 200).daily == 1)
+        addon.Prices.prune(db, now + 9 * 86400)
+        assert(db.prices.h["100:2"] == nil and db.prices.h[200], "una variante ajena se olvida a los 7 días")
     end,
     ["prices usa caducidad de 180 y 30 días"] = function(addon)
         local now = 500 * 86400

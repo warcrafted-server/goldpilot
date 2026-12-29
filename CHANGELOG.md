@@ -7,6 +7,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Añadido
 - Aviso de versión nueva: si alguien de tu hermandad o de tu grupo lleva una más nueva, sale un punto en el botón del minimapa y se dice cuál al pasar el ratón. Solo viaja el número de versión, entre jugadores, y se apaga en las opciones.
 - Al pasar el ratón por lo que el addon pone en pantalla, el recuadro dice de qué addon es.
+- Botón «Terminar sesión» en Zonas → Sesiones.
+- «Ahora» avisa del correo que está a punto de caducar.
 - «Acerca de», en las opciones: la página del addon en la web, dónde mandar sugerencias y lo que viene.
 
 ### Cambiado
@@ -17,11 +19,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Catálogo de recetas al día con el juego: 232 recetas más, con dónde se consiguen.
 - En la lista de addons del juego, todos los de Campfire Addons salen juntos, y al pasar el ratón por encima se ve la dirección de la web.
 - «GoldPilot Market (datos)» sale plegado dentro de GoldPilot.
+- El precio del equipo que no es tuyo se olvida a los 7 días sin verlo, en lugar de a los 30. Lo tuyo conserva su historial.
+- La limpieza de precios al entrar al juego es más rápida.
+- «Ganancias» y «Mis subastas» trabajan menos mientras están abiertas.
 
 ### Corregido
 - El aviso de precios de vendedor anotados sale solo cuando hay alguno nuevo, no cada vez que hablas con el mismo.
 - Los precios del escaneo en la subasta neutral ya no se mezclan con los de tu facción.
 - El banco guardado se pone al día al meter o sacar objetos, no solo al abrirlo.
+- Tras un escaneo completo ya no se pierde el precio de los materiales de tus recetas.
+- La lista de la compra descuenta una sola vez lo que ya tienes, aunque el material se use en varios pasos.
+- «Te falta aprender» respeta el modo de venta elegido, y los avisos de Fabricar solo salen si hay alguno.
+- El asistente de venta encuentra siempre los precios guardados del objeto y no sugiere nada si no puede leer la subasta.
+- El recuadro de las criaturas cuenta la subasta sin la comisión y sin los objetos que no se pueden subastar.
+- El recuadro de los objetos sin precio enseña también sus marcas, y todos sus textos salen en tu idioma.
+- La lista negra mira también la bolsa de reactivos.
 
 ## [0.80.13] - 2026-12-27
 

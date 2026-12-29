@@ -115,6 +115,10 @@ return {
         local count = 0
         for _ in pairs(professions) do count = count + 1 end
         assert(count == 2, "aparecen las dos profesiones")
+        ui.professionButton:Choose("164")
+        for _, row in ipairs(ui.widgets.list.data) do
+            assert(row.item.professionName == nil, "la lista conjunta no deja su marca en la de cada profesión")
+        end
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
 

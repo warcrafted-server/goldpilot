@@ -46,19 +46,18 @@ function Trail.mark(db, mapID, x, y, prevX, prevY)
     db.trail = type(db.trail) == "table" and db.trail or {}
     local original = db.trail[mapID]
     local map = read(original)
-    local chars, changed = {}, 0
-    for i = 1, #map do chars[i] = string.sub(map, i, i) end
+    local changed = 0
     for _, cell in ipairs(cells) do
         local index = cell[2] * 100 + cell[1]
         local position, bit = math.floor(index / 4) + 1, 2 ^ (index % 4)
-        local value = tonumber(chars[position], 16)
+        local value = tonumber(string.sub(map, position, position), 16)
         if math.floor(value / bit) % 2 == 0 then
             value = value + bit
-            chars[position] = string.sub(hex, value + 1, value + 1)
+            map = string.sub(map, 1, position - 1) .. string.sub(hex, value + 1, value + 1) .. string.sub(map, position + 1)
             changed = changed + 1
         end
     end
-    if changed > 0 or original ~= map then db.trail[mapID] = table.concat(chars) end
+    if original ~= map then db.trail[mapID] = map end
     return changed
 end
 

@@ -161,6 +161,7 @@ return {
         assert(rows[1].text:find(addon.L.ZONES_ONGOING, 1, true))
         assert(rows[2].entry.session.stop == 200 and rows[3].entry.session.stop == 80)
         assert(ui.viewButton:GetText() == addon.L.ZONES_VIEW_SESSIONS)
+        assert(ui.endButton:IsShown(), "con una sesión en marcha se puede terminar desde aquí")
         ui.list.rows.used[2].scripts.OnClick(ui.list.rows.used[2])
         local text = detailText(ui.list)
         assert(text:find(addon.L.ZONES_SESSION_CHAR, 1, true) and text:find("Ana", 1, true))
@@ -169,6 +170,14 @@ return {
         addon.Refresh.invalidate("zones")
         ui:refresh()
         assert(#flattenRows(ui) == 0 and ui.list.model.empty.title == addon.L.ZONES_NO_SESSIONS)
+        assert(not ui.endButton:IsShown())
+        setup(addon, mock)
+        GoldPilotCharDB.zonesView = "sessions"
+        addon.Refresh.invalidate("zones")
+        ui:refresh()
+        ui.endButton.scripts.OnClick(ui.endButton)
+        assert(GoldPilotCharDB.session == nil and not ui.endButton:IsShown(), "el botón cierra la sesión")
+        assert(#GoldPilotDB.sessions == 3)
         GoldPilotDB, GoldPilotCharDB = originalDB, originalCharDB
     end,
     ["zonas no refresca ni cambia controles en combate"] = function(addon, mock)

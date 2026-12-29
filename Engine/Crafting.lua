@@ -264,6 +264,27 @@ function Crafting.evaluate(id, recipe, ctx)
     return result
 end
 
+-- ¿Gasta este objeto alguna receta guardada del personaje? Se pregunta por cada objeto del escaneo.
+local reagentSet
+function Crafting.forgetReagents() reagentSet = nil end
+
+function Crafting.usesReagent(itemID)
+    if not reagentSet then
+        reagentSet = {}
+        local ok, name = addon.Compat.call("UnitName", "player")
+        local chars = type(GoldPilotDB) == "table" and type(GoldPilotDB.chars) == "table" and GoldPilotDB.chars or {}
+        local char = ok and name and chars[name] or nil
+        for _, profession in pairs(type(char) == "table" and type(char.recipes) == "table" and char.recipes or {}) do
+            for _, recipe in pairs(type(profession) == "table" and type(profession.list) == "table" and profession.list or {}) do
+                for _, slot in ipairs(type(recipe) == "table" and type(recipe.r) == "table" and recipe.r or {}) do
+                    for _, id in ipairs(type(slot) == "table" and slot.ids or {}) do reagentSet[id] = true end
+                end
+            end
+        end
+    end
+    return reagentSet[tonumber(itemID)] == true
+end
+
 -- Reactivos de subasta que faltan para fabricar `crafts` veces: { itemID, qty, max } con el
 -- precio máximo por unidad ya con margen. Los que ya se tienen de sobra no entran. Con
 -- `keepOwned` devuelve las unidades brutas y guarda en `owned` lo que se tiene de cada itemID.
@@ -283,11 +304,18 @@ function Crafting.shoppingNeeds(item, crafts, keepOwned)
             result[#result + 1] = entry
         end
     end
+    -- Lo que se tiene se gasta una sola vez, aunque el mismo material salga en varios pasos de la receta.
+    local left = {}
     local function collect(reagents, times)
         for _, reagent in ipairs(reagents or {}) do
             local owned = tonumber(reagent.owned) or tonumber(reagent.have) or 0
             local qty = (tonumber(reagent.quantity) or 0) * times
-            if not keepOwned then qty = qty - owned end
+            if not keepOwned then
+                local id = reagent.itemID or reagent
+                local spent = math.max(0, math.min(qty, left[id] or owned))
+                left[id] = (left[id] or owned) - spent
+                qty = qty - spent
+            end
             if reagent.source == "ah" then
                 local unit = tonumber(reagent.unit)
                 if qty > 0 and reagent.itemID and unit then
@@ -334,45 +362,19 @@ end
 
 -- Equipo: la subasta lo guarda por variante («id:bonus»), no por el id a secas. Para un producto de
 -- receta se toma la variante más barata (la valoración prudente) y se marca como variante.
-local variantCache
-local function variantPrices(db, houseKey, wanted, now, maxAge)
-    local house = type(db.prices) == "table" and db.prices[houseKey]
-    if type(house) ~= "table" then return {} end
-    local stamp = type(db.scan) == "table" and db.scan.t or 0
-    local ids = {}
-    for itemID in pairs(wanted) do ids[#ids + 1] = itemID end
-    local parts = {}
-    for index, itemID in ipairs(ids) do parts[index] = tostring(itemID) end
-    table.sort(parts)
-    local signature = table.concat(parts, ",")
-    local version = addon.Prices.version or 0
-    if variantCache and variantCache.house == house and variantCache.stamp == stamp
-        and variantCache.signature == signature and variantCache.version == version then
-        return variantCache.map
-    end
-    local map = {}
-    for key in pairs(house) do
-        if type(key) == "string" then
-            local itemID = tonumber(string.match(key, "^(%d+):"))
-            if itemID and wanted[itemID] then
-                local observed = addon.Prices.get(db, houseKey, key)
-                if observed and (not now or not tonumber(observed.t) or now - tonumber(observed.t) <= maxAge) then
-                    local best = map[itemID]
-                    local qty = tonumber(observed.qty) or 0
-                    if not best then
-                        best = { min = observed.min, p50 = observed.p50, t = observed.t, qty = 0, variant = true }
-                        map[itemID] = best
-                    end
-                    best.qty = best.qty + qty
-                    if number(observed.min) and (not number(best.min) or observed.min < best.min) then
-                        best.min, best.p50, best.t = observed.min, observed.p50, observed.t
-                    end
-                end
+local function variantPrice(db, houseKey, itemID, now, maxAge)
+    local best
+    for key in pairs(addon.Prices.variantKeys(db, houseKey, itemID)) do
+        local observed = addon.Prices.get(db, houseKey, key)
+        if observed and (not now or not tonumber(observed.t) or now - tonumber(observed.t) <= maxAge) then
+            best = best or { min = observed.min, p50 = observed.p50, t = observed.t, qty = 0, variant = true }
+            best.qty = best.qty + (tonumber(observed.qty) or 0)
+            if number(observed.min) and (not number(best.min) or observed.min < best.min) then
+                best.min, best.p50, best.t = observed.min, observed.p50, observed.t
             end
         end
     end
-    variantCache = { house = house, stamp = stamp, signature = signature, version = version, map = map }
-    return map
+    return best
 end
 
 local function bagCount(db, characterName, itemID)
@@ -487,13 +489,12 @@ local function pricingContext(db, houseKey, characterName, now, options)
             src = "OBS", rate = ext and number(ext.rate) or nil }
     end
     local saved = savedRecipes(db, characterName)
-    local wanted, makers = {}, {}
+    local makers = {}
     for _, profession in pairs(saved) do
         local skill = tonumber(profession.skill)
         for id, recipe in pairs(type(profession.list) == "table" and profession.list or {}) do
             if type(recipe) == "table" and tonumber(recipe.o) then
                 local output = tonumber(recipe.o)
-                wanted[output] = true
                 local list = makers[output]
                 if not list then list = {}; makers[output] = list end
                 list[#list + 1] = { id = id, recipe = recipe, skill = skill }
@@ -506,14 +507,15 @@ local function pricingContext(db, houseKey, characterName, now, options)
             return tostring(a.id) < tostring(b.id)
         end)
     end
-    local variants = variantPrices(db, houseKey, wanted, now, maxAge)
+    local variants = {}
     local plain = auction
     auction = function(itemID)
         local direct = plain(itemID)
         if direct then return direct end
-        local variant = variants[itemID]
-        if variant and (not now or not tonumber(variant.t) or now - tonumber(variant.t) <= maxAge) then return variant end
-        return nil
+        if variants[itemID] == nil then
+            variants[itemID] = variantPrice(db, houseKey, itemID, now, maxAge) or false
+        end
+        return variants[itemID] or nil
     end
     local duration = addon.Settings and addon.Settings.get("auctionDuration") or 1
     local depositRate = addon.DepositRates and addon.DepositRates.rate(duration) or nil

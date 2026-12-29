@@ -155,6 +155,12 @@ return {
         deals.evaluate(2592)
         assert(deals.items[2592] == nil and house.byItem[2592] == nil,
             "sin unidades bajo vendedor sale de memoria")
+        local usesReagent = addon.Crafting.usesReagent
+        addon.Crafting.usesReagent = function(id) return id == 2592 end
+        house.byItem[2592] = { 33, 50 }
+        deals.evaluate(2592)
+        addon.Crafting.usesReagent = usesReagent
+        assert(deals.items[2592] == nil and house.byItem[2592] ~= nil, "un material de tus recetas conserva su precio")
         assert(GoldPilotDB.deals.Alliance.items[2592] == nil)
     end,
 

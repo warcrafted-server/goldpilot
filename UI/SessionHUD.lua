@@ -245,7 +245,7 @@ addon.Modules:register("session-hud", {
         HUD:refresh()
         local subBar = _G.Uniframe and _G.Uniframe.SubBar
         if subBar then
-            subBar:DefineToggle("goldpilot-hud", "Oro por hora de la recolección (sale durante una sesión)",
+            subBar:DefineToggle("goldpilot-hud", addon.L.HUD_TOGGLE,
                 function() return enabled() end,
                 function(value) HUD:setEnabled(value == true); return true end)
         end

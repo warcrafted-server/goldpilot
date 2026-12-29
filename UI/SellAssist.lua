@@ -39,15 +39,12 @@ local function itemID(item)
     if type(item) == "table" then return tonumber(item.itemID) end
 end
 
+-- Los precios se guardan por número de objeto, salvo el equipo, que va por variante.
 local function itemKey(item, id)
-    if type(item) == "string" then
-        return addon.ItemKey.fromLink(item, true) or tostring(id)
-    end
-    local link = call(item, "GetItemLink")
-    if type(link) == "string" then return addon.ItemKey.fromLink(link, true) or tostring(id) end
-    local ok, linkValue = addon.Compat.call("C_Item.GetItemLink", item)
-    if ok and type(linkValue) == "string" then return addon.ItemKey.fromLink(linkValue, true) or tostring(id) end
-    return tostring(id)
+    local link = item
+    if type(link) ~= "string" then link = call(item, "GetItemLink") end
+    if type(link) ~= "string" then link = select(2, addon.Compat.call("C_Item.GetItemLink", item)) end
+    return type(link) == "string" and addon.ItemKey.fromLink(link, addon.ItemKey.isGear(id)) or id
 end
 
 local function createPanel(parent)
@@ -146,10 +143,11 @@ local function searchKey(item, id)
     if ok then return key end
 end
 
-local function readOtherMin(item, id, key, commodity)
+local function readOtherMin(item, id, commodity)
     local listings = {}
     local countOK, count
-    local auctionKey = not commodity and (searchKey(item, id) or key) or nil
+    local auctionKey = not commodity and searchKey(item, id) or nil
+    if not commodity and not auctionKey then return nil end
     if commodity then countOK, count = addon.Compat.call("C_AuctionHouse.GetNumCommoditySearchResults", id)
     else countOK, count = addon.Compat.call("C_AuctionHouse.GetNumItemSearchResults", auctionKey) end
     if not countOK then return nil end
@@ -291,7 +289,7 @@ function update()
     if depositValue and vendorUnit and vendorUnit > 0 and addon.DepositRates then
         addon.DepositRates.learn(duration, depositValue, vendorUnit, quantity, addon.DepositRates.MIN_DEPOSIT)
     end
-    local minPrice = readOtherMin(item, id, key, commodity)
+    local minPrice = readOtherMin(item, id, commodity)
     -- Sin el precio actual de la subasta no se sugiere nada: una referencia guardada puede ser de
     -- otra variante o estar desfasada, y aplicarla a ciegas hace perder oro.
     local houseKey = addon.AuctionHouse:houseKey()

@@ -111,9 +111,8 @@ return {
         GoldPilotDB.prices.h[500] = { last = { t = 100, min = 1700, p50 = 1700, qty = 2 } }
         -- Equipo guardado solo por variante: se toma la variante más barata y se marca.
         GoldPilotDB.prices.h[500] = nil
-        GoldPilotDB.prices.h["500:12720"] = { last = { t = 100, min = 2500, p50 = 2500, qty = 1 } }
-        GoldPilotDB.prices.h["500:12721"] = { last = { t = 100, min = 1800, p50 = 1800, qty = 1 } }
-        addon.Prices.version = (addon.Prices.version or 0) + 1
+        addon.Prices.record(GoldPilotDB, "h", "500:12720", { min = 2500, p50 = 2500, qty = 1 }, 100)
+        addon.Prices.record(GoldPilotDB, "h", "500:12721", { min = 1800, p50 = 1800, qty = 1 }, 100)
         local variant = addon.Crafting.build(GoldPilotDB, "h", "Player", 200)["165"].list[1]
         assert(variant.status == "ok" and variant.variant == true and variant.unitPrice == 1800)
         assert(variant.oldest == 100, "la antigüedad es la del dato más viejo usado")
@@ -232,6 +231,26 @@ return {
         prices.sell = {}
         local none = addon.Crafting.evaluate(10, CAPE, ctxWith(prices, { sellMode = "vendor" }))
         assert(none.status == "nodata" and none.noProduct == true, "sin precio de vendedor el producto queda sin precio")
+    end,
+
+    ["crafting: lo que se tiene se descuenta una sola vez entre los pasos de la receta"] = function(addon)
+        local needs = addon.Crafting.shoppingNeeds({ reagents = {
+            { itemID = 1, quantity = 3, have = 4, source = "ah", unit = 10 },
+            { itemID = 2, quantity = 1, have = 0, source = "craft", sub = { quantity = 1, reagents = {
+                { itemID = 1, quantity = 3, have = 4, source = "ah", unit = 10 } } } },
+        } }, 1)
+        assert(#needs == 1 and needs[1].itemID == 1 and needs[1].qty == 2, "hacen falta 6 y hay 4")
+    end,
+
+    ["crafting: usesReagent mira las recetas guardadas del personaje"] = function(addon)
+        UnitName = function() return "Player" end
+        GoldPilotDB = { chars = { Player = { recipes = { ["165"] = { list = { [10] = { o = 500, r = { { q = 5, ids = { 4234 } } } } } } } },
+            Otra = { recipes = { ["164"] = { list = { [20] = { o = 501, r = { { q = 1, ids = { 2770 } } } } } } } } } }
+        addon.Crafting.forgetReagents()
+        assert(addon.Crafting.usesReagent(4234) and not addon.Crafting.usesReagent(500) and not addon.Crafting.usesReagent(2770))
+        GoldPilotDB.chars.Player.recipes["165"].list[10].r[1].ids = { 4235 }
+        addon.Crafting.forgetReagents()
+        assert(addon.Crafting.usesReagent(4235) and not addon.Crafting.usesReagent(4234))
     end,
 
     ["crafting: owned guarda todas las unidades y shoppingNeeds descuenta y aplica margen"] = function(addon)

@@ -167,6 +167,24 @@ function CraftUI:professions()
     return built, keys
 end
 
+function CraftUI:missing(key)
+    local sellMode = sellModeOf(self.sell)
+    return addon.Refresh.cached("craft", "missing:" .. tostring(sellMode) .. ":" .. tostring(key),
+        self.refreshCause or "manual", function()
+            return addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
+                characterName(), key, currentTime(), { sellMode = sellMode }) or {}
+        end)
+end
+
+-- Copia para la lista de «todas»: los originales son de la caché que usa también cada profesión.
+local function labelled(item, professionKey, entry)
+    local copy = {}
+    for field, value in pairs(item) do copy[field] = value end
+    copy.professionName, copy.professionID = entry.name, tonumber(professionKey)
+    copy.rowKey = tostring(professionKey) .. ":" .. tostring(item.id)
+    return copy
+end
+
 function CraftUI:rows(profession)
     local L = addon.L
     local search = self.search or ""
@@ -342,7 +360,8 @@ function CraftUI:detail(item)
         if incomeAt then
             table.insert(detail.lines, incomeAt, { kind = "head", text = L.CRAFT_SECTION_AUCTION })
             local warningAt = incomeAt + 2
-            if detail.lines[warningAt] then
+            if detail.lines[warningAt] and (item.crashed or item.inflated or item.thin or item.crowded
+                or item.depositRisk or item.bait or item.short or item.variant) then
                 table.insert(detail.lines, warningAt, { kind = "head", text = L.CRAFT_SECTION_WARNINGS })
             end
         end
@@ -435,31 +454,18 @@ function CraftUI:refresh()
         for _, professionKey in ipairs(keys) do
             local entry = built[professionKey]
             for _, item in ipairs(entry.list or {}) do
-                item.professionName = entry.name
-                item.professionID = tonumber(professionKey)
-                item.rowKey = tostring(professionKey) .. ":" .. tostring(item.id)
-                profession.list[#profession.list + 1] = item
+                profession.list[#profession.list + 1] = labelled(item, professionKey, entry)
             end
-            local missing = addon.Refresh.cached("craft", "missing:" .. tostring(professionKey),
-                self.refreshCause or "manual", function()
-                    return addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
-                        characterName(), professionKey, currentTime(), nil) or {}
-                end)
-            for _, item in ipairs(missing) do
-                item.professionName, item.professionSkill = entry.name, tonumber(entry.skill) or 0
-                item.professionID = tonumber(professionKey)
-                item.rowKey = tostring(professionKey) .. ":" .. tostring(item.id)
-                self.missingList[#self.missingList + 1] = item
+            for _, item in ipairs(self:missing(professionKey)) do
+                local copy = labelled(item, professionKey, entry)
+                copy.professionSkill = tonumber(entry.skill) or 0
+                self.missingList[#self.missingList + 1] = copy
             end
         end
     else
         self.professionButton:SetText(string.format(L.CRAFT_PROFESSION, tostring(profession.name or key),
             tonumber(profession.skill) or 0, tonumber(profession.max) or 0))
-        self.missingList = addon.Refresh.cached("craft", "missing:" .. tostring(key),
-            self.refreshCause or "manual", function()
-                return addon.Crafting.missingRecipes(GoldPilotDB or {}, addon.AuctionHouse.houseKey(),
-                    characterName(), key, currentTime(), nil) or {}
-            end)
+        self.missingList = self:missing(key)
     end
     local rows = self:rows(profession)
     local selected

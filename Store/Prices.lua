@@ -134,14 +134,16 @@ end
 function Prices.depth(itemKey, set, dailyDays)
     local itemID = itemKeyID(itemKey)
     if itemID and set and set[itemID] then return dailyDays or Prices.defaults.dailyDays end
-    if type(itemKey) == "number" or (type(itemKey) == "string" and tonumber(itemKey)) then return 7 end
-    return 2
+    return tonumber(itemKey) and 7 or 0
 end
 
 -- Variantes de equipo ("id:...") por id de cada casa. Sin índice, el tooltip de un equipo sin precio
 -- de su variante recorría la tabla entera de la casa en cada repintado (varias veces por segundo).
 -- Se crea en la primera consulta, `record` lo amplía y las claves que se podan solo sobran: get da nil.
 local variants = setmetatable({}, { __mode = "k" })
+
+-- Objetos con interés de la última poda; hasta entonces, `record` guarda el historial de todo.
+local tracked
 
 local function variantID(key)
     return type(key) == "string" and tonumber(string.match(key, "^(%d+):")) or nil
@@ -168,8 +170,12 @@ local function variantIndex(house)
     return index
 end
 
+function Prices.variantKeys(db, houseKey, itemID)
+    local house = db and type(db.prices) == "table" and db.prices[houseKey]
+    return type(house) == "table" and variantIndex(house)[itemID] or {}
+end
+
 function Prices.record(db, houseKey, itemKey, summary, now)
-    Prices.version = (Prices.version or 0) + 1 -- quien guarda copias derivadas (Crafting) sabe cuándo rehacerlas
     if not summary then return end
     local house = Prices.ensure(db, houseKey)
     local last, dailyText, weeklyText = decode(house[itemKey])
@@ -187,7 +193,9 @@ function Prices.record(db, houseKey, itemKey, summary, now)
     if not observation or not tonumber(observation.t) or now >= observation.t then
         observation = { t = now, min = min, p50 = p50, qty = qty }
     end
-    house[itemKey] = encoded(observation, Prices.pack(sortedEntries(daily)), weeklyText)
+    -- Una variante de equipo que no usas no necesita historial: son decenas de miles y llenan el archivo.
+    local untracked = tracked and Prices.depth(itemKey, tracked) == 0
+    house[itemKey] = encoded(observation, untracked and "" or Prices.pack(sortedEntries(daily)), weeklyText)
     if variants[house] then addVariant(variants[house], itemKey) end
 end
 
@@ -251,55 +259,60 @@ function Prices.prune(db, now, opts)
     local today, thisWeek = math.floor(now / 86400), math.floor(math.floor(now / 86400) / 7)
     local stats = { movedDays = 0, droppedWeeks = 0, droppedItems = 0 }
     local prices, interested = db.prices or {}, Prices.interested(db)
+    tracked = interested
     for houseKey, house in pairs(prices) do
         for itemKey, value in pairs(house) do
-            local last, dailyText, weeklyText = decode(value)
             local depth = Prices.depth(itemKey, interested, config.dailyDays)
-            local daily, weekly = entryMap(Prices.unpack(dailyText)), entryMap(Prices.unpack(weeklyText))
-            local moved = {}
-            for day, entry in pairs(daily) do
-                if day < today - depth then
-                    daily[day] = nil
-                    if interested[itemKeyID(itemKey)] then
-                        local week = math.floor(day / 7)
-                        moved[week] = moved[week] or {}
-                        moved[week][#moved[week] + 1] = entry
-                        stats.movedDays = stats.movedDays + 1
+            -- Casi todo son variantes ajenas, recientes y sin historial: no hay nada que rehacer.
+            local seen = depth == 0 and type(value) == "string" and tonumber(string.match(value, "^(%d+):[^|]*||$"))
+            if not seen or seen < now - 7 * 86400 then
+                local last, dailyText, weeklyText = decode(value)
+                local daily, weekly = entryMap(Prices.unpack(dailyText)), entryMap(Prices.unpack(weeklyText))
+                local moved = {}
+                for day, entry in pairs(daily) do
+                    if depth == 0 or day < today - depth then
+                        daily[day] = nil
+                        if interested[itemKeyID(itemKey)] then
+                            local week = math.floor(day / 7)
+                            moved[week] = moved[week] or {}
+                            moved[week][#moved[week] + 1] = entry
+                            stats.movedDays = stats.movedDays + 1
+                        end
                     end
                 end
-            end
-            for week, entries in pairs(moved) do
-                local old = weekly[week]
-                local mins, medians, totalQty, count = {}, {}, 0, 0
-                if old then mins[#mins + 1], medians[#medians + 1], totalQty, count = old[2], old[3], old[4], 1 end
-                for _, entry in ipairs(entries) do
-                    mins[#mins + 1], medians[#medians + 1] = entry[2], entry[3]
-                    totalQty, count = totalQty + entry[4], count + 1
+                for week, entries in pairs(moved) do
+                    local old = weekly[week]
+                    local mins, medians, totalQty, count = {}, {}, 0, 0
+                    if old then mins[#mins + 1], medians[#medians + 1], totalQty, count = old[2], old[3], old[4], 1 end
+                    for _, entry in ipairs(entries) do
+                        mins[#mins + 1], medians[#medians + 1] = entry[2], entry[3]
+                        totalQty, count = totalQty + entry[4], count + 1
+                    end
+                    table.sort(mins)
+                    weekly[week] = { week, mins[1], lowerMedian(medians), math.floor(totalQty / count) }
                 end
-                table.sort(mins)
-                weekly[week] = { week, mins[1], lowerMedian(medians), math.floor(totalQty / count) }
-            end
-            for week in pairs(weekly) do
-                if not interested[itemKeyID(itemKey)] or week < thisWeek - config.weeklyWeeks then
-                    weekly[week] = nil
-                    stats.droppedWeeks = stats.droppedWeeks + 1
+                for week in pairs(weekly) do
+                    if not interested[itemKeyID(itemKey)] or week < thisWeek - config.weeklyWeeks then
+                        weekly[week] = nil
+                        stats.droppedWeeks = stats.droppedWeeks + 1
+                    end
                 end
-            end
-            local dailyPacked, weeklyPacked = Prices.pack(sortedEntries(daily)), Prices.pack(sortedEntries(weekly))
-            if last then
-                if not interested[itemKeyID(itemKey)] and last.t < now - 30 * 86400 then
-                    house[itemKey] = nil
-                    stats.droppedItems = stats.droppedItems + 1
-                elseif interested[itemKeyID(itemKey)] and last.t < now - config.staleDays * 86400 then
-                    house[itemKey] = nil
-                    stats.droppedItems = stats.droppedItems + 1
+                local dailyPacked, weeklyPacked = Prices.pack(sortedEntries(daily)), Prices.pack(sortedEntries(weekly))
+                if last then
+                    if not interested[itemKeyID(itemKey)] and last.t < now - (depth == 0 and 7 or 30) * 86400 then
+                        house[itemKey] = nil
+                        stats.droppedItems = stats.droppedItems + 1
+                    elseif interested[itemKeyID(itemKey)] and last.t < now - config.staleDays * 86400 then
+                        house[itemKey] = nil
+                        stats.droppedItems = stats.droppedItems + 1
+                    else
+                        house[itemKey] = encoded(last, dailyPacked, weeklyPacked)
+                    end
                 else
-                    house[itemKey] = encoded(last, dailyPacked, weeklyPacked)
+                    -- Sin última observación no queda nada fiable (con o sin histórico): fuera.
+                    house[itemKey] = nil
+                    stats.droppedItems = stats.droppedItems + 1
                 end
-            else
-                -- Sin última observación no queda nada fiable (con o sin histórico): fuera.
-                house[itemKey] = nil
-                stats.droppedItems = stats.droppedItems + 1
             end
         end
         if next(house) == nil then prices[houseKey] = nil end

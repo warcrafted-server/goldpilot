@@ -68,7 +68,7 @@ local function candidates()
     for _, day in pairs(type(profit.days) == "table" and profit.days or {}) do
         if type(day) == "table" and type(day.items) == "table" then for id in pairs(day.items) do add(id) end end
     end
-    for bag = 0, 4 do
+    for bag = 0, tonumber(NUM_TOTAL_EQUIPPED_BAG_SLOTS) or 5 do
         local slots = tonumber((call("C_Container.GetContainerNumSlots", bag))) or 0
         for slot = 1, slots do add((call("C_Container.GetContainerItemID", bag, slot))) end
     end

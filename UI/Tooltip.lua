@@ -51,7 +51,7 @@ local function statusBadges(db, itemID, key)
     if type(db) ~= "table" then return nil end
     local badges = {}
     if type(db.unsellable) == "table" and db.unsellable[itemID] then
-        badges[#badges + 1] = "|cffff6655[Blacklist]|r"
+        badges[#badges + 1] = "|cffff6655[" .. addon.L.BLACKLIST_TITLE .. "]|r"
     end
     local shopping = type(db.shopping) == "table" and db.shopping[itemID] or nil
     if type(shopping) == "table" and (tonumber(shopping.qty) or 0) > 0 then
@@ -257,7 +257,6 @@ function Tooltip:add(tooltip, data)
 
     if bound then
         -- Ligado: solo se puede vender al vendedor, y el juego ya pone su precio.
-        if not vendor then return end
         emitRows(compactQuantityRows())
         if badges then tooltip:AddLine(badges, 1, 1, 1) end
         return
@@ -266,6 +265,7 @@ function Tooltip:add(tooltip, data)
     local hasPrice = observation or vendor or appPrice
     if not hasPrice then
         emitRows(compactQuantityRows())
+        if badges then tooltip:AddLine(badges, 1, 1, 1) end
         return
     end
     local cut = db.houses and db.houses[houseKey] and db.houses[houseKey].cut
@@ -349,12 +349,18 @@ function Tooltip:addUnit(tooltip, data, unit)
     if not nowOk or not tonumber(now) then return end
     local houseKey = addon.AuctionHouse.houseKey()
     local entry = db.mobLoot and db.mobLoot[mobID]
+    local house = db.houses and db.houses[houseKey]
+    local cut = house and tonumber(house.cut) or addon.Sell and addon.Sell.CUT or 0.05
     local auctionTotal, hasReference = tonumber(entry.coin) or 0, false
     for key, amount in pairs(type(entry.items) == "table" and entry.items or {}) do
         local vendor = addon.Valuation.vendor(key)
         local price = vendor and vendor.price or 0
-        local value = addon.Valuation.value(db, houseKey, key, now)
-        if value.ref then price, hasReference = value.ref.price, true end
+        local value = addon.ItemData.auctionable(addon.ItemKey.itemID(key)) ~= false
+            and addon.Valuation.value(db, houseKey, key, now) or nil
+        -- Neto de comisión, y lo que valga más al vendedor se cuenta a ese precio.
+        if value and value.ref and value.ref.price * (1 - cut) > price then
+            price, hasReference = value.ref.price * (1 - cut), true
+        end
         auctionTotal = auctionTotal + price * (tonumber(amount) or 0)
     end
     local auctionAverage = auctionTotal / n
