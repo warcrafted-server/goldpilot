@@ -270,10 +270,11 @@ function Crafting.forgetReagents() reagentSet = nil end
 
 function Crafting.usesReagent(itemID)
     if not reagentSet then
-        reagentSet = {}
         local ok, name = addon.Compat.call("UnitName", "player")
+        if not (ok and name) then return false end
+        reagentSet = {}
         local chars = type(GoldPilotDB) == "table" and type(GoldPilotDB.chars) == "table" and GoldPilotDB.chars or {}
-        local char = ok and name and chars[name] or nil
+        local char = chars[name]
         for _, profession in pairs(type(char) == "table" and type(char.recipes) == "table" and char.recipes or {}) do
             for _, recipe in pairs(type(profession) == "table" and type(profession.list) == "table" and profession.list or {}) do
                 for _, slot in ipairs(type(recipe) == "table" and type(recipe.r) == "table" and recipe.r or {}) do

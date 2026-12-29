@@ -38,7 +38,7 @@ function Inventory.build(db, houseKey, scope, now, opts)
         local reference, staleValue = value.ref, value.why and value.why.best
         local free = row.qty - row.qtyBound
         local reserved = tonumber(db.reserved and db.reserved[key])
-        if reserved == nil and type(key) ~= "string" then reserved = tonumber(db.reserved and db.reserved[row.itemID]) end
+        if reserved == nil then reserved = tonumber(db.reserved and db.reserved[row.itemID]) end
         row.qtyReserved = math.min(free, math.max(0, reserved or 0))
         row.qtySellable = free - row.qtyReserved + row.qtyBound
         row.qtyAuction = free - row.qtyReserved

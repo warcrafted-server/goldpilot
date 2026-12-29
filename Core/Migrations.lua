@@ -87,6 +87,7 @@ addon.Migrations.steps[4] = function(db)
     if type(db.settings) == "table" then
         db.settings.deals = nil
         db.settings.dealsSmall = nil
+        if db.settings.affordable == nil then db.settings.affordable = db.settings.dealsAffordable end
         db.settings.dealsAffordable = nil
     end
 end

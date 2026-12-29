@@ -132,6 +132,15 @@ return {
         addon.Prices.prune(db, now + 9 * 86400)
         assert(db.prices.h["100:2"] == nil and db.prices.h[200], "una variante ajena se olvida a los 7 días")
     end,
+    ["lo conseguido después de la poda conserva historial desde el siguiente escaneo"] = function(addon)
+        local now = 300 * 86400
+        local db = { chars = { c = { bags = {} } }, prices = { h = {} } }
+        addon.Prices.prune(db, now)
+        db.chars.c.bags["100:s2"] = 1
+        addon.Prices.refreshInterest(db)
+        addon.Prices.record(db, "h", "100:s2", { min = 3, p50 = 3, qty = 1 }, now)
+        assert(#addon.Prices.history(db, "h", "100:s2").daily == 1)
+    end,
     ["prices usa caducidad de 180 y 30 días"] = function(addon)
         local now = 500 * 86400
         local db = { chars = { c = { bags = { [1] = 1 } } }, prices = { h = {

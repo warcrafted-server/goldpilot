@@ -16,7 +16,7 @@ return {
         assert(db.schema == 6)
         assert(next(db.vendorOK) == nil, "cada objeto se vuelve a probar con su primera venta real")
         assert(db.settings.deals == nil and db.settings.dealsSmall == nil and db.settings.dealsAffordable == nil)
-        assert(db.settings.tooltip == false)
+        assert(db.settings.tooltip == false and db.settings.affordable == false)
     end,
 
     ["migración 4 no falla sin libro ni ajustes"] = function(addon)

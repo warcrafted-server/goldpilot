@@ -25,6 +25,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - «Ganancias» y «Mis subastas» trabajan menos mientras están abiertas.
 
 ### Corregido
+- Al actualizar desde la 0.26.0, el equipo reservado sigue reservado y «Solo lo que puedo pagar» conserva lo que elegiste.
+- El equipo que consigues o sigues durante la partida guarda su historial de precios sin tener que recargar.
+- «Terminar sesión» en Zonas avisa cuando la sesión es demasiado corta para guardarse.
+- En Inventario, una búsqueda sin resultados ya no pide abrir la subasta.
 - El aviso de precios de vendedor anotados sale solo cuando hay alguno nuevo, no cada vez que hablas con el mismo.
 - Los precios del escaneo en la subasta neutral ya no se mezclan con los de tu facción.
 - El banco guardado se pone al día al meter o sacar objetos, no solo al abrirlo.

@@ -69,6 +69,7 @@ function ScanPrices:onStart(count, house)
         state = nil
         previous.flush(true)
     end
+    addon.Prices.refreshInterest(GoldPilotDB or {})
     ticket = ticket + 1
     state = { count = count, house = house or addon.AuctionHouse.houseKey(), listings = {}, order = {}, seen = {}, pending = {}, requested = {},
         registered = {}, held = {}, wanted = addon.Ledger.unknownNames(GoldPilotDB or {}) }

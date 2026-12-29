@@ -145,6 +145,11 @@ local variants = setmetatable({}, { __mode = "k" })
 -- Objetos con interés de la última poda; hasta entonces, `record` guarda el historial de todo.
 local tracked
 
+-- Lo conseguido o seguido después de la poda también conserva historial.
+function Prices.refreshInterest(db)
+    if tracked then tracked = Prices.interested(db) end
+end
+
 local function variantID(key)
     return type(key) == "string" and tonumber(string.match(key, "^(%d+):")) or nil
 end

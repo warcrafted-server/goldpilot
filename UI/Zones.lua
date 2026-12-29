@@ -414,7 +414,7 @@ function ZonesUI:build(page)
     self.endButton:SetText(addon.L.ZONES_END_SESSION)
     self.endButton:SetScript("OnClick", function()
         if combat() then return end
-        addon.Loot:finish()
+        if not addon.Loot:finish() then addon.Log:info(addon.L.SESSION_SHORT) end
         addon.Refresh.invalidate("zones")
         self:refresh()
     end)

@@ -162,7 +162,7 @@ local function reserve(ui)
     local selected = ui.selected
     local maxReserve = math.max(0, selected.qty - selected.qtyBound)
     if IsShiftKeyDown and IsShiftKeyDown() then
-        local current = tonumber(GoldPilotDB.reserved[selected.key]) or 0
+        local current = tonumber(GoldPilotDB.reserved[selected.key] or GoldPilotDB.reserved[selected.itemID]) or 0
         GoldPilotDB.reserved[selected.key] = math.min(maxReserve, current + 1)
         addon.Refresh.invalidate("inventory")
         ui:refresh()
@@ -170,6 +170,7 @@ local function reserve(ui)
     end
     if selected.reserved then
         GoldPilotDB.reserved[selected.key] = nil
+        GoldPilotDB.reserved[selected.itemID] = nil
         addon.Refresh.invalidate("inventory")
         ui:refresh()
         return
@@ -255,7 +256,7 @@ function InventoryUI:refresh()
     end
     self.page._inventoryRows = shown
     if #shown == 0 then self.selected = nil end
-    local message = (next(db.prices or {}) == nil) and addon.L.INVENTORY_EMPTY_PRICES or addon.L.INVENTORY_EMPTY
+    local message = (#built.rows == 0 and next(db.prices or {}) == nil) and addon.L.INVENTORY_EMPTY_PRICES or addon.L.INVENTORY_EMPTY
     self.widgets.list:SetModel({ sections = activeSections, empty = { title = message } })
     self.widgets.metrics:setItems({
         { label = addon.L.INVENTORY_BEST, value = addon.Theme.money(built.totals.valueBest), color = { 0.5, 0.88, 0.54 } },
