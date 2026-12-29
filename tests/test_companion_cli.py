@@ -68,6 +68,10 @@ class FakeApi:
 
 class CliTests(unittest.TestCase):
     def setUp(self):
+        # Los datos de prueba tienen fecha fija: con el reloj real caducarían a los 30 días.
+        clock = patch.object(cli.time, "time", return_value=START)
+        clock.start()
+        self.addCleanup(clock.stop)
         temporary = tempfile.TemporaryDirectory(prefix="goldpilot-test-")
         self.addCleanup(temporary.cleanup)
         self.home = Path(temporary.name) / "data"
@@ -85,7 +89,7 @@ class CliTests(unittest.TestCase):
 
     def run_cli(self, *argv, api=None):
         with redirect_stdout(self.output), redirect_stderr(self.output):
-            return cli.main(list(argv), api_factory=api)
+            return cli.main(list(argv), api_factory=api, clock=lambda: START)
 
     def configure(self, house_map):
         cli.save_config(self.home, {"game": str(self.game), "region": "eu", "houses": house_map})
@@ -372,6 +376,7 @@ class CliTests(unittest.TestCase):
 
     def command(self, name, **kwargs):
         kwargs.setdefault("sleep", lambda seconds: None)
+        kwargs.setdefault("clock", lambda: START)
         with redirect_stdout(self.output), redirect_stderr(self.output):
             return cli.main([name], **kwargs)
 
