@@ -3,8 +3,8 @@ local L = addon.L
 
 -- Ajustes, en las opciones del juego (Esc → Opciones → AddOns). Salen de Core/Settings.lua, en este orden de apartados.
 addon.Coming = {
-    es = { "Informe de ganancias", "Fabricar para vender", "Rutas por lo recorrido" },
-    en = { "Profit report", "Craft to sell", "Routes you have walked" },
+    es = { "Rutas para subir nivel", "Valor en PocketBank", "Subasta neutral completa" },
+    en = { "Leveling routes", "Value in PocketBank", "Full neutral auctions" },
 }
 
 local Options = {}
