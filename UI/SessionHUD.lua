@@ -57,6 +57,7 @@ local function tooltip(frame)
     end
     GameTooltip:AddLine(addon.L.HUD_NOTE, 0.78, 0.72, 0.55, true)
     GameTooltip:AddLine(addon.L.HUD_HIDE_HINT, 0.5, 0.5, 0.5)
+    GameTooltip:AddLine("Addon: GoldPilot", 0.5, 0.75, 1)
     GameTooltip:Show()
 end
 
