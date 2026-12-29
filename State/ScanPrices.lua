@@ -61,7 +61,7 @@ local function add(itemID, key, price, quantity)
     state.seen[itemID] = true
 end
 
-function ScanPrices:onStart(count)
+function ScanPrices:onStart(count, house)
     -- Un escaneo nuevo deja sin efecto los reintentos del anterior: lo pendiente se guarda ya.
     if state and state.flush then
         local previous = state
@@ -69,7 +69,7 @@ function ScanPrices:onStart(count)
         previous.flush(true)
     end
     ticket = ticket + 1
-    state = { count = count, listings = {}, order = {}, seen = {}, pending = {}, requested = {},
+    state = { count = count, house = house or addon.AuctionHouse.houseKey(), listings = {}, order = {}, seen = {}, pending = {}, requested = {},
         registered = {}, held = {}, wanted = addon.Ledger.unknownNames(GoldPilotDB or {}) }
 end
 
@@ -108,7 +108,7 @@ local function saveStats(current, phase)
     previous.items, previous.keys, previous.ads, previous.noLink = items, keys, current.count, #current.pending
     previous[phase] = now() - previous.t
     previous.byHouse = previous.byHouse or {}
-    previous.byHouse[addon.AuctionHouse.houseKey()] = { t = previous.t, items = items, keys = keys }
+    previous.byHouse[current.house] = { t = previous.t, items = items, keys = keys }
     GoldPilotDB.scan = previous
     return items, keys
 end
@@ -117,7 +117,7 @@ end
 local function record(current, position, late)
     local key = current.order[position]
     if not current.listings[key] or (not late and current.held[addon.ItemKey.itemID(key)]) then return end
-    if addon.AuctionHouse:recordListings(key, current.listings[key]) then current.registered[key] = true end
+    if addon.AuctionHouse:recordListings(key, current.listings[key], current.house) then current.registered[key] = true end
     current.listings[key] = nil
 end
 

@@ -11,7 +11,7 @@ local Scanner = {
     -- Resultado de la última búsqueda en vivo por objeto, para Mis subastas:
     -- itemID -> { t, min, next, variants = { [clave] = { min, next } } } o { t, gone = true }
     live = {},
-    consumers = {}, -- { onStart(count), onAd(index, name, quantity, buyout, itemID), onDone(complete) }
+    consumers = {}, -- { onStart(count, casa), onAd(index, name, quantity, buyout, itemID), onDone(complete) }
     origin = {}, -- itemID -> "live" | "saved"; sin entrada = escaneo completo
     -- Equipo: anuncio más barato de la última búsqueda en vivo, para comprarlo con PlaceBid.
     -- itemID -> { auctionID, amount (buyoutAmount tal cual), price (por unidad), qty, t }
@@ -118,15 +118,14 @@ end
 
 -- Lee el listado en trozos de pocos milisegundos por fotograma, sobre una tabla nueva:
 -- el mercado anterior no se toca hasta que la lectura termina bien.
-local function process(count)
-    local key = houseKey()
+local function process(count, key)
     local incoming, unreadable = {}, 0
     local getInfo = C_AuctionHouse and C_AuctionHouse.GetReplicateItemInfo
     local index = 0
     local mine = scanToken
     Scanner.processing = true
     Scanner.progress = { done = 0, total = count }
-    notify("onStart", count)
+    notify("onStart", count, key)
 
     local function finish()
         Scanner.inProgress, Scanner.processing, Scanner.progress = false, false, nil
@@ -202,7 +201,8 @@ local function onReplicate()
         scanToken = scanToken + 1
         addon.Log:info(addon.L.SCAN_FOREIGN)
     end
-    process(count)
+    -- La respuesta puede llegar con la subasta ya cerrada o en otra casa: vale la de cuando se pidió.
+    process(count, not passive and Scanner.scanHouse or houseKey())
 end
 
 function Scanner:start(manual)
@@ -222,6 +222,7 @@ function Scanner:start(manual)
     end
     self.inProgress = true
     self.waitingSince = now()
+    self.scanHouse = houseKey()
     scanToken = scanToken + 1
     local mine = scanToken
     local ok = addon.Compat.call("C_AuctionHouse.ReplicateItems")
@@ -661,6 +662,7 @@ addon.Modules:register("scanner", {
     onEnable = function()
         addon.Events:subscribe("scanner", "AUCTION_HOUSE_SHOW", function()
             Scanner.isOpen = true
+            addon.AuctionHouse.enter()
             local started, reason = Scanner:start(false)
             if not started and reason == "cooldown" then scheduleRetry() end
             addon.Events:send("GOLDPILOT_AH_OPENED")

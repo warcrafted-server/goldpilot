@@ -250,6 +250,27 @@ return {
         local started, reason = addon.Scanner:start(true)
         assert(not started and reason == "cooldown")
     end,
+    ["el escaneo pedido en la subasta neutral se guarda como neutral aunque responda con ella cerrada"] = function(addon, mock)
+        setup()
+        setNonGearFixtures(addon, mock)
+        C_AuctionHouse.GetAuctionHouseCut = function() return 0.15 end
+        GoldPilotDB = { settings = { fullScan = true } }
+        C_AuctionHouse.ReplicateItems = function() end
+        C_AuctionHouse.GetNumReplicateItems = function() return 1 end
+        C_AuctionHouse.GetReplicateItemInfo = function()
+            return "n", 1, 1, 1, true, 1, 0, 0, 0, 900, 0, false, "", "o", "o", 0, 25, true
+        end
+        addon.Modules:enableAll()
+        mock.fire("AUCTION_HOUSE_SHOW")
+        assert(addon.Scanner.scanHouse == "Neutral", "se sabe la casa ya al abrir")
+        mock.fire("AUCTION_HOUSE_CLOSED")
+        mock.fire("REPLICATE_ITEM_LIST_UPDATE")
+        for _ = 1, 3 do mock.flushTimers() end
+        assert(addon.Prices.get(GoldPilotDB, "Neutral", 25).min == 900)
+        assert(addon.Prices.get(GoldPilotDB, "Horde", 25) == nil)
+        assert(addon.Scanner.house("Neutral").t > 0 and addon.Scanner.house("Horde").t == 0)
+        assert(GoldPilotDB.scan.byHouse.Neutral and not GoldPilotDB.scan.byHouse.Horde)
+    end,
     ["escaneo completo vacío vuelve a la cola por objetos"] = function(addon, mock)
         setup()
         GoldPilotDB = { watch = { [25] = true }, settings = { fullScan = true } }

@@ -51,6 +51,16 @@ local function houseKey()
 end
 
 AuctionHouse.houseKey = houseKey
+
+-- Al abrir, antes que nada: el escaneo empieza en el mismo evento y tiene que saber ya de qué casa es.
+-- Devuelve la comisión de la casa.
+function AuctionHouse.enter()
+    isOpen = true
+    local _, cut = addon.Compat.call("C_AuctionHouse.GetAuctionHouseCut")
+    cut = tonumber(cut)
+    neutralAH = cut ~= nil and cut >= 0.14
+    return cut
+end
 function AuctionHouse:isOpen() return isOpen end
 function AuctionHouse:busy() return busy() end
 function AuctionHouse:blizzardFrameShown() return blizzardFrameShown() end
@@ -101,11 +111,12 @@ function AuctionHouse:enqueue(itemID, front, force)
 end
 
 -- Usado por el escaneo completo: registra los anuncios de un objeto y lo saca de la cola.
-function AuctionHouse:recordListings(itemID, listings)
+-- house: la casa en la que se pidió, que puede no ser ya la de ahora.
+function AuctionHouse:recordListings(itemID, listings, house)
     local summary = addon.Prices.summarize(listings, addon.Prices.defaults.share)
     if not summary then return false end
     GoldPilotDB = GoldPilotDB or {}
-    addon.Prices.record(GoldPilotDB, houseKey(), itemID, summary, now())
+    addon.Prices.record(GoldPilotDB, house or houseKey(), itemID, summary, now())
     return true
 end
 
@@ -439,12 +450,9 @@ local function buildQueue()
 end
 
 local function opened()
-    isOpen = true
+    local cut = AuctionHouse.enter()
     GoldPilotDB = GoldPilotDB or {}
     GoldPilotDB.houses = GoldPilotDB.houses or {}
-    local _, cut = addon.Compat.call("C_AuctionHouse.GetAuctionHouseCut")
-    cut = tonumber(cut)
-    neutralAH = cut ~= nil and cut >= 0.14
     local key = houseKey()
     GoldPilotDB.ahLast = { t = now(), houseKey = key, queued = {}, result = {} }
     GoldPilotDB.houses[key] = { lastSeen = now(), cut = cut }

@@ -104,12 +104,23 @@ local function scanBank()
     GoldPilotDB.chars[key] = char
 end
 
+-- El banco solo se lee abierto: cerrado, el juego da sus huecos vacíos y se perdería lo guardado.
+local bankOpen = false
+
+local function refreshBank()
+    if bankOpen then scanBank() end
+end
+
 addon.Modules:register("bags", {
     requires = { "C_Container.GetContainerNumSlots" },
     onEnable = function()
         save()
         addon.Events:subscribe("bags", "BAG_UPDATE_DELAYED", save, 0.5)
-        addon.Events:subscribe("bags", "BANKFRAME_OPENED", scanBank, 0.5)
+        addon.Events:subscribe("bags", "BANKFRAME_OPENED", function() bankOpen = true end)
+        addon.Events:subscribe("bags", "BANKFRAME_CLOSED", function() bankOpen = false end)
+        for _, event in ipairs({ "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "BAG_UPDATE_DELAYED" }) do
+            addon.Events:subscribe("bags", event, refreshBank, 0.5)
+        end
         addon.Events:subscribe("bags", "PLAYER_EQUIPMENT_CHANGED", save, 0.5)
     end,
 })
