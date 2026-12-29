@@ -33,11 +33,12 @@ local function sliced(total, step, done, mine, sync)
         while index <= total do
             step(index)
             index = index + 1
-            if sync then
-                -- Volcado síncrono: completa todo sin dejar trabajo para el siguiente fotograma.
-            elseif started then
-                if clock() - started > SLICE_MS then break end
-            elseif index > limit then break end
+            -- En síncrono se completa todo sin dejar trabajo para el siguiente fotograma.
+            if not sync then
+                if started then
+                    if clock() - started > SLICE_MS then break end
+                elseif index > limit then break end
+            end
         end
         if index <= total then addon.Compat.call("C_Timer.After", 0, run) else done() end
     end

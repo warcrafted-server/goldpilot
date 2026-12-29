@@ -25,16 +25,15 @@ return {
         assert(addon.Main.activeTab == "now")
         addon.Main.tabsBar:select("inventory")
         assert(addon.Main.tabsBar.buttons[3].name == "trading")
-        assert(addon.Main.tabsBar.buttons[4].name == "zones")
-        assert(addon.Main.tabsBar.buttons[5].name == "craft")
-        assert(addon.Main.tabsBar.buttons[6].name == "settings")
-        addon.Main.tabsBar.buttons[6].scripts.OnClick(addon.Main.tabsBar.buttons[6])
-        assert(addon.Main.activeTab == "settings")
+        assert(addon.Main.tabsBar.buttons[4].name == "craft")
+        assert(addon.Main.tabsBar.buttons[5].name == "zones" and not addon.Main.tabsBar.buttons[6])
+        addon.Main.tabsBar.buttons[5].scripts.OnClick(addon.Main.tabsBar.buttons[5])
+        assert(addon.Main.activeTab == "zones")
         -- Pestañas laterales a la derecha, como la ficha del personaje: icono propio, la elegida marcada.
         for index, button in ipairs(addon.Main.tabsBar.buttons) do
             assert(button.background.atlasName == "common-sidetab", button.name)
             assert(button.point and button.point[3] == "TOPRIGHT" and button.point[5] == -40 - (index - 1) * 57, button.name)
-            assert((not button.selectedTexture.hidden) == (button.name == "settings"), button.name)
+            assert((not button.selectedTexture.hidden) == (button.name == "zones"), button.name)
         end
         assert(addon.Main.tabsBar.buttons[1].icon.texture:find("PocketWatch", 1, true))
         frame.x, frame.y = 120, -45
@@ -44,33 +43,38 @@ return {
         addon.Main:show()
         assert(frame.x == 120 and frame.y == -45 and not frame.hidden)
     end,
-    ["la pestaña Ganancias muestra su página y la orden la marca"] = function(addon, mock)
+    ["Negocio reúne Comercio y Ganancias, y la orden abre Ganancias"] = function(addon, mock)
         mock.combat = false
         mock.fire("ADDON_LOADED", "GoldPilot")
         mock.fire("PLAYER_LOGIN")
         addon.Main:show()
-        local bar = addon.Main.tabsBar
-        local profitButton
-        for _, button in ipairs(bar.buttons) do if button.name == "profit" then profitButton = button end end
-        assert(profitButton, "falta la pestaña Ganancias")
-        bar:select("settings")
-        profitButton.scripts.OnClick(profitButton)
-        local pages = addon.Main.pages
-        assert(not pages.profit.hidden and pages.settings.hidden and pages.now.hidden)
-        assert(addon.ProfitUI.mainFrame and addon.ProfitUI.mainFrame:GetParent() == pages.profit)
+        local bar, ui = addon.Main.tabsBar, addon.TradingUI
+        assert(bar.buttons[3].name == "trading" and bar.buttons[3].label == addon.L.TAB_BUSINESS)
+        for _, button in ipairs(bar.buttons) do assert(button.name ~= "profit" and button.name ~= "settings") end
+        bar:select("trading")
+        local trading, profit = ui.views.trading, ui.views.profit
+        assert(ui.view == "trading" and not trading.frame.hidden and profit.frame.hidden)
+        assert(trading.button.active and not profit.button.active)
+        profit.button.scripts.OnClick(profit.button)
+        assert(ui.view == "profit" and trading.frame.hidden and not profit.frame.hidden)
+        assert(profit.button.active and not trading.button.active)
+        assert(addon.ProfitUI.mainFrame and addon.ProfitUI.mainFrame:GetParent() == profit.frame)
+        trading.button.scripts.OnClick(trading.button)
         bar:select("now")
         SlashCmdList.GOLDPILOT("ganancias")
-        assert(bar.selected == "profit" and addon.Main.activeTab == "profit")
-        assert(not pages.profit.hidden and pages.now.hidden)
+        assert(addon.Main.activeTab == "trading" and ui.view == "profit" and not profit.frame.hidden)
+        mock.combat = true
+        assert(not ui:selectView("trading") and ui.view == "profit", "en combate no cambia de vista")
+        mock.combat = false
     end,
     ["lista recicla filas y dibuja solo las visibles"] = function(addon)
-        addon.Main:show()
+        local list = addon.Widgets.list(CreateFrame("Frame"))
         local rows = {}
         for i = 1, 1000 do rows[i] = { text = "Item " .. i } end
-        addon.Main.widgets.list:setRows(rows)
-        assert(#addon.Main.widgets.list.rows < 40)
-        addon.Main.widgets.list.scripts.OnVerticalScroll(addon.Main.widgets.list, 280)
-        assert(addon.Main.widgets.list.rows[1].dataIndex == 11)
+        list:setRows(rows)
+        assert(#list.rows < 40)
+        list.scripts.OnVerticalScroll(list, 280)
+        assert(list.rows[1].dataIndex == 11)
     end,
     ["plantillas opcionales tienen respaldo y las pestañas admiten extensiones"] = function(addon, mock)
         mock.missingTemplates = {
@@ -83,9 +87,9 @@ return {
         assert(addon.Main:registerTab("Future", function() end, "Future Label"))
         assert(addon.Main:registerTab("Future", function() built = true end))
         addon.Main:show()
-        assert(addon.Main.pages.Future and addon.Main.tabsBar.buttons[7])
-        assert(addon.Main.tabsBar.buttons[7].label == "Future Label")
-        addon.Main.tabsBar.buttons[7].scripts.OnClick(addon.Main.tabsBar.buttons[7])
+        assert(addon.Main.pages.Future and addon.Main.tabsBar.buttons[6])
+        assert(addon.Main.tabsBar.buttons[6].label == "Future Label")
+        addon.Main.tabsBar.buttons[6].scripts.OnClick(addon.Main.tabsBar.buttons[6])
         assert(built and addon.Main.activeTab == "Future")
     end,
     ["main no se abre ni crea en combate y avisa"] = function(addon, mock)
@@ -94,40 +98,10 @@ return {
         assert(not addon.Main.frame and not _G.GoldPilotMainFrame)
         assert(#mock.output == 1 and mock.output[1]:find(addon.L.COMBAT_BLOCKED, 1, true))
     end,
-    ["ajustes guardan minimapa y tooltip y tooltip respeta desactivación"] = function(addon, mock)
-        addon.Main:show()
-        addon.Main.tabsBar.buttons[6].scripts.OnClick(addon.Main.tabsBar.buttons[6])
-        local page = addon.Main.pages.settings
-        assert(#page.settingPanels == 4 and page.settingPanels[1].bg and page.settingPanels[1].bg.hidden,
-            "ajustes usan paneles nativos")
-        assert(page.settingPanels[1].card == "plain" and page.settingPanels[2].card == "plain")
-        assert(page.pageButtons.general.template == "UIPanelButtonTemplate"
-            and page.pageButtons.general.lockedHighlight == true
-            and page.pageButtons.auction.lockedHighlight == false
-            and page.pageButtons.general.active == true and page.pageButtons.auction.active == false)
-        local minimap, tooltipSetting = page.checkboxes.minimap, page.checkboxes.tooltip
-        assert(minimap.template == "UICheckButtonTemplate" and tooltipSetting.template == "UICheckButtonTemplate")
-        minimap:SetChecked(false)
-        minimap.scripts.OnClick(minimap)
-        assert(GoldPilotDB.settings.minimap.hidden)
-        tooltipSetting:SetChecked(false)
-        tooltipSetting.scripts.OnClick(tooltipSetting)
+    ["el tooltip no añade nada si se desactiva en las opciones"] = function(addon, mock)
+        addon.Modules:enableAll()
+        mock.settings.tooltip.set(false)
         assert(GoldPilotDB.settings.tooltip == false)
-        local waypoint = page.checkboxes.routeWaypoint
-        assert(waypoint and waypoint.label.value == addon.L.SETTING_WAYPOINT)
-        assert(page.checkboxes["tooltipFields.vendor"] and page.checkboxes["tooltipFields.vendor"].x >= 10)
-        assert(page.checkboxes.appPrices and page.checkboxes.appPrices.label.value == addon.L.SETTING_APP_PRICES)
-        assert(page.checkboxes.appPrices:GetChecked() == true)
-        assert(waypoint:GetChecked() == true)
-        waypoint:SetChecked(false)
-        waypoint.scripts.OnClick(waypoint)
-        assert(GoldPilotDB.settings.routeWaypoint == false and addon.RouteFollow.enabled == false)
-        waypoint:SetChecked(true)
-        waypoint.scripts.OnClick(waypoint)
-        assert(GoldPilotDB.settings.routeWaypoint == true and addon.RouteFollow.enabled == true)
-        addon.Main.tabsBar:select("now")
-        addon.Main.tabsBar:select("settings")
-        assert(page.checkboxes.routeWaypoint:GetChecked() == true)
         local frame = tooltip()
         addon.Tooltip:add(frame, { id = 25 })
         assert(#frame.lines == 0)

@@ -22,6 +22,7 @@ return {
     end,
     ["tooltip de unidad requiere tres saqueos y muestra vendedor y subasta reciente"] = function(addon)
         time = function() return 100000 end
+        GetCoinTextureString = function(value) return tostring(value) end
         UnitGUID = function() return "Creature-0-1-2-3-123-456" end
         UnitIsPlayer = function() return false end
         InCombatLockdown = function() return false end

@@ -55,7 +55,7 @@ local function prune(book)
     for i = 1, count - MAX_ITEMS do book[ordered[i][1]] = nil end
 end
 
--- Anota los precios del vendedor abierto; devuelve cuántos objetos ha anotado.
+-- Anota los precios del vendedor abierto; devuelve cuántos objetos ha anotado y cuántos no conocía.
 function MerchantPrices.capture()
     if inCombat() then return 0 end
     local ok, total = addon.Compat.call("GetMerchantNumItems")
@@ -63,12 +63,13 @@ function MerchantPrices.capture()
     if total <= 0 then return 0 end
     GoldPilotDB = GoldPilotDB or {}
     if type(GoldPilotDB.vendorBuy) ~= "table" then GoldPilotDB.vendorBuy = {} end
-    local book, stamp, noted = GoldPilotDB.vendorBuy, now(), 0
+    local book, stamp, noted, fresh = GoldPilotDB.vendorBuy, now(), 0, 0
     for index = 1, total do
         local row = readRow(index)
         local itemID = row and row.price and row.price > 0 and row.purchasable and not row.extended and itemIDOf(index)
         if itemID then
             local quantity = math.max(1, row.quantity or 1)
+            if not book[itemID] then fresh = fresh + 1 end
             book[itemID] = { p = math.max(1, math.ceil(row.price / quantity)), t = stamp,
                 u = (row.available == nil or row.available < 0) or nil }
             noted = noted + 1
@@ -76,7 +77,7 @@ function MerchantPrices.capture()
     end
     prune(book)
     if noted > 0 then addon.Events:send("GOLDPILOT_VENDOR_PRICES", noted) end
-    return noted
+    return noted, fresh
 end
 
 -- Precio por unidad al que el vendedor vende el objeto, y si su stock es ilimitado; nil si no se
@@ -88,15 +89,10 @@ function MerchantPrices.price(itemID)
     return tonumber(entry.p), entry.u == true, tonumber(entry.t)
 end
 
--- Al abrir el vendedor se avisa en el chat de lo anotado, para saber que funciona.
+-- Al abrir el vendedor se avisa en el chat solo de los precios que aún no conocía.
 local function captureAndSay()
-    if inCombat() then return end
-    local noted = MerchantPrices.capture()
-    if noted > 0 then
-        addon.Log:info(string.format(addon.L.MERCHANT_PRICES_NOTED, noted))
-    else
-        addon.Log:info(addon.L.MERCHANT_PRICES_NONE)
-    end
+    local _, fresh = MerchantPrices.capture()
+    if (fresh or 0) > 0 then addon.Log:info(string.format(addon.L.MERCHANT_PRICES_NOTED, fresh)) end
 end
 
 addon.Modules:register("merchant-prices", {

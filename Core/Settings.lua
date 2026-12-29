@@ -1,6 +1,6 @@
 local _, addon = ...
 
--- Cada ajuste se define una sola vez; de aquí salen la pestaña Ajustes, /gpilot set y sus valores por defecto.
+-- Cada ajuste se define una sola vez; de aquí salen las opciones del juego (UI/Options.lua), /gpilot set y sus valores por defecto.
 local Settings = { definitions = {}, byKey = {}, sectionList = {}, sectionOrder = {} }
 addon.Settings = Settings
 
@@ -36,6 +36,13 @@ local function minimapSettings()
     GoldPilotDB.settings = GoldPilotDB.settings or {}
     GoldPilotDB.settings.minimap = GoldPilotDB.settings.minimap or {}
     return GoldPilotDB.settings.minimap
+end
+
+-- Si Uniframe guarda el icono, su opción y esta son la misma. nil: no lo guarda y manda la de aquí.
+local function sharedMinimap(show)
+    local ask = type(_G.Uniframe) == "table" and _G.Uniframe.MinimapButton
+    if type(ask) ~= "function" or not (addon.Minimap and addon.Minimap.button) then return nil end
+    return ask(addon.Minimap.button, show)
 end
 
 function Settings.define(definition)
@@ -127,12 +134,15 @@ Settings.define{
     key = "minimap", type = "toggle", default = true, section = "general", label = "SETTING_MINIMAP", order = 1,
     -- Se guarda al revés por compatibilidad con el botón del minimapa.
     get = function()
+        local shared = sharedMinimap()
+        if shared ~= nil then return shared end
         local root = saved()
         local minimap = type(root) == "table" and root.minimap
         return not (type(minimap) == "table" and minimap.hidden == true)
     end,
-    set = function(value) minimapSettings().hidden = not value end,
-    apply = function(value)
+    set = function(value)
+        if sharedMinimap(value) ~= nil then return end
+        minimapSettings().hidden = not value
         if addon.Minimap and addon.Minimap.setVisible then addon.Minimap:setVisible(value) end
     end,
 }

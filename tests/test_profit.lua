@@ -271,7 +271,7 @@ return {
             and ui.frame.status:GetText():find(addon.L.PROFIT_PERIOD_30, 1, true))
     end,
 
-    ["ganancias: la ventana /gpilot tiene la pestaña con el informe"] = function(addon, mock)
+    ["ganancias: la página Negocio tiene el informe"] = function(addon, mock)
         mock.items = { [2589] = { name = "Lino", sell = 22, stack = 20, class = 0 } }
         fixedTime(2026, 12, 1)
         setup(addon)
@@ -279,10 +279,8 @@ return {
         addon.Profit.sold(2589, 20)
         SlashCmdList.GOLDPILOT("profit")
         local ui = addon.ProfitUI
-        assert(addon.Main.activeTab == "profit" and addon.Main.pages.profit,
-            tostring(addon.Main.activeTab) .. "/" .. tostring(addon.Main.pages.profit) .. "/" .. tostring(addon.Main.frame))
-        assert(addon.Main.tabsBar.buttons[5].name == "profit")
-        assert(addon.Main.tabsBar.buttons[5].label == addon.L.TAB_PROFIT)
+        assert(addon.Main.activeTab == "trading" and addon.TradingUI.view == "profit",
+            tostring(addon.Main.activeTab) .. "/" .. tostring(addon.TradingUI.view) .. "/" .. tostring(addon.Main.frame))
         assert(ui.mainFrame and not ui.mainFrame.hidden)
         ui:render(ui.mainFrame)
         assert(ui.mainFrame.rows[1] and ui.mainFrame.rows[1].entry ~= nil)

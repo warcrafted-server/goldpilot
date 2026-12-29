@@ -209,25 +209,24 @@ function G.Model(parent)
     end
 
     frame:SetScript("OnUpdate", function(self, elapsed)
-        local model = self.model
-        if not model or not self.npc then return end
-        if loaded(model) then
+        if not self.model or not self.npc then return end
+        if loaded(self.model) then
             self.fallback:Hide()
             if not self.dragging then
                 self.facing = (self.facing + SPIN * (elapsed or 0)) % (2 * math.pi)
-                call(model, "SetFacing", self.facing)
+                call(self.model, "SetFacing", self.facing)
             end
         elseif self.tries < RETRIES then
             self.wait = self.wait + (elapsed or 0)
             if self.wait >= RETRY_SECONDS then
                 self.wait, self.tries = 0, self.tries + 1
-                call(model, "SetCreature", self.npc)
+                call(self.model, "SetCreature", self.npc)
             end
         end
     end)
     if frame.model then
         call(frame.model, "EnableMouse", true)
-        frame.model:SetScript("OnMouseDown", function(self)
+        frame.model:SetScript("OnMouseDown", function()
             frame.dragging = GetCursorPosition and select(1, GetCursorPosition()) or nil
         end)
         frame.model:SetScript("OnMouseUp", function() frame.dragging = nil end)
@@ -259,7 +258,8 @@ function G.Scene(parent)
         local mapWidth = beside and (width - MODEL_WIDTH - 6) or width
         local mapHeight = mapData and self.map:SetData(mapData, mapWidth) or 0
         if mapHeight == 0 then self.map:Hide(); beside = false end
-        local height, modelHeight = 0, 0
+        local height
+        local modelHeight = 0
         if hasModel then
             local solo = not beside and mapHeight == 0
             modelHeight = beside and mapHeight or solo and SOLO_HEIGHT or MODEL_ONLY_HEIGHT

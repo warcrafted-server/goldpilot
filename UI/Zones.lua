@@ -326,13 +326,13 @@ function ZonesUI:refresh()
         for _, row in ipairs(rows) do row.detail = function(r) return self:sessionDetail(r.entry, now) end end
         if #rows == 0 then model.empty = { title = addon.L.ZONES_NO_SESSIONS } end
         local result = addon.Refresh.cached("zones", "zones", self.refreshCause or "manual", function()
-            local rows, zones = self:zoneRows(now); return { rows = rows, zones = zones }
+            local found, zones = self:zoneRows(now); return { rows = found, zones = zones }
         end)
         self:metrics(result.zones, now)
     else
         self.kindButton:Show(); self.routeButton:Show()
         local result = addon.Refresh.cached("zones", "zones", self.refreshCause or "manual", function()
-            local rows, zones = self:zoneRows(now); return { rows = rows, zones = zones }
+            local found, zones = self:zoneRows(now); return { rows = found, zones = zones }
         end)
         local rows, zones = result.rows, result.zones
         local here, measured, unmeasured = {}, {}, {}

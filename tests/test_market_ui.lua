@@ -37,28 +37,21 @@ return {
             addon.Log.info, mock.combat = oldLog, oldCombat
         end)
     end,
-    ["Ajustes ofrece actualizar solo con datos y Gangas redibuja al cambiar el ajuste"] = function(addon)
+    ["las opciones ofrecen actualizar los precios si hay programa y Ahora avisa si son viejos"] = function(addon, mock)
         local currentHouse = addon.AuctionHouse.houseKey()
         withGlobals({ UnitFactionGroup = function() return "Alliance" end,
             GoldPilotMarket = { format = 1, houses = { Alliance = { t = time(), items = {} } } },
             GoldPilotDB = { settings = { appPrices = true } } },
             { "UnitFactionGroup", "GoldPilotMarket", "GoldPilotDB" }, function()
-            addon.Main:show(); addon.Main.selectTab("settings")
-            local page = addon.Main.pages.settings
-            assert(page.marketAge and page.marketReload and not page.marketReload.hidden)
-            assert(page.marketAge.value:find(addon.L.MARKET_PRICES_LABEL, 1, true))
-            assert(page.marketSource and page.marketSource.value == addon.L.SETTING_APP_PRICES_SOURCE)
-            GoldPilotMarket.houses.Alliance.t = time() - 31 * 86400
-            addon.Main.selectTab("settings")
-            assert(page.marketAge.value == addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.MARKET_EXPIRED)
+            addon.Modules:enableAll()
+            local reload = mock.buttons[addon.L.MARKET_PRICES_LABEL]
+            assert(mock.settings.appPrices and reload and reload.text == addon.L.MARKET_RELOAD)
             local reloads = 0
             withGlobals({ C_UI = { Reload = function() reloads = reloads + 1 end } }, { "C_UI" }, function()
-                page.marketReload.scripts.OnClick()
+                reload.click()
                 assert(reloads == 1)
             end)
-            GoldPilotMarket = nil; addon.Main.selectTab("settings")
-            assert(page.marketReload.hidden)
-            assert(page.marketAge.value == addon.L.MARKET_PRICES_LABEL .. ": " .. addon.L.SETTING_APP_PRICES_NONE)
+            addon.Main:show()
             GoldPilotMarket = { format = 1, houses = { Alliance = { t = time(), items = {} } } }
             addon.Main.selectTab("now")
             assert(addon.NowUI.marketWarning.hidden)

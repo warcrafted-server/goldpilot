@@ -27,7 +27,7 @@ function MobLoot.record(db, mobID, fresh, coin, items)
         if amount and amount > 0 then entry.items[key] = (tonumber(entry.items[key]) or 0) + amount end
     end
     local count = 0
-    for id in pairs(db.mobLoot) do count = count + 1 end
+    for _ in pairs(db.mobLoot) do count = count + 1 end
     while count > MobLoot.maxMobs do
         local removeID, least
         for id, candidate in pairs(db.mobLoot) do

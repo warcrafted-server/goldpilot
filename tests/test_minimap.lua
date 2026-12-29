@@ -26,17 +26,20 @@ return {
         SlashCmdList.GOLDPILOT("minimap")
         assert(not GoldPilotDB.settings.minimap.hidden and not button.hidden)
     end,
-    ["minimap registra el clic derecho del boton"] = function(addon, mock)
+    ["el clic derecho del minimapa abre las opciones"] = function(addon, mock)
         addon.Modules:enableAll()
         local button = addon.Minimap.button
         local clicks = button.registeredClicks or {}
         assert(clicks[1] == "LeftButtonUp" and clicks[2] == "RightButtonUp")
+        button.scripts.OnClick(button, "RightButton")
+        assert(mock.optionsOpen)
     end,
     ["minimap no se crea ni modifica durante combate"] = function(addon, mock)
         mock.combat = true
         addon.Modules:enableAll()
         assert(not addon.Minimap.button)
         SlashCmdList.GOLDPILOT("minimap")
-        assert(not GoldPilotDB)
+        local settings = GoldPilotDB and GoldPilotDB.settings
+        assert(not (settings and settings.minimap))
     end,
 }

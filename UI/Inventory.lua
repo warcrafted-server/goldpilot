@@ -92,7 +92,7 @@ local function formatRow(row)
 end
 
 -- La ficha responde por orden: qué hago, cuánto gano, por qué y dónde lo tengo.
-local function detailLines(row, name)
+local function detailLines(row)
     local L, money = addon.L, addon.Theme.money
     local lines = {}
     local function head(title) lines[#lines + 1] = { kind = "head", text = title } end
@@ -196,7 +196,7 @@ function InventoryUI:detailFor(row)
     return {
         title = name .. " ×" .. selected.qty,
         subtitle = "",
-        lines = detailLines(selected, name),
+        lines = detailLines(selected),
         buttons = {
             { text = selected.reserved and addon.L.INVENTORY_UNRESERVE or addon.L.INVENTORY_RESERVE,
                 onClick = function() reserve(self) end, enabled = true },

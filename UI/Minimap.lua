@@ -41,11 +41,7 @@ end
 
 function addon.Minimap:toggle()
     if inCombat() then return end
-    GoldPilotDB = GoldPilotDB or {}
-    GoldPilotDB.settings = GoldPilotDB.settings or {}
-    GoldPilotDB.settings.minimap = GoldPilotDB.settings.minimap or { angle = 220, hidden = false }
-    local settings = GoldPilotDB.settings.minimap
-    self:setVisible(settings.hidden)
+    addon.Settings.set("minimap", not addon.Settings.get("minimap"))
 end
 
 function addon.Minimap:setVisible(visible)
@@ -98,7 +94,7 @@ addon.Modules:register("minimap", {
         end)
         button:SetScript("OnClick", function(_, mouseButton)
             if inCombat() then return end
-            if mouseButton == "RightButton" then addon.Diag:run() else showMainAction() end
+            if mouseButton == "RightButton" then addon.Options.Open() else showMainAction() end
         end)
         button:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -122,7 +118,7 @@ addon.Modules:register("minimap", {
                 icon = addon.Theme.iconPath(true),
                 notCheckable = true,
                 func = function(_, _, mouseButton)
-                    if mouseButton == "RightButton" then addon.Diag:run() else showMainAction() end
+                    if mouseButton == "RightButton" then addon.Options.Open() else showMainAction() end
                 end,
                 registerForAnyClick = true,
                 funcOnEnter = function(frame)

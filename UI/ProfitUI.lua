@@ -3,7 +3,7 @@ local _, addon = ...
 -- Pestaña «GP Ganancias»: informe del negocio a partir del registro de addon.Profit
 -- (Engine/Ledger.lua y UI/Ledger.lua de AHBot): por periodo, por objeto y por semanas o
 -- meses. Solo lee el registro; no arranca la vigilancia ni consultas en vivo. Se usa en la
--- subasta y, con el mismo constructor, en la ventana /gpilot.
+-- subasta y, con el mismo constructor, en la página Negocio de la ventana.
 local ProfitUI = { period = "today", group = "items", DISPLAY_MODE = { "GoldPilotProfitContent" } }
 addon.ProfitUI = ProfitUI
 
@@ -471,7 +471,7 @@ function ProfitUI:attach()
     return true
 end
 
--- La misma vista como página de la ventana /gpilot.
+-- La misma vista dentro de la página Negocio de la ventana.
 function ProfitUI:buildPage(page)
     if combat() then return false end
     if not self.mainFrame or self.mainFrame:GetParent() ~= page then
@@ -487,7 +487,6 @@ end
 
 addon.Modules:register("profitui", {
     onEnable = function()
-        addon.Main:registerTab("profit", function(page) ProfitUI:buildPage(page) end, L.TAB_PROFIT)
         addon.Events:subscribe("profitui", "GOLDPILOT_PROFIT_CHANGED", touch)
         addon.Events:subscribe("profitui", "GOLDPILOT_ITEMS_LOADED", touch)
         -- La pestaña se añade en el fotograma siguiente: así no se toca la barra de pestañas

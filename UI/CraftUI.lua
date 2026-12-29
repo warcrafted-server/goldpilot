@@ -221,7 +221,6 @@ end
 
 function CraftUI:detail(item)
     local L, lines = addon.L, {}
-    lines[#lines + 1] = { text = item.name or ("#" .. tostring(item.id)), detailTitle = true }
     local label = difficultyLabel(tonumber(item.difficulty))
     if item.skillUp then
         lines[#lines + 1] = { text = L.CRAFT_SKILL_UP .. (label and (" · " .. label) or ""), color = GREEN, size = 11 }
@@ -317,8 +316,7 @@ function CraftUI:detail(item)
     reagentsOf("craft", L.CRAFT_SECTION_CRAFT)
     local detail = { title = item.name or ("#" .. tostring(item.id)), lines = {}, buttons = {} }
     for _, line in ipairs(lines) do
-        if line.detailTitle then
-        elseif line.sectionHead then
+        if line.sectionHead then
             detail.lines[#detail.lines + 1] = { kind = "head", text = line.text }
         elseif line.right then
             detail.lines[#detail.lines + 1] = { kind = "entry", text = line.text, meta = line.right,
@@ -471,12 +469,12 @@ function CraftUI:refresh()
     self.widgets.list.data = rows
     self.widgets.list.selectedKey = self.selectedID
     local sections, grouped = {}, {}
-    local function addSection(key, title, row)
-        if not grouped[key] then
-            grouped[key] = { key = key, title = title, rows = {} }
-            sections[#sections + 1] = grouped[key]
+    local function addSection(id, title, row)
+        if not grouped[id] then
+            grouped[id] = { key = id, title = title, rows = {} }
+            sections[#sections + 1] = grouped[id]
         end
-        grouped[key].rows[#grouped[key].rows + 1] = row
+        grouped[id].rows[#grouped[id].rows + 1] = row
         row.detail = function(r) return self:detail(r.item) end
     end
     if self.missingMode then
@@ -499,8 +497,8 @@ function CraftUI:refresh()
             { key = "no-price", title = L.CRAFT_SECTION_NO_PRICE, rows = noPrice },
         }
     end
-    for _, section in ipairs(sections) do
-        for _, row in ipairs(section.rows) do row.detail = function(r) return self:detail(r.item) end end
+    for _, group in ipairs(sections) do
+        for _, row in ipairs(group.rows) do row.detail = function(r) return self:detail(r.item) end end
     end
     local model = { sections = sections, empty = { title = (self.search or "") ~= "" and L.CRAFT_NO_RESULTS
         or (self.missingMode and L.CRAFT_MISSING_EMPTY or L.CRAFT_EMPTY) } }

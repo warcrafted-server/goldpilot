@@ -140,9 +140,9 @@ return {
         for _, entry in ipairs(auction.Tabs) do if entry == tab then shown = shown + 1 end end
         assert(shown == 1, "pestaña una sola vez en Tabs")
 
+        addon.Modules:enableAll()
         addon.Sniper.frame.settingsButton:GetScript("OnClick")()
-        assert(GoldPilotCharDB and GoldPilotCharDB.settingsPage == "auction", "Ajustes abre la página Subasta")
-        assert(addon.Main.activeTab == "settings", "Ajustes abre la pestaña Ajustes")
+        assert(mock.optionsOpen, "Ajustes abre las opciones del juego")
     end,
 
     ["sniper cancela si el servidor pide más y confirma si el precio cabe"] = function(addon, mock)

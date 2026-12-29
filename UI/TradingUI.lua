@@ -1,6 +1,7 @@
 local _, addon = ...
 
-local TradingUI = { filter = "all", account = true, period = 30, search = "" }
+-- Página «Negocio»: dos vistas con su botón, Comercio (por objeto) y Ganancias (el informe de UI/ProfitUI.lua).
+local TradingUI = { view = "trading", filter = "all", account = true, period = 30, search = "" }
 addon.TradingUI = TradingUI
 
 local GREEN, RED, GRAY = { 0.35, 0.9, 0.4 }, { 0.9, 0.45, 0.35 }, { 0.65, 0.65, 0.65 }
@@ -151,7 +152,8 @@ local function detailLines(item, entries, account)
     return lines
 end
 function TradingUI:refresh()
-    if combat() or not visible() or not self.page or addon.Main.activeTab ~= "trading" then return false end
+    if combat() or not visible() or not self.page or addon.Main.activeTab ~= "trading"
+        or self.view ~= "trading" then return false end
     GoldPilotDB, GoldPilotCharDB = GoldPilotDB or {}, GoldPilotCharDB or {}
     GoldPilotDB.personal = GoldPilotDB.personal or {}
     if GoldPilotCharDB.ledgerAccount == nil then GoldPilotCharDB.ledgerAccount = true end
@@ -333,7 +335,48 @@ function TradingUI:build(page)
     return self:refresh()
 end
 
-addon.Main:registerTab("trading", function(page) TradingUI:build(page) end, addon.L.TAB_TRADING)
+local function paintView(self)
+    for name, view in pairs(self.views) do
+        local active = name == self.view
+        view.frame:SetShown(active)
+        if active then view.button:LockHighlight() else view.button:UnlockHighlight() end
+        view.button.active = active
+    end
+    if self.view == "profit" then return addon.ProfitUI:buildPage(self.views.profit.frame) end
+    return self:build(self.views.trading.frame)
+end
+
+function TradingUI:selectView(name)
+    if combat() or not self.views or not self.views[name] then return false end
+    self.view = name
+    paintView(self)
+    return true
+end
+
+function TradingUI:buildViews(page)
+    if not self.views then
+        self.views = {}
+        for index, view in ipairs({ { "trading", addon.L.TAB_TRADING }, { "profit", addon.L.TAB_PROFIT } }) do
+            local frame = CreateFrame("Frame", nil, page)
+            frame:SetAllPoints(page)
+            local button = addon.Native.Button(page, view[2], 110, function() self:selectView(view[1]) end)
+            -- A la derecha del logo, que tapa la esquina.
+            button:SetPoint("TOPLEFT", page, "TOPLEFT", 76 + (index - 1) * 114, -10)
+            self.views[view[1]] = { frame = frame, button = button }
+        end
+    end
+    return paintView(self)
+end
+
+function TradingUI:open(view)
+    if combat() then return addon.Main:show() end
+    self.view = view
+    if not addon.Main:show() then return false end
+    addon.Main.selectTab("trading")
+    return true
+end
+
+addon.Main:registerTab("trading", function(page) TradingUI:buildViews(page) end, addon.L.TAB_BUSINESS)
 
 addon.Modules:register("trading-ui", { onEnable = function()
     for _, event in ipairs({ "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "GOLDPILOT_ITEMS_LOADED",
@@ -341,7 +384,7 @@ addon.Modules:register("trading-ui", { onEnable = function()
         addon.Events:subscribe("trading-ui", event, function()
             addon.Refresh.invalidate("trading")
             TradingUI.refreshCause = event
-            if visible() and addon.Main.activeTab == "trading" then
+            if visible() and addon.Main.activeTab == "trading" and TradingUI.view == "trading" then
                 addon.Refresh.schedule("trading", event, function() TradingUI:refresh() end)
             end
         end)

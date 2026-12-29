@@ -229,35 +229,23 @@ return {
         assert(none.profit == 50 and none.depositRisk == nil and none.deposit == nil, "sin tarifa medida no avisa")
     end,
 
-    ["Ajustes muestra el selector de duracion y la tarifa medida"] = function(addon, mock)
-        mock.combat = false
+    ["las opciones ofrecen la duracion con su tarifa medida"] = function(addon, mock)
         local oldOne, oldTwo, oldThree = _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE
         _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE = nil, nil, nil
         local ok, err = pcall(function()
             GoldPilotDB = { depositRates = { [1] = { r = 0.05, t = 100 }, [2] = { r = 0.025, t = 100 } } }
-            addon.Main:show()
-            addon.Main.tabsBar:select("settings")
-            local page = addon.Main.pages.settings
-            assert(page.selectPage("auction"))
-            local row = page.rows.auctionDuration
-            assert(row and row.selector and row.rate)
-            assert(addon.Settings.get("auctionDuration") == 1)
-            assert(row.selector:GetText() == addon.L.DEPOSIT_DURATION_ONE and row.selector:GetText() == "Short")
-            assert(row.rate:GetText() == string.format(addon.L.SETTING_DEPOSIT_RATE, "5"))
-            row.selector:Choose(2)
+            addon.Modules:enableAll()
+            local setting = mock.settings.auctionDuration
+            local options = setting.options()
+            assert(#options == 3 and setting.get() == 1)
+            assert(options[1].label == "Short" and options[2].label == "Medium" and options[3].label == "Long")
+            assert(options[1].tip == string.format(addon.L.SETTING_DEPOSIT_RATE, "5"))
+            assert(options[2].tip == string.format(addon.L.SETTING_DEPOSIT_RATE, "2.5"))
+            assert(options[3].tip == addon.L.SETTING_DEPOSIT_RATE_NONE)
+            setting.set(2)
             assert(addon.Settings.get("auctionDuration") == 2 and GoldPilotDB.settings.auctionDuration == 2)
-            assert(row.selector:GetText() == "Medium")
-            assert(row.rate:GetText() == string.format(addon.L.SETTING_DEPOSIT_RATE, "2.5"))
-            row.selector:Choose(3)
-            assert(addon.Settings.get("auctionDuration") == 3)
-            assert(row.selector:GetText() == "Long")
-            assert(row.rate:GetText() == addon.L.SETTING_DEPOSIT_RATE_NONE)
-            row.selector:Choose(1)
-            assert(addon.Settings.get("auctionDuration") == 1)
-            assert(row.selector:GetText() == "Short")
             _G.AUCTION_DURATION_ONE = "Game short"
-            row.refresh()
-            assert(row.selector:GetText() == "Game short", "usa la cadena global si existe")
+            assert(setting.options()[1].label == "Game short", "usa la cadena global si existe")
         end)
         _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE = oldOne, oldTwo, oldThree
         assert(ok, err)

@@ -54,7 +54,7 @@ local function command(input)
     local subcommand = string.match(input or "", "^%s*(%S*)") or ""
     subcommand = string.lower(subcommand)
     if addon.safeMode and SAFE_BLOCKED[subcommand] then
-        addon.Log:error("Modo seguro: la actualización de los datos guardados falló y GoldPilot no los modifica. Usa /gpilot diag.")
+        addon.Log:error("Modo seguro: la actualización de los datos guardados falló y GoldPilot no los modifica. Diagnóstico: clic derecho en el icono del minimapa.")
         return
     end
     if subcommand == "" or subcommand == "window" then
@@ -118,10 +118,7 @@ local function command(input)
             addon.Tabs.select(addon.ProfitUI.DISPLAY_MODE)
             return
         end
-        if addon.Main then
-            addon.Main:show()
-            if addon.Main.selectTab then addon.Main.selectTab("profit") end
-        end
+        addon.TradingUI:open("profit")
         return
     end
     if subcommand == "diag" then

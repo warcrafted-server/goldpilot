@@ -7,13 +7,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Añadido
 - Aviso de versión nueva: si alguien de tu hermandad o de tu grupo lleva una más nueva, sale un punto en el botón del minimapa y se dice cuál al pasar el ratón. Solo viaja el número de versión, entre jugadores, y se apaga en las opciones.
 - Al pasar el ratón por lo que el addon pone en pantalla, el recuadro dice de qué addon es.
+- «Acerca de», en las opciones: la página del addon en la web, dónde mandar sugerencias y lo que viene.
 
 ### Cambiado
+- Los ajustes están en los del juego (Esc → Opciones → AddOns), con sus mismos valores. También se abren con clic derecho en el botón del minimapa.
+- «Comercio» y «Ganancias» son una sola página, «Negocio», con un botón para cada una. La ventana pasa de siete pestañas a cinco.
+- El diagnóstico y la recarga de precios se hacen con un botón en las opciones, sin escribir comandos.
+- La opción del botón del minimapa y la de Uniframe son la misma, si lo tienes.
 - Catálogo de recetas al día con el juego: 232 recetas más, con dónde se consiguen.
 - En la lista de addons del juego, todos los de Campfire Addons salen juntos, y al pasar el ratón por encima se ve la dirección de la web.
 - «GoldPilot Market (datos)» sale plegado dentro de GoldPilot.
 
 ### Corregido
+- El aviso de precios de vendedor anotados sale solo cuando hay alguno nuevo, no cada vez que hablas con el mismo.
 - Los precios del escaneo en la subasta neutral ya no se mezclan con los de tu facción.
 - El banco guardado se pone al día al meter o sacar objetos, no solo al abrirlo.
 

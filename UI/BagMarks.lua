@@ -242,7 +242,7 @@ function BagMarks.debug()
         local worthOK, worthValue = pcall(BagMarks.worth, rows)
         if worthOK then worth = worthValue or {} else failure(report, "worth", tostring(worthValue)) end
         local keyCount, examples = 0, 0
-        for key in pairs(worth) do keyCount = keyCount + 1 end
+        for _ in pairs(worth) do keyCount = keyCount + 1 end
         report.worth = keyCount
         for _, row in ipairs(rows) do
             if type(row) == "table" and row.action == "auction" and examples < 15 then

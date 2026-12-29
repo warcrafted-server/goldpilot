@@ -278,13 +278,13 @@ function Tooltip:add(tooltip, data)
 
     -- «Subasta» va justo debajo del «Precio de venta» del juego para compararlos; si la subasta es la
     -- mejor opción, en verde.
-    local stale = not ref or valueKey ~= key
+    local old = not ref or valueKey ~= key
     local mainText, lastText
     if fields.median then
         local price = shown and shown.price or (observation and observation.p50)
-        if price then mainText = money(price, stale) end
+        if price then mainText = money(price, old) end
     end
-    if observation and fields.last then lastText = money(observation.min, stale or appPrice ~= nil) end
+    if observation and fields.last then lastText = money(observation.min, old or appPrice ~= nil) end
     if not mainText and lastText then mainText = lastText end
     local best = fields.advice and ref and recommendation.action or nil
     local green = { 0.35, 0.9, 0.4 }
@@ -306,7 +306,7 @@ function Tooltip:add(tooltip, data)
             compact[#compact + 1] = { L.TOOLTIP_ROW_VENDOR .. " ×" .. count, addon.Theme.money(vendor * count), right = true }
         end
         if mainPrice then
-            compact[#compact + 1] = { L.TOOLTIP_AUCTION .. " ×" .. count, money(mainPrice * count, stale), right = true }
+            compact[#compact + 1] = { L.TOOLTIP_AUCTION .. " ×" .. count, money(mainPrice * count, old), right = true }
         end
     end
     for _, entry in ipairs(compactQuantityRows()) do compact[#compact + 1] = entry end

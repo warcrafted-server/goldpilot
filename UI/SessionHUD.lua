@@ -112,7 +112,7 @@ local function build()
     frame.noteText = text(frame, "GameFontDisableSmall")
     frame.noteText:SetPoint("TOPLEFT", frame.totalText, "BOTTOMLEFT", 0, -2)
 
-    -- Sin aspa: clic derecho lo oculta (vuelve con /gpilot hud o en Ajustes > Iconos).
+    -- Sin aspa: clic derecho lo oculta (vuelve en las opciones, apartado Recolección).
     frame:SetScript("OnMouseUp", function(_, button)
         if button == "RightButton" and not inCombat() then HUD:setEnabled(false) end
     end)

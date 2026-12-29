@@ -3,6 +3,7 @@
 import glob
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +29,20 @@ def lua_files():
     # La semilla local se genera aparte y solo la carga el TOC de desarrollo.
     paths = [p for d in ADDON_DIRS for p in glob.glob(os.path.join(ADDON, d, "**", "*.lua"), recursive=True)]
     return sorted(p for p in paths if not os.path.abspath(p).startswith(LOCAL + os.sep))
+
+
+def parts():
+    """Reparte los archivos de pruebas en procesos simultáneos; cada uno tiene su propio Lua."""
+    total = max(1, min(6, (os.cpu_count() or 2) // 2))
+    runs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "%d/%d" % (part, total)],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, PYTHONUTF8="1"))
+            for part in range(total)]
+    failed = False
+    for run in runs:
+        out = run.communicate()[0].decode("utf-8", "replace")
+        failed = failed or run.returncode != 0
+        print(out, end="", file=sys.stderr if run.returncode else sys.stdout)
+    return failed
 
 
 def main():
@@ -98,8 +113,15 @@ def main():
         print("Globales no permitidos: " + ", ".join(sorted(extra)), file=sys.stderr)
         return 1
 
+    if len(sys.argv) < 2:
+        if parts():
+            return 1
+        print("OK: Lua, TOC, idiomas, globales y pruebas")
+        return 0
+
+    part, total = map(int, sys.argv[1].split("/"))
     failures = 0
-    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.lua"))):
+    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.lua")))[part::total]:
         for name, test in lua.execute(read(path)).items():
             mock = lua.execute(read(os.path.join(ROOT, "tests", "wowmock.lua")))
             g.GoldPilotDB = g.GoldPilotCharDB = None
@@ -109,10 +131,7 @@ def main():
             except Exception as err:
                 failures += 1
                 print("FALLA " + name + ": " + str(err), file=sys.stderr)
-    if failures:
-        return 1
-    print("OK: Lua, TOC, idiomas, globales y pruebas")
-    return 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

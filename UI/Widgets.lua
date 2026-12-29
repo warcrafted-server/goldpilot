@@ -50,13 +50,13 @@ local function applyGradient(tex, orientation, topOrLeft, bottomOrRight)
     end
 end
 
-local function addBorder4(frame, color, layer)
+local function addBorder4(owner, color, layer)
     color = color or BORDER_DIM
     local border = { color = color }
     local function edge(first, second, axis)
-        local tex = frame:CreateTexture(nil, layer or "BORDER")
-        tex:SetPoint(first, frame, first, 0, 0)
-        tex:SetPoint(second, frame, second, 0, 0)
+        local tex = owner:CreateTexture(nil, layer or "BORDER")
+        tex:SetPoint(first, owner, first, 0, 0)
+        tex:SetPoint(second, owner, second, 0, 0)
         if axis == "height" then
             if tex.SetHeight then tex:SetHeight(1) end
         elseif tex.SetWidth then
@@ -1490,14 +1490,14 @@ function Widgets.CreateEmptyState(parent)
     if not created then return nil end
     local N = addon.Native
     local function label(font, r, g, b)
-        local text
+        local line
         if N and type(N.Text) == "function" then
-            text = N.Text(created, font)
+            line = N.Text(created, font)
         else
-            text = created:CreateFontString(nil, "OVERLAY", font)
+            line = created:CreateFontString(nil, "OVERLAY", font)
         end
-        if text.SetTextColor then text:SetTextColor(r, g, b) end
-        return text
+        if line.SetTextColor then line:SetTextColor(r, g, b) end
+        return line
     end
     created.title = label("GameFontNormalLarge", 1, 0.82, 0)
     created.body = label("GameFontHighlight", 0.89, 0.86, 0.84)

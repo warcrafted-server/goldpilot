@@ -244,6 +244,37 @@ function mock.enableLoot()
         end,
     }
 end
+-- Opciones del juego: guarda cada ajuste y cada botón para usarlos desde las pruebas.
+mock.settings, mock.buttons, mock.headers = {}, {}, {}
+Settings = {
+    RegisterVerticalLayoutCategory = function()
+        return { GetID = function() return 1 end },
+            { AddInitializer = function() end }
+    end,
+    RegisterProxySetting = function(_, name, kind, label, default, get, set)
+        local setting = { name = name, kind = kind, label = label, default = default, get = get, set = set }
+        mock.settings[string.gsub(name, "^GoldPilot_", "")] = setting
+        return setting
+    end,
+    CreateCheckbox = function(_, setting, tip) setting.control, setting.tip = "checkbox", tip end,
+    CreateDropdown = function(_, setting, options, tip)
+        setting.control, setting.options, setting.tip = "dropdown", options, tip
+    end,
+    CreateControlTextContainer = function()
+        local data = {}
+        return {
+            Add = function(_, value, label, tip) data[#data + 1] = { value = value, label = label, tip = tip } end,
+            GetData = function() return data end,
+        }
+    end,
+    RegisterAddOnCategory = function() mock.optionsRegistered = true end,
+    OpenToCategory = function() mock.optionsOpen = true end,
+}
+function CreateSettingsButtonInitializer(label, text, click, tip)
+    mock.buttons[label] = { text = text, click = click, tip = tip }
+end
+function CreateSettingsListSectionHeaderInitializer(text) mock.headers[#mock.headers + 1] = text end
+
 function mock.fire(event, ...)
     if mock.events[event] then mock.events[event].handler(nil, event, ...) end
 end

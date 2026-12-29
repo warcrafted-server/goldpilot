@@ -109,7 +109,7 @@ return {
         for i, tab in ipairs(order) do
             if tab == "trading" then trading = i elseif tab == "zones" then zones = i end
         end
-        assert(trading and zones == trading + 1 and not addon.Main.pages.ledger)
+        assert(trading and zones == trading + 2 and not addon.Main.pages.ledger)
         addon.Main.tabsBar:select("trading")
         local ui = addon.TradingUI
         assert(ui.filter == "all" and ui.period == 30 and ui.account and GoldPilotCharDB.ledgerAccount == true)

@@ -654,11 +654,7 @@ function Sniper:render()
 end
 
 local function openSettings()
-    if not addon.Main then return end
-    addon.Main:show()
-    GoldPilotCharDB = GoldPilotCharDB or {}
-    GoldPilotCharDB.settingsPage = "auction"
-    if addon.Main.selectTab then addon.Main.selectTab("settings") end
+    addon.Options.Open()
 end
 
 local function buildContent(auction)

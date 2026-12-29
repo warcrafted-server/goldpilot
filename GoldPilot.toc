@@ -104,6 +104,8 @@ UI/Shopping.lua
 UI/SellAssist.lua
 UI/MyAuctions.lua
 UI/Main.lua
+UI/Web.lua
+UI/Options.lua
 UI/Inventory.lua
 UI/Now.lua
 UI/TradingUI.lua
