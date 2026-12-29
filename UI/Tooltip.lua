@@ -109,6 +109,13 @@ end
 
 -- El icono de moneda del final de un texto no cuenta en su ancho y se sale del borde del cuadro:
 -- se deja sitio con unos espacios.
+-- PocketBank ya enseña quién tiene el objeto y cuántos, con todos los personajes: no se repite.
+local function countsShownElsewhere()
+    local pocketbank = _G.PocketBankDB
+    if type(pocketbank) ~= "table" then return false end
+    return not (type(pocketbank.settings) == "table" and pocketbank.settings.tooltip == false)
+end
+
 local function padRight(text)
     return text .. "   "
 end
@@ -242,7 +249,7 @@ function Tooltip:add(tooltip, data)
 
     local function compactQuantityRows()
         local rows = {}
-        if not inventory then return rows end
+        if not inventory or countsShownElsewhere() then return rows end
         local own = tostring(inventory.own)
         if inventory.ownBank > 0 then own = own .. " " .. string.format(L.TOOLTIP_BANK, inventory.ownBank) end
         rows[#rows + 1] = { L.TOOLTIP_ROW_HAVE, own }
@@ -255,16 +262,24 @@ function Tooltip:add(tooltip, data)
         return rows
     end
 
+    -- Las cantidades van en un bloque propio, separado de los precios.
+    local function emitQuantities()
+        local rows = compactQuantityRows()
+        if #rows == 0 then return end
+        tooltip:AddLine(" ")
+        emitRows(rows)
+    end
+
     if bound then
         -- Ligado: solo se puede vender al vendedor, y el juego ya pone su precio.
-        emitRows(compactQuantityRows())
+        emitQuantities()
         if badges then tooltip:AddLine(badges, 1, 1, 1) end
         return
     end
 
     local hasPrice = observation or vendor or appPrice
     if not hasPrice then
-        emitRows(compactQuantityRows())
+        emitQuantities()
         if badges then tooltip:AddLine(badges, 1, 1, 1) end
         return
     end
@@ -309,8 +324,8 @@ function Tooltip:add(tooltip, data)
             compact[#compact + 1] = { L.TOOLTIP_AUCTION .. " ×" .. count, money(mainPrice * count, old), right = true }
         end
     end
-    for _, entry in ipairs(compactQuantityRows()) do compact[#compact + 1] = entry end
     emitRows(compact)
+    emitQuantities()
     if badges then tooltip:AddLine(badges, 1, 1, 1) end
 end
 

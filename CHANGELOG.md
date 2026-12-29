@@ -12,6 +12,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - «Acerca de», en las opciones: la página del addon en la web, dónde mandar sugerencias y lo que viene.
 
 ### Cambiado
+- En el recuadro de un objeto, los precios van juntos y las cantidades aparte, debajo. Con PocketBank, las cantidades las enseña solo él.
 - Los ajustes están en los del juego (Esc → Opciones → AddOns), con sus mismos valores. También se abren con clic derecho en el botón del minimapa.
 - «Comercio» y «Ganancias» son una sola página, «Negocio», con un botón para cada una. La ventana pasa de siete pestañas a cinco.
 - El diagnóstico y la recarga de precios se hacen con un botón en las opciones, sin escribir comandos.
