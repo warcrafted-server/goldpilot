@@ -51,6 +51,16 @@ class NotasReleaseTests(unittest.TestCase):
                  "commit", "--allow-empty", "-m", "inicio")
         self.assertEqual(self.git("tag", "v" + version).returncode, 0)
 
+    def test_una_nota_resumen_deja_fuera_las_anteriores(self):
+        for version in ("1.0.0", "1.1.0", "1.2.0"):
+            escribir_nota(self.raiz, version)
+        ruta = os.path.join(self.raiz, "docs", "notas", "1.1.0.md")
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read().replace("\n", "\n" + notas_release.RESUMEN + "\n", 1)
+        with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+            f.write(texto)
+        self.assertEqual(notas_release.versiones_incluidas("1.2.0"), ["1.2.0", "1.1.0"])
+
     def generar(self, version):
         salida = os.path.join(self.raiz, "salida.md")
         codigo = notas_release.main([version, "--salida", salida])

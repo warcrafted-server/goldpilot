@@ -2,6 +2,7 @@
 """Genera docs/RELEASE_NOTES.md con todas las versiones desde el último tag publicado.
 
 Uso: python tools/notas_release.py [versión] [--salida RUTA]
+Una nota con la línea «<!-- resume las anteriores -->» va sola.
 Sin versión se usa la de VERSION. Junta docs/notas/*.md de las versiones
 posteriores al tag vA.B.C más alto anterior a la indicada, hasta ella, de la
 más nueva a la más vieja, por idioma.
@@ -15,6 +16,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOTAS = "docs/notas"
 IDIOMAS = ("English", "Español")
+RESUMEN = "<!-- resume las anteriores -->"
 TITULO = re.compile(r"# (\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)\s*$")
 TAG = re.compile(r"v(\d+\.\d+\.\d+)\s*$")
 
@@ -81,7 +83,12 @@ def versiones_incluidas(version):
         if limite is not None and tupla(candidata) <= limite:
             continue
         incluidas.append(candidata)
-    return sorted(incluidas, key=tupla, reverse=True)
+    incluidas.sort(key=tupla, reverse=True)
+    for posicion, candidata in enumerate(incluidas):
+        with open(os.path.join(ROOT, NOTAS, candidata + ".md"), encoding="utf-8") as f:
+            if RESUMEN in f.read():
+                return incluidas[:posicion + 1]
+    return incluidas
 
 
 def render(versiones):

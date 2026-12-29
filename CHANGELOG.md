@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.81.0] - 2026-12-30
+
+Primera entrega desde la 0.26.0: reúne todo lo posterior.
+
 ### Añadido
 - Aviso de versión nueva: si alguien de tu hermandad o de tu grupo lleva una más nueva, sale un punto en el botón del minimapa y se dice cuál al pasar el ratón. Solo viaja el número de versión, entre jugadores, y se apaga en las opciones.
 - Al pasar el ratón por lo que el addon pone en pantalla, el recuadro dice de qué addon es.

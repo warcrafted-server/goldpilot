@@ -142,7 +142,8 @@ El CI (`release.yml`) empaqueta exactamente ese commit y sube a CurseForge las n
 | 0.80.11 | 87202d1 | Marcar en el mapa funciona sin otro addon | no | no |
 | 0.80.12 | | Marcar en el mapa lo abre y señala el sitio | no | no |
 | 0.80.13 | pendiente | Icono nítido en el minimapa y botón con nombre | no | no |
-| 0.80.14 | pendiente | Arreglos de la auditoría antes de publicar | no | no |
+| 0.80.14 | dd67954 | Arreglos de la auditoría antes de publicar | no | no |
+| 0.81.0 | (este) | reúne todo desde la 0.26.0; es la próxima que se publica, con un solo tag | no | no |
 
 Sugerencia: no publicar una versión hasta que esté probada en el juego. Si se encuentra un fallo en una versión preparada pero aún sin publicar, se corrige en la siguiente y se publican juntas, o se salta la defectuosa sin tag. Ninguna versión publicada se retira.
 
